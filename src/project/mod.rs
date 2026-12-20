@@ -13,7 +13,7 @@ use std::collections::HashSet;
 
 pub type Result<T> = std::result::Result<T, Box<Diagnostic>>;
 
-fn issue(code: &'static str, file: &str, message: impl Into<String>) -> Box<Diagnostic> {
+pub(crate) fn issue(code: &'static str, file: &str, message: impl Into<String>) -> Box<Diagnostic> {
     Box::new(Diagnostic {
         code,
         file: (!file.is_empty()).then(|| file.to_owned()),

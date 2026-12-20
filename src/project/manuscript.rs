@@ -132,3 +132,48 @@ impl Reader<'_> {
         }
     }
 }
+
+// Print requires actual faces for combinations reached through nesting,
+// including combinations that only occur outside a partial selection.
+impl Manuscript {
+    pub(super) fn missing_faces(&self, profile: &super::profile::Profile) -> BTreeSet<String> {
+        use super::profile::{Profile, Style};
+        fn inline(items: &[Inline], p: &Profile, style: &Style, missing: &mut BTreeSet<String>) {
+            for item in items {
+                match &item.kind {
+                    InlineKind::Styled { name, children } => {
+                        inline(children, p, &style.overlay(&p.styles[name]), missing)
+                    }
+                    InlineKind::Text { .. } => {
+                        if let Some(key) = &style.font {
+                            if let Err(field) = p.fonts[key].face(style) {
+                                missing.insert(format!("fonts.{key}.{field}"));
+                            }
+                        }
+                    }
+                    InlineKind::HardLineBreak => {}
+                }
+            }
+        }
+        fn blocks(items: &[Block], p: &Profile, style: &Style, missing: &mut BTreeSet<String>) {
+            for item in items {
+                match &item.kind {
+                    BlockKind::Styled { name, children } => {
+                        blocks(children, p, &style.overlay(&p.styles[name]), missing)
+                    }
+                    BlockKind::Paragraph(items) => inline(items, p, style, missing),
+                    _ => {}
+                }
+            }
+        }
+        let mut missing = BTreeSet::new();
+        let body = Style {
+            font: profile.body.font.clone(),
+            ..Style::default()
+        };
+        for scene in self.scenes.values().chain(&self.dedication) {
+            blocks(&scene.blocks, profile, &body, &mut missing);
+        }
+        missing
+    }
+}

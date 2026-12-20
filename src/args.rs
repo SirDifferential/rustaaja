@@ -62,28 +62,29 @@ pub struct Build {
     pub export_profile: Option<String>,
     #[arg(long)]
     pub strict: bool,
-    #[arg(long, group="selection", value_name="LIST", value_parser=chapter_list)]
-    chapters: Option<String>,
+    #[arg(long, group = "selection", value_name = "LIST")]
+    chapters: Option<novel::compiler::Ranges>,
     #[arg(long, group = "selection", value_name = "PATH")]
-    part: Vec<PathBuf>,
+    part: Vec<String>,
     #[arg(long, group = "selection", value_name = "PATH")]
-    chapter: Vec<PathBuf>,
+    chapter: Vec<String>,
     #[arg(long, group = "selection", value_name = "PATH")]
-    scene: Vec<PathBuf>,
+    scene: Vec<String>,
 }
 
-fn chapter_list(value: &str) -> Result<String, &'static str> {
-    fn number(s: &str) -> Option<usize> {
-        if !s.bytes().all(|b| b.is_ascii_digit()) {
-            return None;
+impl Build {
+    pub fn selection(self) -> novel::compiler::Selection {
+        use novel::compiler::Selection;
+        if let Some(ranges) = self.chapters {
+            Selection::Numbers(ranges)
+        } else if !self.part.is_empty() {
+            Selection::Parts(self.part)
+        } else if !self.chapter.is_empty() {
+            Selection::Chapters(self.chapter)
+        } else if !self.scene.is_empty() {
+            Selection::Scenes(self.scene)
+        } else {
+            Selection::Full
         }
-        s.parse().ok().filter(|n| *n > 0)
     }
-    for item in value.split(',') {
-        let (first, last) = item.split_once('-').unwrap_or((item, item));
-        if !matches!((number(first),number(last)), (Some(a),Some(b)) if a <= b) {
-            return Err("expected positive chapter numbers or ascending ranges, e.g. 1,3,7-10");
-        }
-    }
-    Ok(value.to_owned())
 }

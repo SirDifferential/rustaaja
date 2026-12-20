@@ -499,3 +499,335 @@ fn unsafe_scene_link_does_not_hide_other_scene_errors() {
     assert_eq!(codes, ["E0106", "E0202"]);
     run_at(&t.0, &["tree"], 1);
 }
+
+#[test]
+fn build_preflight_and_selector_errors() {
+    let root = Path::new("examples/example-novel");
+    for args in [
+        &["build", "all", "--strict"][..],
+        &["build", "epub", "--chapters", "1-3"],
+        &[
+            "build",
+            "pdf",
+            "--part",
+            "manuscript/part-two",
+            "--part",
+            "manuscript/foreword",
+        ],
+        &["build", "odt", "--chapter", "manuscript/part-one/arrival"],
+        &[
+            "build",
+            "epub",
+            "--scene",
+            "manuscript/part-one/arrival/illustration.txt",
+        ],
+    ] {
+        let r = run_at(root, args, 4);
+        assert_eq!(r[0]["target"], args[1]);
+        assert!(r.iter().any(|e| e["code"] == "E0902"));
+        assert!(!r.iter().any(|e| e["event"] == "artifact"));
+    }
+    for (flag, value) in [
+        ("--chapters", "1-4"),
+        ("--chapter", "backmatter/song"),
+        ("--scene", "backmatter/song/lyrics.txt"),
+        ("--part", "manuscript/part-one/"),
+        ("--scene", "manuscript/part-one/arrival/alternate.txt"),
+        ("--chapter", "manuscript/part-one/./arrival"),
+    ] {
+        let r = run_at(root, &["build", "epub", flag, value], 2);
+        assert!(r.iter().any(|e| e["code"] == "E0401"));
+    }
+}
+
+#[test]
+fn stats_totals_and_details() {
+    for (flag, kind, size) in [("--by-scene", "scene", 8), ("--by-chapter", "chapter", 6)] {
+        let events = run_at(Path::new("examples/example-novel"), &["stats", flag], 0);
+        let rows: Vec<_> = events
+            .iter()
+            .filter(|e| e["event"] == "stats_row")
+            .collect();
+        assert_eq!(rows.len(), size + 4);
+        assert!(
+            rows[..size]
+                .iter()
+                .all(|e| e["kind"] == kind && e["path"].is_string())
+        );
+        for (row, (kind, count)) in rows[size..].iter().zip([
+            ("manuscript", 118),
+            ("dedication", 9),
+            ("backmatter", 22),
+            ("total", 149),
+        ]) {
+            assert_eq!(row["kind"], kind);
+            assert_eq!(row["words"], count);
+        }
+    }
+}
+
+const FIRST: &str = "manuscript/part-one/chapter-one/scene-one.txt";
+fn starter(text: &str) -> Temp {
+    let t = Temp::new();
+    init(&t.0).unwrap();
+    fs::write(t.0.join(FIRST), text).unwrap();
+    t
+}
+
+#[test]
+fn complete_validation_precedes_selection() {
+    let t = starter("Count [emphasis]toge[/emphasis]ther.");
+    let profile = t.0.join("export-profiles/check.toml");
+    let args = [
+        "build",
+        "epub",
+        "--export-profile",
+        "check",
+        "--chapters",
+        "1",
+    ];
+    fs::write(&profile, "target='epub'\n[styles.emphasis]").unwrap();
+    fs::write(t.0.join("dedication.txt"), "[strong]Thanks[/strong]").unwrap();
+    assert!(run_at(&t.0, &args, 1).iter().any(|e| e["code"] == "E0301"));
+    let check = "target='epub'\n[styles.emphasis]\n[styles.strong]";
+    fs::write(&profile, check).unwrap();
+    run_at(&t.0, &args, 4);
+    let rows = run_at(&t.0, &["stats"], 0);
+    assert!(
+        rows.iter()
+            .any(|e| e["kind"] == "manuscript" && e["words"] == 2)
+    );
+    fs::write(
+        &profile,
+        format!("{check}\nfont='missing'\n[fonts.missing]\nfile='assets/fonts/absent.ttf'"),
+    )
+    .unwrap();
+    assert!(run_at(&t.0, &args, 1).iter().any(|e| e["code"] == "E0303"));
+    run_at(&t.0, &["build", "epub", "--chapters", "1"], 4);
+    fs::write(t.0.join("dedication.txt"), "[unknown]").unwrap();
+    let r = run_at(&t.0, &["build", "epub", "--chapters", "99"], 1);
+    assert!(r.iter().any(|e| e["code"] == "E0202"));
+    assert!(
+        !run_at(&t.0, &["stats"], 1)
+            .iter()
+            .any(|e| e["event"] == "stats_row")
+    );
+}
+
+fn resolved(t: &Temp) -> novel::compiler::ResolvedDocument {
+    let p = novel::project::Project::load(&t.0).unwrap();
+    novel::compiler::Source::read(&p)
+        .unwrap()
+        .compile("check", &novel::compiler::Selection::Full)
+        .unwrap()
+}
+
+#[test]
+fn nested_styles_restore_font_and_boolean_contexts() {
+    use novel::compiler::Content;
+    let t = starter("[quotation]\nA[emphasis]B[strong]C[/strong]D[/emphasis]E\n[/quotation]\n\nF");
+    for name in ["DejaVuSansMono.ttf", "DejaVuSerif.ttf"] {
+        fs::copy(
+            format!("examples/example-novel/assets/fonts/{name}"),
+            t.0.join("assets/fonts").join(name),
+        )
+        .unwrap();
+    }
+    fs::write(
+        t.0.join("export-profiles/check.toml"),
+        r#"
+target="epub"
+[fonts.outer]
+file="assets/fonts/DejaVuSansMono.ttf"
+[fonts.inner]
+file="assets/fonts/DejaVuSerif.ttf"
+[styles.quotation]
+font="outer"
+underline=true
+[styles.emphasis]
+font="inner"
+underline=false
+[styles.strong]
+"#,
+    )
+    .unwrap();
+    let doc = resolved(&t);
+    assert_eq!(doc.assets.len(), 2);
+    assert_eq!(doc.toc.len(), 1);
+    let blocks = &doc.sections[0].scenes[0].blocks;
+    let styles: Vec<_> = blocks
+        .iter()
+        .flat_map(|b| match &b.content {
+            Content::Paragraph(runs) => runs,
+            _ => panic!(),
+        })
+        .map(|r| (r.context.style.font.as_deref(), r.context.style.underline))
+        .collect();
+    let outer = (Some("outer"), Some(true));
+    let inner = (Some("inner"), Some(false));
+    assert_eq!(styles, [outer, inner, inner, inner, outer, (None, None)]);
+}
+
+#[test]
+fn punctuation_provenance_and_unrepaired_dialogue() {
+    use novel::compiler::{Content, Origin};
+    let raw = r#"é--... \-- \... --- .... — … “Don’t [emphasis]go[/emphasis]—”
+
+“Still here.
+
+"Wait--" It's"#;
+    let t = starter(raw);
+    let path = t.0.join("export-profiles/check.toml");
+    let profile = "target='epub'\n[styles.emphasis]\n[typography]\nem_dashes=true\nellipses=true";
+    fs::write(&path, profile).unwrap();
+    let doc = resolved(&t);
+    let mut paragraphs = vec![];
+    for block in &doc.sections[0].scenes[0].blocks {
+        let Content::Paragraph(runs) = &block.content else {
+            panic!()
+        };
+        paragraphs.push(runs.iter().map(|r| r.text.as_str()).collect::<String>());
+        for run in runs {
+            let original = &raw[run.span.start_byte..run.span.end_byte];
+            match run.origin {
+                Origin::EmDash => assert_eq!(original, "--"),
+                Origin::Ellipsis => assert_eq!(original, "..."),
+                Origin::Protected => assert_eq!(original, format!("\\{}", run.text)),
+                _ => assert_eq!(original, run.text),
+            }
+            if run.span.start_byte == 2 {
+                assert_eq!((run.span.start_column, run.span.end_column), (2, 4));
+            }
+        }
+    }
+    assert_eq!(
+        paragraphs,
+        [
+            "é—… -- ... —- …. — … “Don’t go—”",
+            "“Still here.",
+            "\"Wait—\" It's"
+        ]
+    );
+    for name in ["smart_quotes", "smart_apostrophes"] {
+        fs::write(&path, format!("{profile}\n{name}=true")).unwrap();
+        for args in [
+            &["validate", "--export-profile", "check"][..],
+            &["build", "epub", "--export-profile", "check"],
+        ] {
+            assert!(
+                run_at(&t.0, args, 1)
+                    .iter()
+                    .any(|e| e["code"] == "E0306" && e["message"].as_str().unwrap().contains(name))
+            );
+        }
+    }
+    assert_eq!(fs::read_to_string(t.0.join(FIRST)).unwrap(), raw);
+}
+
+#[test]
+fn coalesce_breaks_and_reject_empty_content() {
+    let t = starter("[pagebreak /]\n\nOne\n\n[pagebreak /]\n[pagebreak /]\n\nTwo\n\n[pagebreak /]");
+    fs::write(t.0.join("export-profiles/check.toml"), "target='epub'").unwrap();
+    let doc = resolved(&t);
+    let blocks = &doc.sections[0].scenes[0].blocks;
+    assert_eq!(blocks.len(), 2);
+    assert!(!blocks[0].break_before);
+    assert!(blocks[1].break_before);
+    assert_eq!(blocks[1].explicit_breaks.len(), 2);
+    for text in ["", "[pagebreak /]"] {
+        fs::write(t.0.join(FIRST), text).unwrap();
+        assert!(
+            run_at(&t.0, &["build", "epub"], 1)
+                .iter()
+                .any(|e| e["code"] == "E0305")
+        );
+    }
+}
+
+#[test]
+fn print_requires_unselected_nested_face() {
+    let t = starter("Plain.");
+    fs::write(
+        t.0.join("dedication.txt"),
+        "[emphasis][strong]Thanks[/strong][/emphasis]",
+    )
+    .unwrap();
+    let font = "DejaVuSerif.ttf";
+    fs::copy(
+        format!("examples/example-novel/assets/fonts/{font}"),
+        t.0.join("assets/fonts").join(font),
+    )
+    .unwrap();
+    let settings = fs::read_to_string(t.0.join("export-profiles/paperback.toml"))
+        .unwrap()
+        .replace("# isbn = \"...\"", "isbn = \"9780000000002\"")
+        .replace("EBGaramond.ttf", font)
+        .lines()
+        .filter(|l| !l.contains("_file ="))
+        .collect::<Vec<_>>()
+        .join("\n");
+    fs::write(t.0.join("export-profiles/paperback.toml"), settings).unwrap();
+    let events = run_at(&t.0, &["build", "pdf", "--chapters", "1"], 1);
+    assert!(events.iter().any(
+        |e| e["code"] == "E0303" && e["message"].as_str().unwrap().contains("bold_italic_file")
+    ));
+}
+
+#[test]
+fn separator_assets_are_planned_only_at_rendered_boundaries() {
+    use novel::project::profile::SeparatorKind;
+    let t = starter("One.");
+    let dir = t.0.join(FIRST).parent().unwrap().to_owned();
+    for scene in ["two.txt", "three.txt"] {
+        fs::write(dir.join(scene), "Next.").unwrap();
+    }
+    fs::write(
+        t.0.join("structure.toml"),
+        r#"
+[[parts]]
+directory="part-one"
+title="Hidden"
+[[parts.chapters]]
+directory="chapter-one"
+title="Arrival"
+numbered=true
+scenes=[{file="scene-one.txt",separator_after="space"},"two.txt","three.txt"]
+"#,
+    )
+    .unwrap();
+    let image = "assets/images/separator.png";
+    fs::copy(format!("examples/example-novel/{image}"), t.0.join(image)).unwrap();
+    fs::write(
+        t.0.join("export-profiles/check.toml"),
+        r#"
+target="epub"
+[headings]
+chapter_label="Section"
+title_separator=" / "
+[scene_separator]
+kind="image"
+image="assets/images/separator.png"
+"#,
+    )
+    .unwrap();
+    let doc = resolved(&t);
+    assert_eq!(doc.toc[0].label, "Section 1 / Arrival");
+    assert_eq!(
+        doc.sections[0]
+            .scenes
+            .iter()
+            .map(|s| s.separator_after)
+            .collect::<Vec<_>>(),
+        [Some(SeparatorKind::Space), Some(SeparatorKind::Image), None]
+    );
+    assert!(doc.assets.contains(image));
+    let p = novel::project::Project::load(&t.0).unwrap();
+    let single = novel::compiler::Source::read(&p)
+        .unwrap()
+        .compile(
+            "check",
+            &novel::compiler::Selection::Scenes(vec![FIRST.into()]),
+        )
+        .unwrap();
+    assert!(single.assets.is_empty());
+}

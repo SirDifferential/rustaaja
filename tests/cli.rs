@@ -39,32 +39,18 @@ fn records(args: &[&str], status: i32) -> Vec<Value> {
 }
 
 #[test]
-fn commands_do_not_claim_success_or_modify_sources() {
-    for args in [
-        "stats --by-scene",
-        "stats --by-chapter",
-        "clean",
-        "build all --strict",
-        "build epub --chapters 1,3,7-10",
-        "build odt --chapter a --chapter b",
-        "build pdf --part a --part b",
-        "build pdf --scene a --scene b --export-profile paperback",
-    ] {
-        let mut argv = vec!["--project", "examples/example-novel", "--format", "ndjson"];
-        argv.extend(args.split_whitespace());
-        let r = records(&argv, 4);
-        assert_eq!(r[0]["command"], argv[4]);
-        assert_eq!(r[1]["code"], "E0902");
-        assert!(
-            r[1]["message"]
-                .as_str()
-                .unwrap()
-                .contains("not implemented")
-        );
-        if argv[4] == "build" {
-            assert_eq!(r[0]["target"], argv[5]);
-        }
-    }
+fn clean_does_not_claim_success() {
+    let events = records(
+        &[
+            "--project",
+            "examples/example-novel",
+            "--format",
+            "ndjson",
+            "clean",
+        ],
+        4,
+    );
+    assert_eq!(events[1]["code"], "E0902");
 }
 
 #[test]
@@ -84,7 +70,7 @@ fn missing_and_unknown_commands_have_explicit_null_commands() {
 
 #[test]
 fn unavailable_command_in_human_mode() {
-    let output = novel(&["stats"]);
+    let output = novel(&["clean"]);
     assert_eq!(output.status.code(), Some(4));
     assert!(output.stdout.is_empty());
     assert!(output.stderr.starts_with(b"E0902:"));

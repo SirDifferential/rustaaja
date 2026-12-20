@@ -56,6 +56,7 @@ impl<W: Write, E: Write> Sink<W, E> {
         strict: bool,
         profile: Option<String>,
         all: bool,
+        stats: Option<novel::compiler::stats::Detail>,
     ) -> io::Result<Status> {
         self.emit("phase_started", json!({"phase":"load"}))?;
         let project = match novel::project::Project::load(path) {
@@ -80,13 +81,13 @@ impl<W: Write, E: Write> Sink<W, E> {
             }
             let success = self.counts.outcome(status, strict) == Status::Success;
             self.emit("phase_finished", json!({"phase":"parse","success":success}))?;
-            Some(result.inventory)
+            Some(result)
         };
         self.emit("phase_started", json!({"phase":"validate"}))?;
-        let inv = match parsed {
-            Some(inv) => inv,
+        let (inv, book) = match parsed {
+            Some(r) => (r.inventory, r.manuscript),
             None => match project.inventory(false) {
-                Ok(inv) => inv,
+                Ok(inv) => (inv, None),
                 Err(d) => return self.failed_phase("validate", &d),
             },
         };
@@ -105,6 +106,60 @@ impl<W: Write, E: Write> Sink<W, E> {
                 }
             }
         }
+        self.exclusions(&inv)?;
+        let names = if all {
+            match project.profile_names() {
+                Ok(names) => names,
+                Err(d) => return self.failed_phase("validate", &d),
+            }
+        } else {
+            profile.into_iter().collect()
+        };
+        for name in &names {
+            if let Err(errors) = project.checked_profile(&inv, book.as_ref(), name) {
+                for d in errors {
+                    if d.code == "E0601" {
+                        status = Status::Environment;
+                    }
+                    self.report(&d)?;
+                }
+            }
+        }
+        let scenes = inv.nodes.iter().filter(|n| n.kind == "scene").count();
+        let chapters = inv.nodes.iter().filter(|n| n.kind == "chapter").count();
+        let parts = project.structure.parts.len();
+        let backmatter = project.structure.backmatter.len();
+        let excluded = inv.excluded.len();
+        let profiles = names.len();
+        let success = self.counts.outcome(status, strict) == Status::Success;
+        self.emit("phase_finished",json!({"phase":"validate","success":success,"scope":"structure",
+            "parts":parts,"chapters":chapters,"backmatter":backmatter,"scenes":scenes,"excluded":excluded,"profiles":profiles}))?;
+        if let Some(detail) = stats {
+            if let Some(book) = book.filter(|_| success) {
+                for row in novel::compiler::stats::rows(&inv, &book, detail) {
+                    if self.json {
+                        self.emit("stats_row", serde_json::to_value(&row)?)?;
+                    } else {
+                        writeln!(
+                            self.output,
+                            "{:>8}  {}  {}",
+                            row.words,
+                            row.kind,
+                            row.path.unwrap_or("")
+                        )?;
+                    }
+                }
+            }
+        } else if !self.json && !tree {
+            writeln!(
+                self.output,
+                "Structure and scene markup checks\nParts: {parts}  Chapters: {chapters}  Back matter: {backmatter}  Scenes: {scenes}  Excluded: {excluded}  Profiles: {profiles}"
+            )?;
+        }
+        self.finish(status, strict)
+    }
+
+    fn exclusions(&mut self, inv: &novel::project::Inventory) -> io::Result<()> {
         for item in &inv.excluded {
             self.emit("excluded", serde_json::to_value(item)?)?;
             self.report(&Diagnostic {
@@ -116,36 +171,98 @@ impl<W: Write, E: Write> Sink<W, E> {
                 related: vec![],
             })?;
         }
-        let names = if all {
-            match project.profile_names() {
-                Ok(names) => names,
-                Err(d) => return self.failed_phase("validate", &d),
-            }
-        } else {
-            profile.into_iter().collect()
+        Ok(())
+    }
+
+    pub fn preflight(
+        mut self,
+        path: &std::path::Path,
+        b: crate::args::Build,
+    ) -> io::Result<Status> {
+        use crate::args::Target;
+        use novel::project::profile::Target as Profile;
+        self.emit("phase_started", json!({"phase":"load"}))?;
+        let project = match novel::project::Project::load(path) {
+            Ok(p) => p,
+            Err(d) => return self.failed_phase("load", &d),
         };
-        for d in project.check_profiles(&inv, &names) {
-            if d.code == "E0601" {
-                status = Status::Environment;
+        self.emit("phase_finished", json!({"phase":"load","success":true}))?;
+        self.emit("phase_started", json!({"phase":"parse"}))?;
+        let source = match novel::compiler::Source::read(&project) {
+            Ok(s) => s,
+            Err(errors) => return self.errors("parse", errors),
+        };
+        for d in &source.warnings {
+            self.report(d)?;
+        }
+        self.exclusions(source.inventory())?;
+        self.emit("phase_finished", json!({"phase":"parse","success":true}))?;
+        let targets = &[
+            ("epub", Profile::Epub),
+            ("odt", Profile::Odt),
+            ("paperback", Profile::Pdf),
+        ];
+        let chosen = match b.target {
+            Target::All => &targets[..],
+            Target::Epub => &targets[..1],
+            Target::Odt => &targets[1..2],
+            Target::Pdf => &targets[2..],
+        };
+        let strict = b.strict;
+        let name = b.export_profile.clone();
+        let selection = b.selection();
+        self.emit("phase_started", json!({"phase":"resolve"}))?;
+        for (default, target) in chosen {
+            let profile = name.as_deref().unwrap_or(default);
+            match source.compile(profile, &selection) {
+                Err(errors) => return self.errors("resolve", errors),
+                Ok(doc) if doc.profile.target != *target => {
+                    return self.failed_phase(
+                        "resolve",
+                        &Diagnostic {
+                            code: "E0302",
+                            severity: novel::Severity::Error,
+                            file: Some(format!("export-profiles/{profile}.toml")),
+                            span: None,
+                            related: vec![],
+                            message: "profile target does not match build target".into(),
+                        },
+                    );
+                }
+                Ok(_) => {}
+            }
+        }
+        let status = self.counts.outcome(Status::Success, strict);
+        self.emit(
+            "phase_finished",
+            json!({"phase":"resolve","success":status==Status::Success}),
+        )?;
+        if status != Status::Success {
+            return self.finish(status, strict);
+        }
+        self.report(&Diagnostic {
+            code: "E0902",
+            severity: novel::Severity::Error,
+            file: None,
+            span: None,
+            related: vec![],
+            message: "export is not implemented in this development build".into(),
+        })?;
+        self.finish(Status::Environment, strict)
+    }
+
+    fn errors(mut self, phase: &str, errors: Vec<Diagnostic>) -> io::Result<Status> {
+        let mut status = Status::Validation;
+        for d in errors {
+            match d.code {
+                "E0601" => status = Status::Environment,
+                "E0401" => status = Status::Arguments,
+                _ => {}
             }
             self.report(&d)?;
         }
-        let scenes = inv.nodes.iter().filter(|n| n.kind == "scene").count();
-        let chapters = inv.nodes.iter().filter(|n| n.kind == "chapter").count();
-        let parts = project.structure.parts.len();
-        let backmatter = project.structure.backmatter.len();
-        let excluded = inv.excluded.len();
-        let profiles = names.len();
-        let success = self.counts.outcome(status, strict) == Status::Success;
-        self.emit("phase_finished",json!({"phase":"validate","success":success,"scope":"structure",
-            "parts":parts,"chapters":chapters,"backmatter":backmatter,"scenes":scenes,"excluded":excluded,"profiles":profiles}))?;
-        if !self.json && !tree {
-            writeln!(
-                self.output,
-                "Structure and scene markup checks\nParts: {parts}  Chapters: {chapters}  Back matter: {backmatter}  Scenes: {scenes}  Excluded: {excluded}  Profiles: {profiles}"
-            )?;
-        }
-        self.finish(status, strict)
+        self.emit("phase_finished", json!({"phase":phase,"success":false}))?;
+        self.finish(status, false)
     }
 
     fn failed_phase(mut self, phase: &str, d: &Diagnostic) -> io::Result<Status> {

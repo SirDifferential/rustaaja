@@ -1,18 +1,19 @@
 # Novel compiler — implementation specification
 
-A Linux-first Rust CLI for authoring novels in UTF-8 plain text and compiling EPUB 3, editable ODT and production print PDF. The [Rust foundation](docs/implementation/02-foundation.md) and [project format](docs/implementation/03-project-format.md) are approved. [Task 04 — Markup and semantic model](docs/implementation/04-markup.md) is ready for review.
+A Linux-first Rust CLI for authoring novels in UTF-8 plain text and compiling EPUB 3, editable ODT and production print PDF. The [Rust foundation](docs/implementation/02-foundation.md), [project format](docs/implementation/03-project-format.md) and [markup parser](docs/implementation/04-markup.md) are approved. [Task 05 — Document compilation](docs/implementation/05-compilation.md) is ready for review.
 
 ## Try the CLI
 
-With Rust 1.85 and the locked dependencies cached, run
+With Rust 1.85, GNU libunistring (libunistring.so.5 on Linux) and the locked Cargo dependencies cached, run
 
 ```sh
 cargo build --locked --offline
 target/debug/novel --project examples/example-novel tree
 target/debug/novel --project examples/example-novel validate --all-export-profiles --strict
+target/debug/novel --project examples/example-novel stats --by-chapter
 ```
 
-Use `target/debug/novel init DIRECTORY` to create a project in an empty or new directory. Its paperback profile needs an ISBN and licensed fonts. Use `--format ndjson` for machine-readable output. Validation checks project structure, registered scenes, the optional dedication, referenced images and selected profile settings. An unregistered scene is listed as excluded and left unread. Use `tree` for a structural check without parsing scene text. Stats, build and clean report E0902 and exit 4 until implemented.
+Use `target/debug/novel init DIRECTORY` to create a project in an empty or new directory. Its paperback profile needs an ISBN and licensed fonts. Use `--format ndjson` for machine-readable output. Validation checks project structure, registered scenes, the optional dedication, referenced images and selected profile settings. An unregistered scene is listed as excluded and left unread. Use `tree` for a structural check without parsing scene text. Use `stats` for word totals, with optional `--by-chapter` or `--by-scene` detail. The library exposes resolved documents through `novel::compiler::Source`. The `build` command validates and resolves the selection, then reports E0902 and exits 4 because exporters are pending. The `clean` command remains unavailable.
 
 ## Start here
 

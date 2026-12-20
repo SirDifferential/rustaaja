@@ -38,14 +38,14 @@ pub enum InlineKind {
     HardLineBreak,
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Image {
     pub src: String,
     pub alt: String,
     pub layout: Layout,
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Layout {
     /// Exact percentage including the % suffix.
     Inline {
@@ -57,7 +57,7 @@ pub enum Layout {
     },
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Crop {
     Center,
     Top,

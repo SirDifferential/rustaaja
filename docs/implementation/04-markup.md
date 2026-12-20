@@ -1,6 +1,6 @@
 # Task 04 — Markup and semantic model
 
-**Ready for author acceptance.** The author directed work to proceed after Task 03. Schema and protocol remain at version 1. No new dependencies or downloads.
+**Approved.** The author authorized Task 05. Schema and protocol remain at version 1. No new dependencies or downloads.
 
 ## Implemented
 

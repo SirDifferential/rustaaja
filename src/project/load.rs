@@ -16,7 +16,7 @@ struct Metadata {
     book: Book,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Book {
     pub title: String,
@@ -188,61 +188,93 @@ impl Project {
     }
 
     /// Check only the requested profiles. An unfinished paperback does not block EPUB.
-    pub fn check_profiles(&self, inventory: &Inventory, names: &[String]) -> Vec<Diagnostic> {
+    pub fn checked_profile(
+        &self,
+        inventory: &Inventory,
+        manuscript: Option<&super::Manuscript>,
+        name: &str,
+    ) -> std::result::Result<Profile, Vec<Diagnostic>> {
+        let p = self.profile(name).map_err(|d| vec![*d])?;
+        let path = format!("export-profiles/{name}.toml");
         let mut errors = vec![];
-        for name in names {
-            let p = match self.profile(name) {
-                Ok(p) => p,
-                Err(d) => {
-                    errors.push(*d);
-                    continue;
-                }
-            };
-            let path = format!("export-profiles/{name}.toml");
-            if p.target == Target::Pdf && p.publication.isbn.is_none() {
-                errors.push(*issue(
-                    "E0304",
-                    &path,
-                    "paperback validation requires an ISBN-13",
-                ));
-            }
-            if (inventory.needs_separator_image
-                || p.scene_separator.kind == Some(SeparatorKind::Image))
-                && p.scene_separator.image.is_none()
-            {
-                errors.push(*issue(
-                    "E0303",
-                    &path,
-                    "image separator requires scene_separator.image",
-                ));
-            }
-            for img in [
-                p.scene_separator.image.as_ref(),
-                p.cover.as_ref().and_then(|c| c.image.as_ref()),
-            ]
-            .into_iter()
-            .flatten()
-            {
-                if let Err(d) = self.asset(img, None) {
-                    errors.push(*d);
+        if let Some(book) = manuscript {
+            for tag in &book.used_tags {
+                if !p.styles.contains_key(tag) {
+                    errors.push(*issue(
+                        "E0301",
+                        &path,
+                        format!("missing [styles.{tag}] for active tag"),
+                    ));
                 }
             }
-            for f in p.fonts.values() {
-                for (file, bold, italic) in [
-                    (Some(&f.file), false, false),
-                    (f.bold_file.as_ref(), true, false),
-                    (f.italic_file.as_ref(), false, true),
-                    (f.bold_italic_file.as_ref(), true, true),
-                ] {
-                    if let Some(file) = file {
-                        if let Err(d) = self.asset(file, Some((bold, italic))) {
-                            errors.push(*d);
-                        }
+            if p.target == Target::Pdf && errors.is_empty() {
+                for field in book.missing_faces(&p) {
+                    errors.push(*issue(
+                        "E0303",
+                        &path,
+                        format!("print text requires {field}"),
+                    ));
+                }
+            }
+        }
+        for (flag, enabled) in [
+            ("smart_quotes", p.typography.smart_quotes),
+            ("smart_apostrophes", p.typography.smart_apostrophes),
+        ] {
+            if enabled == Some(true) {
+                errors.push(*issue(
+                    "E0306",
+                    &path,
+                    format!("typography.{flag} unavailable, use literal Unicode punctuation"),
+                ));
+            }
+        }
+        if p.target == Target::Pdf && p.publication.isbn.is_none() {
+            errors.push(*issue(
+                "E0304",
+                &path,
+                "paperback validation requires an ISBN-13",
+            ));
+        }
+        if (inventory.needs_separator_image || p.scene_separator.kind == Some(SeparatorKind::Image))
+            && p.scene_separator.image.is_none()
+        {
+            errors.push(*issue(
+                "E0303",
+                &path,
+                "image separator requires scene_separator.image",
+            ));
+        }
+        for img in [
+            p.scene_separator.image.as_ref(),
+            p.cover.as_ref().and_then(|c| c.image.as_ref()),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            if let Err(d) = self.asset(img, None) {
+                errors.push(*d);
+            }
+        }
+        for f in p.fonts.values() {
+            for (file, bold, italic) in [
+                (Some(&f.file), false, false),
+                (f.bold_file.as_ref(), true, false),
+                (f.italic_file.as_ref(), false, true),
+                (f.bold_italic_file.as_ref(), true, true),
+            ] {
+                if let Some(file) = file {
+                    if let Err(d) = self.asset(file, Some((bold, italic))) {
+                        errors.push(*d);
                     }
                 }
             }
         }
-        errors
+        if errors.is_empty() {
+            Ok(p)
+        } else {
+            Err(errors)
+        }
     }
 
     pub(super) fn asset(&self, path: &str, face: Option<(bool, bool)>) -> Result<()> {

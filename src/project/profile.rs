@@ -73,8 +73,19 @@ pub struct Font {
 // Optional values distinguish inheritance from explicit resets and allow
 // target-dependent defaults to be applied after reading the discriminator.
 macro_rules! table {
+    (Style { $($field:ident:$ty:ty),* $(,)? }) => {
+        table!(@define Style { $($field:$ty),* });
+        impl Style {
+            pub(crate) fn overlay(&self, inner:&Self)->Self {
+                Self { $($field:inner.$field.clone().or_else(||self.$field.clone())),* }
+            }
+        }
+    };
     ($name:ident { $($field:ident:$ty:ty),* $(,)? }) => {
-        #[derive(Debug,Default,Deserialize)]
+        table!(@define $name { $($field:$ty),* });
+    };
+    (@define $name:ident { $($field:ident:$ty:ty),* }) => {
+        #[derive(Debug,Clone,Default,Deserialize)]
         #[serde(deny_unknown_fields)]
         pub struct $name { $(pub $field:Option<$ty>),* }
     }
@@ -542,5 +553,19 @@ impl Profile {
             .frontmatter
             .get_or_insert(PaginationKind::Roman);
         Ok(())
+    }
+}
+
+impl Font {
+    pub(crate) fn face(&self, style: &Style) -> Result<&str, &'static str> {
+        match (
+            style.weight == Some(Weight::Bold),
+            style.italic == Some(true),
+        ) {
+            (true, true) => self.bold_italic_file.as_deref().ok_or("bold_italic_file"),
+            (true, false) => self.bold_file.as_deref().ok_or("bold_file"),
+            (false, true) => self.italic_file.as_deref().ok_or("italic_file"),
+            _ => Ok(&self.file),
+        }
     }
 }

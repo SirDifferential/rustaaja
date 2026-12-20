@@ -76,6 +76,7 @@ fn run() -> io::Result<Status> {
         }
         Ok(cli) => {
             route.json = cli.format == Format::Ndjson;
+            project = cli.project.display().to_string();
             match &cli.command {
                 Command::Init { directory } => project = directory.display().to_string(),
                 Command::Build(build) => {
@@ -112,7 +113,7 @@ fn run() -> io::Result<Status> {
                 sink.initialized(&project)?;
                 return sink.finish(Status::Success, false);
             }
-            Command::Tree => return sink.inspect(&cli.project, true, false, None, false),
+            Command::Tree => return sink.inspect(&cli.project, true, false, None, false, None),
             Command::Validate {
                 strict,
                 export_profile,
@@ -124,6 +125,7 @@ fn run() -> io::Result<Status> {
                     strict,
                     export_profile,
                     all_export_profiles,
+                    None,
                 );
             }
             Command::Build(b) if b.target == Target::All && b.export_profile.is_some() => (
@@ -131,7 +133,22 @@ fn run() -> io::Result<Status> {
                 "E0401",
                 "build all cannot use --export-profile".to_owned(),
             ),
-            _ => (
+            Command::Stats {
+                by_chapter,
+                by_scene,
+            } => {
+                use novel::compiler::stats::Detail;
+                let detail = if by_chapter {
+                    Detail::Chapter
+                } else if by_scene {
+                    Detail::Scene
+                } else {
+                    Detail::Summary
+                };
+                return sink.inspect(&cli.project, false, false, None, false, Some(detail));
+            }
+            Command::Build(b) => return sink.preflight(&cli.project, b),
+            Command::Clean => (
                 Status::Environment,
                 "E0902",
                 format!(
