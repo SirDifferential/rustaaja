@@ -1,0 +1,35 @@
+# Novel compiler — implementation specification
+
+A Linux-first Rust CLI for authoring novels in UTF-8 plain text and compiling EPUB 3, editable ODT and production print PDF. The [Rust foundation](docs/implementation/02-foundation.md) is approved. [Task 03](docs/implementation/03-project-format.md) is in progress. Run `cargo build --locked --offline` with the seeded dependencies, then `target/debug/novel --help`. Use `target/debug/novel init DIRECTORY` to create a starter in an empty or new directory. Other commands report E0902 and exit 4 until implemented.
+
+## Start here
+
+1. Read [AGENTS.md](AGENTS.md), [design](docs/DESIGN.md), [requirements](docs/REQUIREMENTS.md) and [implementation plan](docs/IMPLEMENTATION_PLAN.md).
+2. Assign Codex [Task 00](tasks/00_REFERENCE_MANUSCRIPT.md). **No application implementation may begin until the author supplies the private Scrivener project and existing EPUB, Codex investigates them, and the author approves the findings and any design amendments.**
+3. Assign one milestone at a time, using its task file. Keep decisions and test evidence in the software repository, without private manuscript data.
+4. Use the [example novel](examples/example-novel/README.md) to understand the planned format. It is not a converted private novel.
+
+## Document map
+
+| Contract | File |
+|---|---|
+| Architecture and invariants | [DESIGN](docs/DESIGN.md) |
+| Scope and acceptance | [REQUIREMENTS](docs/REQUIREMENTS.md) |
+| Files, ordering, defaults and TOML | [PROJECT_FORMAT](docs/PROJECT_FORMAT.md) |
+| Grammar and diagnostics | [MARKUP_LANGUAGE](docs/MARKUP_LANGUAGE.md) |
+| Typed presentation settings | [STYLE_SYSTEM](docs/STYLE_SYSTEM.md) |
+| Compiler phases and selection | [DOCUMENT_MODEL](docs/DOCUMENT_MODEL.md) |
+| Commands and status | [CLI_SPECIFICATION](docs/CLI_SPECIFICATION.md) |
+| CLI integration protocol | [NDJSON_PROTOCOL](docs/NDJSON_PROTOCOL.md) |
+| Backends | [EPUB](docs/EPUB_EXPORT.md), [ODT](docs/ODT_EXPORT.md), [PDF](docs/PDF_EXPORT.md) |
+| Verification | [TESTING](docs/TESTING.md) |
+| Milestones and gates | [IMPLEMENTATION_PLAN](docs/IMPLEMENTATION_PLAN.md) |
+| Deferred scope | [FUTURE_WORK](docs/FUTURE_WORK.md) |
+
+The contracts use version 1 during development. Specific contracts govern their own subject; report contradictions and seek author approval rather than inventing precedence. Tasks 00 and 01 are approved. See the [print decision](docs/implementation/01-feasibility.md).
+
+
+## Original specification package checks
+
+All six example TOML files were parsed, registered scene and asset paths checked, active tag nesting and export style coverage inspected, numbering/exclusion and illustrative ISBN checksum checked, local Markdown links resolved, and PNG file chunk checks performed. The sample assets are small and not intended for publication. The actual Rust compiler, validators and typesetting proof have not been implemented or executed; those are explicitly later tasks. Concrete engineering defaults not directly specified by the author are identified in DESIGN.md for review before coding.
+# rustaaja
