@@ -1,0 +1,21 @@
+# EPUB 3 reflowable exporter
+
+Target EPUB 3.3 conformance (verify normative specification and pin EPUBCheck in Task 06). Reading system is not fixed; no compatibility matrix. Objective: eliminate incidental CSS and font leakage, not force identical rendering across devices.
+
+## Package
+
+Produce ZIP OCF: mimetype first, uncompressed, exact application/epub+zip bytes, no extra field; META-INF/container.xml points to EPUB/package.opf. Package metadata includes stable unique identifier (ISBN if supplied, else stable generated UUID from canonical book identity documented at Task 06), title, author, language, dates, publisher/copyright when supplied, deterministic modified date. OPF version per EPUB 3 spec, correct media types, all resources in manifest, ordered spine. nav.xhtml with epub:type="toc" and link targets; manifest item has nav property. Use well-formed XHTML namespace, language attrs, unique IDs, proper heading hierarchy and escaped content. Frontmatter optional generated XHTML; backmatter ordered after body. Optional cover asset package cover-image property and cover XHTML in full spine; no generation, no cover in partial. Never treat a cover supplied for PDF as interior.
+
+Mandatory nav even when visible TOC false or partial; only include nav in spine when visible TOC requested in full build. Hierarchical list for parts and chapters; omit lone part heading; no scenes or generated front matter. Partial nav contains selected headings only. Within a chapter, split at safe block/paragraph boundaries with soft max_content_bytes (default 250000 generated UTF-8 bytes); split inside exceptionally large styled block only at safe paragraphs, reconstruct wrappers with same scoped style, never duplicate text or headings; a single unsplittable paragraph may exceed threshold with warning. Link navigation to the chapter heading. For one or more opening full-page images, emit a heading-only spine document first, followed by a dedicated spine item for each illustration, then any prose without a repeated heading. This also applies to image-only chapters. Chapters start own spine sequence; pagebreak best effort. No fixed layout or JavaScript.
+
+## Styling
+
+Single generated stylesheet with minimal selectors. No global font-family, font-size in absolute units, forced body color, font resets, per-scene page styles, arbitrary inline style attributes or WYSIWYG span boilerplate. Ordinary paragraphs use reader font and size. Map styled inline to spans or semantic tags where safe; block to properly nested containers with paragraphs. Explicit class styles only; margin/line height relative units. Scope font declaration to class and descendants through normal inheritance; nested explicit resets handled by typed properties. Declare @font-face for used font faces only, local packaged OTF/TTF, correct weight/style descriptors. Never wrap whole body in an epigraph class. No forced !important. No external URLs.
+
+Fullpage illustration: dedicated document, preserve complete image, proportional fit within available viewport best effort; do not crop or stretch. CSS width/max-height in supported relative units and page break hints; reading systems choose viewport behavior. Inline image in source order, responsive width percentage and max-width 100%, height auto, optional caption in semantic figure, alt attribute even decorative. Include only selected referenced assets; deduplicate by canonical path. Graphic separator is rule or image with empty alt if decorative.
+
+## Validation
+
+Run pinned EPUBCheck on staged artifact; nonzero exit/error fails, warnings surfaced (strict fails). Check ZIP entry order/mimetype, package/content wellformedness, manifest/spine/nav consistency, all links and asset refs, IDs, foreign resources, valid image attrs. Parse CSS to assert no global family/size and scoped custom font; fixture nested style then plain paragraph and long chapter split. Test cover present/absent, partial no front/back/cover but mandatory nav. Reading systems may ignore fonts or CSS; report limitation. Do not copy reference EPUB CSS; use it for content/intention only.
+
+Primary standard: https://www.w3.org/TR/epub-33/ ; validator: https://www.w3.org/publishing/epubcheck/ . Task 06 verifies versions and exact conformance details.

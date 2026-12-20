@@ -1,0 +1,33 @@
+[tags.emphasis]
+kind = "inline"
+
+[tags.strong]
+kind = "inline"
+
+[tags.smallcaps]
+kind = "inline"
+
+[tags.underline]
+kind = "inline"
+
+[tags.strikethrough]
+kind = "inline"
+
+[tags.superscript]
+kind = "inline"
+
+[tags.subscript]
+kind = "inline"
+
+[tags.epigraph]
+kind = "block"
+
+[tags.quotation]
+kind = "block"
+
+[tags.letter]
+kind = "block"
+
+[tags.verse]
+kind = "block"
+whitespace = "preserve-lines"

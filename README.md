@@ -1,6 +1,18 @@
 # Novel compiler — implementation specification
 
-A Linux-first Rust CLI for authoring novels in UTF-8 plain text and compiling EPUB 3, editable ODT and production print PDF. The [Rust foundation](docs/implementation/02-foundation.md) is approved. [Task 03](docs/implementation/03-project-format.md) is in progress. Run `cargo build --locked --offline` with the seeded dependencies, then `target/debug/novel --help`. Use `target/debug/novel init DIRECTORY` to create a starter in an empty or new directory. Other commands report E0902 and exit 4 until implemented.
+A Linux-first Rust CLI for authoring novels in UTF-8 plain text and compiling EPUB 3, editable ODT and production print PDF. The [Rust foundation](docs/implementation/02-foundation.md) is approved. [Task 03](docs/implementation/03-project-format.md) is ready for review.
+
+## Try the structural CLI
+
+With Rust 1.85 and the locked dependencies cached, run
+
+```sh
+cargo build --locked --offline
+target/debug/novel --project examples/example-novel tree
+target/debug/novel --project examples/example-novel validate --all-export-profiles --strict
+```
+
+Use `target/debug/novel init DIRECTORY` to create a project in an empty or new directory. Its paperback profile needs an ISBN and licensed fonts. Use `--format ndjson` for machine-readable output. Validation covers structure and selected profile settings. Scene markup checks begin in Task 04. Stats, build and clean report E0902 and exit 4 until implemented.
 
 ## Start here
 

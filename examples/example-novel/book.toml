@@ -1,0 +1,11 @@
+schema_version = 1
+
+[book]
+title = "The Lantern Archive"
+subtitle = "An original demonstration novel"
+author = "Example Author"
+language = "en-GB"
+publisher = "Example Press"
+publication_date = 2027-01-01
+edition = "Demonstration"
+copyright = "Copyright © 2027 Example Author"

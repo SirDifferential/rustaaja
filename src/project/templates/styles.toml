@@ -1,0 +1,38 @@
+[styles.emphasis]
+italic = true
+
+[styles.strong]
+weight = "bold"
+
+[styles.smallcaps]
+small_caps = true
+
+[styles.underline]
+underline = true
+
+[styles.strikethrough]
+strikethrough = true
+
+[styles.superscript]
+baseline = "super"
+
+[styles.subscript]
+baseline = "sub"
+
+[styles.epigraph]
+alignment = "center"
+paragraph_indent = "0em"
+spacing_before = "1em"
+spacing_after = "1em"
+italic = true
+
+[styles.quotation]
+margin_left = "1em"
+margin_right = "1em"
+
+[styles.letter]
+margin_left = "1em"
+margin_right = "1em"
+
+[styles.verse]
+paragraph_indent = "0em"

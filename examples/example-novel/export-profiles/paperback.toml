@@ -1,0 +1,92 @@
+# Approved geometry with synthetic ISBN and fixture fonts.
+target = "pdf"
+[publication]
+isbn = "9780000000002"
+[page]
+trim_width = "6.14in"
+trim_height = "9.21in"
+facing_pages = true
+[bleed]
+top = "0.125in"
+bottom = "0.125in"
+inner = "0in"
+outer = "0.125in"
+[margins]
+inner = "0.76in"
+outer = "0.40in"
+top = "0.75in"
+bottom = "0.75in"
+[fonts.body-font]
+file = "assets/fonts/DejaVuSerif.ttf"
+bold_file = "assets/fonts/DejaVuSerif-Bold.ttf"
+italic_file = "assets/fonts/DejaVuSerif-Italic.ttf"
+bold_italic_file = "assets/fonts/DejaVuSerif-BoldItalic.ttf"
+[body]
+font = "body-font"
+font_size = "11pt"
+line_height = "1.2em"
+paragraph_indent = "1em"
+justify = true
+hyphenation = true
+[chapters]
+start_on = "next-page"
+first_paragraph_indent = false
+[parts]
+start_on = "recto"
+[headers]
+enabled = true
+recto = "{author}"
+verso = "{book_title}"
+[page_numbers]
+enabled = true
+position = "center"
+[pagination]
+frontmatter = "roman"
+[typography]
+em_dashes = true
+[scene_separator]
+kind = "rule"
+image = "assets/images/separator.png"
+
+[styles.emphasis]
+italic = true
+
+[styles.strong]
+weight = "bold"
+
+[styles.smallcaps]
+small_caps = true
+
+[styles.underline]
+underline = true
+
+[styles.strikethrough]
+strikethrough = true
+
+[styles.superscript]
+baseline = "super"
+
+[styles.subscript]
+baseline = "sub"
+
+[styles.epigraph]
+alignment = "center"
+paragraph_indent = "0em"
+spacing_before = "1em"
+spacing_after = "1em"
+italic = true
+
+[styles.quotation]
+margin_left = "1em"
+margin_right = "1em"
+
+[styles.letter]
+margin_left = "1em"
+margin_right = "1em"
+
+[styles.verse]
+paragraph_indent = "0em"
+
+[styles.transmission]
+alignment = "left"
+margin_left = "1em"

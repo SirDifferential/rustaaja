@@ -1,0 +1,7 @@
+[[parts]]
+directory = "part-one"
+title = "Part One"
+
+[[parts.chapters]]
+directory = "chapter-one"
+scenes = ["scene-one.txt"]

@@ -1,0 +1,9 @@
+[letter]
+Dear Mara,
+
+The route is marked on the map. Trust [emphasis][strong]only[/strong][/emphasis] the northern lantern.
+[/letter]
+
+[image src="assets/images/lantern.png" width="70%" alt="Symbol used on the archive's route map" caption="The archive's lantern symbol" /]
+
+The ferry bell sounded.

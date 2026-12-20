@@ -1,0 +1,59 @@
+target = "odt"
+[body]
+font_size = "12pt"
+line_height = "2em"
+paragraph_indent = "0em"
+[page]
+width = "210mm"
+height = "297mm"
+[margins]
+left = "25mm"
+right = "25mm"
+top = "25mm"
+bottom = "25mm"
+[scene_separator]
+kind = "rule"
+image = "assets/images/separator.png"
+
+[styles.emphasis]
+underline = true
+
+[styles.strong]
+weight = "bold"
+
+[styles.smallcaps]
+small_caps = true
+
+[styles.underline]
+underline = true
+
+[styles.strikethrough]
+strikethrough = true
+
+[styles.superscript]
+baseline = "super"
+
+[styles.subscript]
+baseline = "sub"
+
+[styles.epigraph]
+alignment = "center"
+paragraph_indent = "0em"
+spacing_before = "1em"
+spacing_after = "1em"
+italic = true
+
+[styles.quotation]
+margin_left = "1em"
+margin_right = "1em"
+
+[styles.letter]
+margin_left = "1em"
+margin_right = "1em"
+
+[styles.verse]
+paragraph_indent = "0em"
+
+[styles.transmission]
+alignment = "left"
+margin_left = "1em"

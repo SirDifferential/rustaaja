@@ -1,0 +1,52 @@
+# /work also holds private manuscripts, tool caches and a separate sandbox
+# checkout. Keep new files private unless a rule below includes them.
+*
+!/.gitignore
+!/AGENTS.md
+!/README.md
+!/Cargo.toml
+!/Cargo.lock
+
+# Rust code, starter templates and tests
+!/src/
+!/src/**/
+!/src/**/*.rs
+!/src/project/templates/*.toml
+!/tests/
+!/tests/**/
+!/tests/**/*.rs
+
+# Specifications, milestone reports and the synthetic print proof
+!/tasks/
+!/tasks/*.md
+!/docs/
+!/docs/*.md
+!/docs/implementation/
+!/docs/implementation/*.md
+!/docs/implementation/01-proof/
+!/docs/implementation/01-proof/interior.typ
+!/docs/implementation/01-proof/proof.png
+!/docs/implementation/01-proof/standard.pdf
+!/docs/implementation/01-proof/custom.pdf
+
+# Only the public example project, never arbitrary book directories
+!/examples/
+!/examples/example-novel/
+!/examples/example-novel/**/
+!/examples/example-novel/.gitignore
+!/examples/example-novel/README.md
+!/examples/example-novel/*.toml
+!/examples/example-novel/dedication.txt
+!/examples/example-novel/export-profiles/*.toml
+!/examples/example-novel/manuscript/*/*/*.txt
+!/examples/example-novel/backmatter/*/*.txt
+!/examples/example-novel/assets/fonts/DejaVu*.ttf
+!/examples/example-novel/assets/fonts/LICENSE.txt
+!/examples/example-novel/assets/images/lantern.png
+!/examples/example-novel/assets/images/separator.png
+
+# Exclude generated, hidden and private directories even in allowed trees.
+build/
+target/
+.*/
+*.scriv/

@@ -1,0 +1,44 @@
+[[parts]]
+directory = "foreword"
+title = "Foreword"
+
+[[parts.chapters]]
+directory = "archive"
+title = "A Note from the Archivist"
+scenes = ["note.txt"]
+
+[[parts]]
+directory = "part-one"
+title = "Part One — The Signal"
+
+[[parts.chapters]]
+directory = "arrival"
+scenes = [
+  {file = "illustration.txt", separator_after = "none"},
+  "opening.txt",
+  "encounter.txt",
+]
+
+[[parts.chapters]]
+directory = "interlude"
+title = "Interlude"
+scenes = ["radio.txt"]
+
+[[parts.chapters]]
+directory = "escape"
+title = "The Crossing"
+numbered = true
+scenes = ["crossing.txt"]
+
+[[parts]]
+directory = "part-two"
+title = "Part Two — The Light"
+
+[[parts.chapters]]
+directory = "return"
+scenes = ["home.txt"]
+
+[[backmatter]]
+directory = "song"
+title = "The Lantern Song"
+scenes = ["lyrics.txt"]

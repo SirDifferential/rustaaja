@@ -1,0 +1,9 @@
+[epigraph]
+A light remembers the hand that kindled it.
+[/epigraph]
+
+Mara stepped from the ferry. She was [emphasis]quite certain[/emphasis] that the archives would be closed.
+
+The terminal read \[ACCESS DENIED\]. The name on the docket was ▀▀▀▀ █████.
+
+She touched the glass--and the light changed.
