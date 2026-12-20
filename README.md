@@ -32,4 +32,3 @@ The contracts use version 1 during development. Specific contracts govern their 
 ## Original specification package checks
 
 All six example TOML files were parsed, registered scene and asset paths checked, active tag nesting and export style coverage inspected, numbering/exclusion and illustrative ISBN checksum checked, local Markdown links resolved, and PNG file chunk checks performed. The sample assets are small and not intended for publication. The actual Rust compiler, validators and typesetting proof have not been implemented or executed; those are explicitly later tasks. Concrete engineering defaults not directly specified by the author are identified in DESIGN.md for review before coding.
-# rustaaja
