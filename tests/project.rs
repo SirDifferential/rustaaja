@@ -351,3 +351,151 @@ fn invalid_profiles_and_assets_are_isolated() {
     run_at(&t.0, &["validate", "--export-profile", "epub"], 0);
     run_at(&t.0, &["validate", "--export-profile", "../book"], 1);
 }
+
+#[test]
+fn validation_collects_scene_errors_in_order_and_skips_exclusions() {
+    let t = Temp::new();
+    init(&t.0).unwrap();
+    let dir = t.0.join("manuscript/part-one/chapter-one");
+    let structure = t.0.join("structure.toml");
+    let s = fs::read_to_string(&structure).unwrap().replace(
+        "[\"scene-one.txt\"]",
+        "['z.txt','a.txt','missing.txt','bad.txt','image.txt']",
+    );
+    fs::write(
+        &structure,
+        format!("{s}\n[[backmatter]]\ndirectory='end'\ntitle='End'\nscenes=['end.txt']\n"),
+    )
+    .unwrap();
+    fs::create_dir(t.0.join("backmatter/end")).unwrap();
+    fs::write(t.0.join("backmatter/end/end.txt"), "bad\\q").unwrap();
+    fs::write(dir.join("scene-one.txt"), "[excluded]").unwrap();
+    fs::write(dir.join("z.txt"), "é🦀\r\nα[unknown]").unwrap();
+    fs::write(dir.join("a.txt"), "[strong][emphasis]x[/strong]").unwrap();
+    fs::write(dir.join("bad.txt"), b"a\r\n\xff").unwrap();
+    fs::write(
+        dir.join("image.txt"),
+        "[image src=\"assets/images/nonexistent.png\" alt=\"\" /]",
+    )
+    .unwrap();
+    fs::write(t.0.join("dedication.txt"), "[strong]end").unwrap();
+    let r = run_at(&t.0, &["validate"], 1);
+    let errors: Vec<_> = r.iter().filter(|e| e["severity"] == "error").collect();
+    assert_eq!(
+        errors
+            .iter()
+            .map(|e| e["code"].as_str().unwrap())
+            .collect::<Vec<_>>(),
+        [
+            "E0202", "E0204", "E0103", "E0201", "E0303", "E0205", "E0203"
+        ]
+    );
+    assert_eq!(errors[0]["file"], "manuscript/part-one/chapter-one/z.txt");
+    assert_eq!(
+        errors[0]["span"],
+        json!({"start_byte":10,"end_byte":19,"start_line":2,"start_column":2,"end_line":2,"end_column":11})
+    );
+    assert_eq!(errors[1]["related"][0]["span"]["start_column"], 9);
+    assert_eq!(errors[3]["span"]["start_byte"], 3);
+    assert_eq!(errors[4]["span"]["start_line"], 1);
+    assert_eq!(errors[5]["file"], "backmatter/end/end.txt");
+    assert_eq!(errors[6]["file"], "dedication.txt");
+    assert_eq!(r.last().unwrap()["errors"], 7);
+    assert_eq!(r.last().unwrap()["infos"], 1);
+    let result = novel::project::Project::load(&t.0)
+        .unwrap()
+        .parse_manuscript()
+        .unwrap();
+    assert!(result.manuscript.is_none());
+}
+
+#[test]
+fn warning_is_strict_only_and_tree_ignores_syntax() {
+    let t = Temp::new();
+    init(&t.0).unwrap();
+    let file = t.0.join("manuscript/part-one/chapter-one/scene-one.txt");
+    let source = "é🦀\r\nbeta\r\n";
+    fs::write(&file, source).unwrap();
+    for (args, status) in [(&["validate"][..], 0), (&["validate", "--strict"][..], 1)] {
+        let r = run_at(&t.0, args, status);
+        let warning = r.iter().find(|e| e["code"] == "W0201").unwrap();
+        assert_eq!(warning["severity"], "warning");
+        assert_eq!(
+            warning["span"],
+            json!({"start_byte":6,"end_byte":8,"start_line":1,"start_column":3,"end_line":2,"end_column":1})
+        );
+        assert_eq!(r.last().unwrap()["warnings"], 1);
+        assert_eq!(r.last().unwrap()["errors"], 0);
+    }
+    assert_eq!(fs::read_to_string(&file).unwrap(), source);
+    fs::write(&file, "[unknown]").unwrap();
+    run_at(&t.0, &["tree"], 0);
+    run_at(&t.0, &["validate"], 1);
+}
+
+#[test]
+fn images_are_checked_even_inside_custom_blocks() {
+    let t = Temp::new();
+    init(&t.0).unwrap();
+    fs::write(t.0.join("markup.toml"), "[tags.extra]\nkind='block'\n").unwrap();
+    let image = t.0.join("assets/images/chart.png");
+    fs::write(
+        t.0.join("dedication.txt"),
+        "[extra]\n[image src=\"assets/images/chart.png\" alt=\"chart\" /]\n[/extra]",
+    )
+    .unwrap();
+    fs::write(&image, "invalid").unwrap();
+    let r = run_at(&t.0, &["validate"], 1);
+    assert!(
+        r.iter()
+            .any(|e| e["file"] == "dedication.txt" && e["code"] == "E0303")
+    );
+    fs::remove_file(&image).unwrap();
+    symlink("../../book.toml", &image).unwrap();
+    let r = run_at(&t.0, &["validate"], 1);
+    assert!(r.iter().any(|e| e["code"] == "E0106"));
+    fs::remove_file(&image).unwrap();
+    fs::copy("examples/example-novel/assets/images/lantern.png", image).unwrap();
+    let v = novel::project::Project::load(&t.0)
+        .unwrap()
+        .parse_manuscript()
+        .unwrap();
+    let book = v.manuscript.unwrap();
+    assert_eq!(book.images.len(), 1);
+    assert!(book.used_tags.contains("extra"));
+    assert!(book.dedication.is_some());
+}
+
+#[test]
+fn semantic_example_contains_only_registered_scenes() {
+    let p = novel::project::Project::load(Path::new("examples/example-novel")).unwrap();
+    let parsed = p.parse_manuscript().unwrap();
+    assert!(parsed.diagnostics.is_empty());
+    let book = parsed.manuscript.unwrap();
+    assert_eq!(book.scenes.len(), 8);
+    assert!(book.dedication.is_some());
+    assert_eq!(book.images.len(), 1);
+    assert!(book.used_tags.contains("transmission"));
+    assert!(book.used_tags.contains("strong"));
+    assert!(book.scenes.keys().all(|p| !p.ends_with("alternate.txt")));
+}
+
+#[test]
+fn unsafe_scene_link_does_not_hide_other_scene_errors() {
+    let t = Temp::new();
+    init(&t.0).unwrap();
+    let dir = t.0.join("manuscript/part-one/chapter-one");
+    let path = t.0.join("structure.toml");
+    let original = fs::read_to_string(&path).unwrap();
+    fs::write(
+        &path,
+        original.replace("scene-one.txt\"", "link.txt\", \"scene-one.txt\""),
+    )
+    .unwrap();
+    symlink("scene-one.txt", dir.join("link.txt")).unwrap();
+    fs::write(dir.join("scene-one.txt"), "[unknown]").unwrap();
+    let r = run_at(&t.0, &["validate"], 1);
+    let codes: Vec<_> = r.iter().filter_map(|e| e["code"].as_str()).collect();
+    assert_eq!(codes, ["E0106", "E0202"]);
+    run_at(&t.0, &["tree"], 1);
+}

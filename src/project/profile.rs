@@ -273,6 +273,12 @@ fn length(s: &str, units: &[&str], zero: bool) -> Result<Decimal, String> {
     })
 }
 
+/// Image widths use the same decimal grammar as profile percentages,
+/// with a 1% minimum instead of a strictly positive lower bound.
+pub(crate) fn valid_image_width(s: &str) -> bool {
+    length(s, &["%"], false).is_ok_and(|n| n.digits >= 10u128.pow(n.places))
+}
+
 fn lengths(fields: &[&Option<String>], units: &[&str], zero: bool) -> Result<(), String> {
     for v in fields.iter().filter_map(|s| s.as_deref()) {
         length(v, units, zero)?;

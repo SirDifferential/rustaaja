@@ -1,6 +1,6 @@
 # Task 03 — Project format and structural validation
 
-**Ready for author acceptance.** Task 02 was approved. This milestone implements schema 1 structural checks. There are no public contract changes.
+**Approved by the author to proceed to Task 04.** Task 02 was approved. This milestone implements schema 1 structural checks. There are no public contract changes.
 
 ## Working commands
 

@@ -165,15 +165,20 @@ impl Dir {
         Ok(file)
     }
 
-    pub fn text(&self, relative: &str) -> Result<String> {
+    pub fn bytes(&self, relative: &str) -> Result<Vec<u8>> {
         let mut bytes = Vec::new();
         self.open(relative)?
             .read_to_end(&mut bytes)
             .map_err(|e| failure(relative, e))?;
-        String::from_utf8(bytes).map_err(|_| issue("E0201", relative, "invalid UTF-8"))
+        Ok(bytes)
     }
 
-    pub fn entries(&self) -> Result<Vec<(String, bool)>> {
+    pub fn text(&self, relative: &str) -> Result<String> {
+        String::from_utf8(self.bytes(relative)?)
+            .map_err(|_| issue("E0201", relative, "invalid UTF-8"))
+    }
+
+    pub fn entries(&self) -> Result<Vec<(String, fs::FileType)>> {
         let mut entries = vec![];
         for entry in fs::read_dir(self.anchor()).map_err(|e| failure("", e))? {
             let item = entry.map_err(|e| failure("", e))?;
@@ -182,16 +187,9 @@ impl Dir {
                 .into_string()
                 .map_err(|_| issue("E0103", "", "non-UTF-8 filename"))?;
             let kind = item.file_type().map_err(|e| failure(&name, e))?;
-            if !kind.is_dir() && !kind.is_file() {
-                return Err(issue(
-                    "E0106",
-                    &name,
-                    "expected ordinary files and directories",
-                ));
-            }
-            entries.push((name, kind.is_dir()));
+            entries.push((name, kind));
         }
-        entries.sort();
+        entries.sort_by(|a, b| a.0.cmp(&b.0));
         Ok(entries)
     }
 

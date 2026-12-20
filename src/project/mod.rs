@@ -1,7 +1,9 @@
 //! Schema 1 project structure, independent of presentation and scene parsing.
 mod fs;
 mod load;
+mod manuscript;
 pub use load::{Book, Project};
+pub use manuscript::{Manuscript, Validation};
 pub mod profile;
 use crate::{Diagnostic, Severity};
 pub use fs::init;
@@ -120,6 +122,20 @@ fn required(ok: bool, what: &str) -> Result<()> {
     Ok(())
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum Inspection {
+    Tree,
+    Text,
+    // The parser opens each active file itself to accumulate per-scene errors.
+    Parse,
+}
+
+impl From<bool> for Inspection {
+    fn from(validate: bool) -> Self {
+        if validate { Self::Text } else { Self::Tree }
+    }
+}
+
 impl Inventory {
     fn register(&mut self, parent: &str, name: &str) -> Result<String> {
         if !component(name) {
@@ -136,7 +152,7 @@ impl Inventory {
         Ok(path)
     }
 
-    fn chapter(&mut self, root: &Dir, parent: &str, ch: &Chapter, validate: bool) -> Result<()> {
+    fn chapter(&mut self, root: &Dir, parent: &str, ch: &Chapter, mode: Inspection) -> Result<()> {
         let back = parent == "backmatter";
         let numbered = ch.numbered.unwrap_or(ch.title.is_none());
         let title = ch.title.as_deref();
@@ -169,7 +185,7 @@ impl Inventory {
             label,
             number,
         });
-        let mut empty = validate;
+        let mut empty = mode == Inspection::Text;
         for scene in &ch.scenes {
             let (file, separator) = scene.fields();
             self.needs_separator_image |= separator == Separator::Image;
@@ -181,13 +197,13 @@ impl Inventory {
                     "scene filename must end in .txt",
                 ));
             }
-            if validate {
+            if mode == Inspection::Text {
                 if root.text(&scene_path)?.trim().is_empty() {
                     self.warn("W0101", &scene_path, "empty scene");
                 } else {
                     empty = false;
                 }
-            } else {
+            } else if mode == Inspection::Tree {
                 root.open(&scene_path)?;
             }
             self.nodes.push(Node {
@@ -216,10 +232,19 @@ impl Inventory {
             todo.push("backmatter".into());
         }
         while let Some(parent) = todo.pop() {
-            for (name, dir) in root.folder(&parent)?.entries()? {
+            for (name, entry) in root.folder(&parent)?.entries()? {
                 let path = format!("{parent}/{name}");
+                // Registered files are opened with no-follow checks in manifest
+                // order, so a bad scene link cannot mask other scene errors.
                 if !self.registered.contains(&path) {
-                    let kind = if dir {
+                    if !entry.is_dir() && !entry.is_file() {
+                        return Err(issue(
+                            "E0106",
+                            &path,
+                            "expected ordinary files and directories",
+                        ));
+                    }
+                    let kind = if entry.is_dir() {
                         if parent == "manuscript" {
                             "part"
                         } else {
@@ -235,7 +260,7 @@ impl Inventory {
                         kind,
                     });
                 }
-                if dir {
+                if entry.is_dir() {
                     todo.push(path);
                 }
             }
@@ -245,7 +270,7 @@ impl Inventory {
     }
 }
 
-fn inventory(root: &Dir, structure: &Structure, validate: bool) -> Result<Inventory> {
+fn inventory(root: &Dir, structure: &Structure, mode: Inspection) -> Result<Inventory> {
     let mut inv = Inventory::default();
     required(!structure.parts.is_empty(), "parts")?;
     for part in &structure.parts {
@@ -261,11 +286,11 @@ fn inventory(root: &Dir, structure: &Structure, validate: bool) -> Result<Invent
             number: None,
         });
         for ch in &part.chapters {
-            inv.chapter(root, &path, ch, validate)?;
+            inv.chapter(root, &path, ch, mode)?;
         }
     }
     for ch in &structure.backmatter {
-        inv.chapter(root, "backmatter", ch, validate)?;
+        inv.chapter(root, "backmatter", ch, mode)?;
     }
     inv.scan(root)?;
     Ok(inv)
@@ -279,10 +304,10 @@ impl Structure {
 
     /// Check a decoded manifest against a project without following links.
     pub fn inspect(&self, start: &std::path::Path, validate: bool) -> Result<Inventory> {
-        self.inspect_root(&Dir::discover(start)?, validate)
+        self.inspect_root(&Dir::discover(start)?, validate.into())
     }
 
-    fn inspect_root(&self, root: &Dir, validate: bool) -> Result<Inventory> {
+    fn inspect_root(&self, root: &Dir, mode: Inspection) -> Result<Inventory> {
         for name in [
             "assets",
             "assets/images",
@@ -298,13 +323,13 @@ impl Structure {
             }
         }
         root.open("book.toml")?;
-        if root.exists("dedication.txt")? {
-            if validate {
+        if mode != Inspection::Parse && root.exists("dedication.txt")? {
+            if mode == Inspection::Text {
                 root.text("dedication.txt")?;
             } else {
                 root.open("dedication.txt")?;
             }
         }
-        inventory(root, self, validate)
+        inventory(root, self, mode)
     }
 }

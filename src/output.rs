@@ -63,14 +63,33 @@ impl<W: Write, E: Write> Sink<W, E> {
             Err(d) => return self.failed_phase("load", &d),
         };
         self.emit("phase_finished", json!({"phase":"load","success":true}))?;
-        self.emit("phase_started", json!({"phase":"validate"}))?;
-        let inv = match project.inventory(!tree) {
-            Ok(inv) => inv,
-            Err(d) => return self.failed_phase("validate", &d),
+        let mut status = Status::Success;
+        let parsed = if tree {
+            None
+        } else {
+            self.emit("phase_started", json!({"phase":"parse"}))?;
+            let result = match project.parse_manuscript() {
+                Ok(r) => r,
+                Err(d) => return self.failed_phase("parse", &d),
+            };
+            for d in &result.diagnostics {
+                if d.code == "E0601" {
+                    status = Status::Environment;
+                }
+                self.report(d)?;
+            }
+            let success = self.counts.outcome(status, strict) == Status::Success;
+            self.emit("phase_finished", json!({"phase":"parse","success":success}))?;
+            Some(result.inventory)
         };
-        for d in &inv.warnings {
-            self.report(d)?;
-        }
+        self.emit("phase_started", json!({"phase":"validate"}))?;
+        let inv = match parsed {
+            Some(inv) => inv,
+            None => match project.inventory(false) {
+                Ok(inv) => inv,
+                Err(d) => return self.failed_phase("validate", &d),
+            },
+        };
         if tree {
             for node in &inv.nodes {
                 if self.json {
@@ -105,7 +124,6 @@ impl<W: Write, E: Write> Sink<W, E> {
         } else {
             profile.into_iter().collect()
         };
-        let mut status = Status::Success;
         for d in project.check_profiles(&inv, &names) {
             if d.code == "E0601" {
                 status = Status::Environment;
@@ -124,7 +142,7 @@ impl<W: Write, E: Write> Sink<W, E> {
         if !self.json && !tree {
             writeln!(
                 self.output,
-                "Structural checks only (markup not checked)\nParts: {parts}  Chapters: {chapters}  Back matter: {backmatter}  Scenes: {scenes}  Excluded: {excluded}  Profiles: {profiles}"
+                "Structure and scene markup checks\nParts: {parts}  Chapters: {chapters}  Back matter: {backmatter}  Scenes: {scenes}  Excluded: {excluded}  Profiles: {profiles}"
             )?;
         }
         self.finish(status, strict)
@@ -172,7 +190,15 @@ impl<W: Write, E: Write> Sink<W, E> {
             }
             write!(self.errors, ": ")?;
         }
-        writeln!(self.errors, "{}: {}", diagnostic.code, diagnostic.message)
+        writeln!(self.errors, "{}: {}", diagnostic.code, diagnostic.message)?;
+        for r in &diagnostic.related {
+            writeln!(
+                self.errors,
+                "  {}:{}:{}: {}",
+                r.file, r.span.start_line, r.span.start_column, r.message
+            )?;
+        }
+        Ok(())
     }
 
     pub fn finish(mut self, status: Status, strict: bool) -> io::Result<Status> {

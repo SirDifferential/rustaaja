@@ -93,7 +93,7 @@ fn check_arrays(path: &str, table: &toml::Table) -> Result<()> {
 }
 
 pub struct Project {
-    root: Dir,
+    pub(super) root: Dir,
     pub book: Book,
     pub structure: Structure,
     pub registry: Registry,
@@ -150,13 +150,20 @@ impl Project {
     }
 
     pub fn inventory(&self, validate: bool) -> Result<Inventory> {
-        self.structure.inspect_root(&self.root, validate)
+        self.structure.inspect_root(&self.root, validate.into())
     }
 
     pub fn profile_names(&self) -> Result<Vec<String>> {
         let mut names = vec![];
-        for (file, dir) in self.root.folder("export-profiles")?.entries()? {
-            if !dir {
+        for (file, kind) in self.root.folder("export-profiles")?.entries()? {
+            if !kind.is_dir() && !kind.is_file() {
+                return Err(issue(
+                    "E0106",
+                    &format!("export-profiles/{file}"),
+                    "expected ordinary files and directories",
+                ));
+            }
+            if kind.is_file() {
                 if let Some(name) = file.strip_suffix(".toml") {
                     names.push(name.to_owned());
                 }
@@ -238,7 +245,7 @@ impl Project {
         errors
     }
 
-    fn asset(&self, path: &str, face: Option<(bool, bool)>) -> Result<()> {
+    pub(super) fn asset(&self, path: &str, face: Option<(bool, bool)>) -> Result<()> {
         let prefix = if face.is_some() {
             "assets/fonts/"
         } else {

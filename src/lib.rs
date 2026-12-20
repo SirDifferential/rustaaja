@@ -1,4 +1,5 @@
 //! Diagnostics shared by the compiler and its clients.
+pub mod markup;
 pub mod project;
 use serde::Serialize;
 
