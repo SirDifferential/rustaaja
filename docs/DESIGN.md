@@ -30,7 +30,7 @@ Use typed Rust data, maintained TOML/serialization, Unicode, CLI, XML and ZIP li
 
 ## Decision status
 
-Confirmed: Rust, TOML, custom BBCode, external Git, no GUI/import, explicit manifest order, export profiles, full builds, separate back matter. Tasks 00 and 01 were approved. See [print decisions](implementation/01-feasibility.md). ODT TOC implementation, EPUB splitting and smart quotes remain to be tested.
+Confirmed: Rust, TOML, custom BBCode, external Git, no GUI/import, explicit manifest order, export profiles, full builds, separate back matter. Tasks 00 and 01 were approved. See [print decisions](implementation/01-feasibility.md). Writer index refresh and EPUB splitting passed integration tests. The author approved deferring automatic quotes and apostrophes in [Task 05](implementation/05-compilation.md).
 
 ## Engineering defaults
 

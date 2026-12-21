@@ -1,6 +1,6 @@
 # Task 09 — Integration and hardening
 
-**In progress.** Task 08 approved. The automated checks, synthetic review and [author-authorized novel trial](09a-example.md) with placeholder art passed. The author approved compact licensed images for the demo. See the [illustrated trial](09a-example.md#illustrated-edition) for the approved profile override and pending review. Schema and protocol remain at version 1.
+**Accepted.** Following the [illustrated opening review](09a-example.md#page-opening-review), the author approved the result and requested Task 10. Schema and protocol remain at version 1.
 
 ## Combined publication
 
@@ -57,9 +57,9 @@ The design targets 500k words, 50k words per chapter and 100 scenes per chapter.
 - The parsed book, up to three resolved documents and selected assets consume memory proportional to input and generated data. Each resolved document is released after staging its target. EPUB splits at block boundaries. ZIP packaging buffers generated members. PDF planning and verification also retain JSON structures, page objects and extracted words. Tool data can dominate peak memory.
 - External validation, image size and Typst layout passes affect elapsed time. Each recorded partial selection requires a digest check during ownership validation. No word, scene or chapter count limit was added. The existing nesting guard and provider page limits still apply.
 
-## Novel acceptance pending
+## Novel acceptance
 
-The author subsequently authorized a public example from the compiled manuscript. See [Task 09a](09a-example.md) for the 113,523-word integration run and [Task 09b](../../tasks/09b_EXAMPLE_REVIEW.md) for open asset and presentation decisions. Original inputs, intermediate materials and private media proofs remain excluded. Task 10 awaits acceptance or an explicit author-approved resolution.
+The author subsequently authorized a public example from the compiled manuscript. See [Task 09a](09a-example.md) for the 113,523-word integration run and [Task 09b](../../tasks/09b_EXAMPLE_REVIEW.md) for the illustrated demo decisions. Original inputs, intermediate materials and private media proofs remain excluded. The demo identifier is synthetic.
 
 ## Host tool compatibility
 

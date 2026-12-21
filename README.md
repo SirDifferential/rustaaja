@@ -1,10 +1,45 @@
-# Novel compiler — implementation specification
+# Novel compiler
 
-A Linux-first Rust CLI for authoring novels in UTF-8 plain text and compiling EPUB 3, editable ODT and production print PDF. The [Rust foundation](docs/implementation/02-foundation.md), [project format](docs/implementation/03-project-format.md), [markup parser](docs/implementation/04-markup.md), [document compiler](docs/implementation/05-compilation.md), [EPUB exporter](docs/implementation/06-epub.md), [ODT exporter](docs/implementation/07-odt.md) and [PDF exporter](docs/implementation/08-pdf.md) are approved. [Task 09 — Integration](docs/implementation/09-integration.md) has passed synthetic testing and the [full novel trial](docs/implementation/09a-example.md) with placeholder artwork. All three illustrated outputs now build with the licensed images. Author review remains open.
+`novel` compiles UTF-8 scenes into reflowable EPUB 3, editable ODT and paperback PDF. Edit prose in a text editor, arrange parts and chapters in `structure.toml`, and choose presentation in separate export profiles. The CLI validates all active scenes even for a chapter selection.
 
-## Try the CLI
+**Release candidate under review.** [Task 09](docs/implementation/09-integration.md) is accepted. See the [Task 10 audit](docs/implementation/10-release.md) for tested versions, limitations and remaining decisions. Schema 1 and NDJSON 1 await final approval.
 
-Use Rust 1.85, GNU libunistring (libunistring.so.5 on Linux) and the cached Cargo dependencies. All exporters use sha256sum. EPUB and ODT use Info-ZIP zip and unzip. EPUB requires EPUBCheck 5.2.1 or later with Java on PATH. ODT requires xmllint and local ODF 1.3 schemas `document.rng` and `manifest.rng` under `$ODF_SCHEMA_DIR` (default `/opt/odf-1.3`). The Writer integration test uses LibreOffice and python3-uno.
+## Linux installation
+
+Tested on Ubuntu 24.04 x86-64. The locally built executable uses glibc 2.39, libgcc and GNU libunistring (`libunistring.so.5`). Check the binary with `ldd` on your host. For a trusted binary distribution, run the following from the extracted directory.
+
+```sh
+install -Dm755 bin/novel "$HOME/.local/bin/novel"
+export PATH="$HOME/.local/bin:$PATH"
+novel --version
+```
+
+For a source installation, use Rust and Cargo 1.85, a C linker, libunistring and the dependencies in Cargo.lock. From the repository root, run `cargo install --locked --offline --path . --root "$HOME/.local"` with a populated Cargo cache. On a networked machine where dependency downloads are allowed, omit `--offline` to populate the cache. Neither installation includes external publishing tools.
+
+| Operation | Additional requirements |
+| --- | --- |
+| All builds and ownership checks | GNU `sha256sum` |
+| EPUB | Info-ZIP `zip` and `unzip`, Java and the complete EPUBCheck distribution with an `epubcheck` command |
+| ODT | Info-ZIP `zip` and `unzip`, libxml2 `xmllint` and local ODF 1.3 Relax NG schemas named `document.rng` and `manifest.rng` in the absolute directory `$ODF_SCHEMA_DIR` (defaults to `/opt/odf-1.3`) |
+| PDF | Typst, qpdf and the Poppler commands listed below, plus project fonts |
+| Full source tests | All of the above, LibreOffice Writer and python3-uno available to `/usr/bin/python3` |
+
+Put commands on PATH. Linux project access requires /proc/self/fd. The compiler does not fetch dependencies during builds. Check the [minimum versions](#publishing-tool-versions) before exporting.
+
+## First project
+
+```sh
+novel init my-book
+cd my-book
+printf 'The last bell rang.\n' > manuscript/part-one/chapter-one/scene-one.txt
+novel validate --strict
+novel build epub
+novel build odt
+```
+
+The starter scene is initially empty. Replace the sample title and author in `book.toml`. Complete the paperback profile with your fonts and ISBN before validating all profiles or building PDF.
+
+## Try the CLI from source
 
 ```sh
 cargo build --locked --offline
@@ -23,7 +58,7 @@ Use `target/debug/novel init DIRECTORY` to create a project in an empty or new d
 
 `build odt` writes an editable document to `build/odt.odt` after ZIP, schema and reference checks. Front matter defaults to off. To include a native contents index on full exports, set `table_of_contents = true` under `[frontmatter]` in the ODT profile. In LibreOffice Writer, use **Tools → Update → All Indexes and Tables** to populate page numbers and refresh edited headings. Save edits to a separate copy because rebuilding replaces compiler-owned outputs. Explicit fonts are referenced by family and need to be installed on the recipient’s machine.
 
-`build pdf --strict` writes a paperback interior to `build/paperback.pdf` after typesetting and print checks. Put Typst, qpdf and the Poppler utilities on PATH. Supply the ISBN, font files and print-resolution grayscale artwork in your project. The small Lantern Archive example deliberately fails the full-page resolution check. Run `cargo test --locked --offline --test pdf` for disposable print-ready test inputs using the container's EB Garamond fonts. See the [print report](docs/implementation/08-pdf.md) for measurements and limits.
+`build pdf --strict` writes a paperback interior to `build/paperback.pdf` after typesetting and print checks. Put Typst, qpdf and the Poppler utilities on PATH. Supply the ISBN, font files and print-resolution grayscale artwork in your project. The small Lantern Archive example deliberately fails the full-page resolution check. Run `cargo test --locked --offline --test pdf` for disposable print-ready test inputs using the bundled EB Garamond fonts. See the [print report](docs/implementation/08-pdf.md) for measurements and limits.
 
 ### Publishing tool versions
 
@@ -54,12 +89,9 @@ All selected outputs must pass validation before publication begins. Each file i
 
 `novel clean` checks the entire build directory and removes compiler-owned outputs and their manifest. Keep any edited copies outside `build/`. A missing directory needs no cleanup. Unknown entries, links or an invalid manifest block removal. Builds and cleanup use a nonblocking Linux directory lock. If busy, wait for the other command to exit. The OS releases the lock automatically. After an interruption, confirm all processes have stopped and inspect any leftover `.novel-stage-*` directories before moving them to safe storage outside the project. They can contain private text and assets. See the [recovery notes](docs/implementation/09-integration.md#recovery).
 
-## Start here
+## Development
 
-1. Read [AGENTS.md](AGENTS.md), [design](docs/DESIGN.md), [requirements](docs/REQUIREMENTS.md) and [implementation plan](docs/IMPLEMENTATION_PLAN.md).
-2. Assign Codex [Task 00](tasks/00_REFERENCE_MANUSCRIPT.md). **No application implementation may begin until the author supplies the private Scrivener project and existing EPUB, Codex investigates them, and the author approves the findings and any design amendments.**
-3. Assign one milestone at a time, using its task file. Keep decisions and test evidence in the software repository, without private manuscript data.
-4. Use the [example novel](examples/example-novel/README.md) to understand the planned format. It is not a converted private novel.
+Read [AGENTS.md](AGENTS.md), the [requirements](docs/REQUIREMENTS.md) and [implementation plan](docs/IMPLEMENTATION_PLAN.md) before changing contracts. The [small example](examples/example-novel/README.md) exercises the format and intentional validation cases.
 
 ## Document map
 
@@ -78,9 +110,4 @@ All selected outputs must pass validation before publication begins. Each file i
 | Milestones and gates | [IMPLEMENTATION_PLAN](docs/IMPLEMENTATION_PLAN.md) |
 | Deferred scope | [FUTURE_WORK](docs/FUTURE_WORK.md) |
 
-The contracts use version 1 during development. Specific contracts govern their own subject; report contradictions and seek author approval rather than inventing precedence. Tasks 00 and 01 are approved. See the [print decision](docs/implementation/01-feasibility.md).
-
-
-## Original specification package checks
-
-All six example TOML files were parsed, registered scene and asset paths checked, active tag nesting and export style coverage inspected, numbering/exclusion and illustrative ISBN checksum checked, local Markdown links resolved, and PNG file chunk checks performed. The sample assets are small and not intended for publication. The actual Rust compiler, validators and typesetting proof have not been implemented or executed; those are explicitly later tasks. Concrete engineering defaults not directly specified by the author are identified in DESIGN.md for review before coding.
+The [reference findings](docs/implementation/00-findings.md) and [print decision](docs/implementation/01-feasibility.md) record the author’s early design choices. Keep private reference projects outside source distributions.

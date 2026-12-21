@@ -10,9 +10,9 @@ Follow [09a](09a_PUBLIC_EXAMPLE.md). The licensed public example lives in [examp
 - The author approved a configurable PDF image minimum. The example uses 100 ppi. The default remains 300 ppi and strict mode blocks publication on warnings.
 - The author requested the dominant front matter and chapter spacing from the hand-fixed print document in PDF and ODT. The [opening review](../docs/implementation/09a-example.md#page-opening-review) records the measurements.
 
-## Open
+- The author approved the revised layout and requested the next task. The [release review](../docs/implementation/10-release.md) follows.
 
-1. **ISBN.** Keep the clearly labeled synthetic identifier for testing, or supply an assigned ISBN for this edition?
-2. **Presentation.** Review the synopsis heading pair, chapters 1 and 6 opening art, the closing epigraph, Bloopers and Appendix. Check the edges of the cropped maps, particularly the outer ring on physical page 71. Confirm whether the illustrated demo is acceptable for Task 09.
+## Demo identifier
 
+**ISBN.** Keep the clearly labeled synthetic identifier for testing, or supply an assigned ISBN for this edition?
 Record answers in the milestone report. Keep source bundles and intermediate working files out of version control. No external publication or release is authorized by this review task.

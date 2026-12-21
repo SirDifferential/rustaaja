@@ -1,6 +1,6 @@
 # Task 09a — Public example checkpoint
 
-**Source conversion and proof builds passed. Author review remains open.** The author explicitly authorized the compiled novel as a public CC BY 4.0 example. This exception is limited to the [new example](../../examples/wanderers-journal-2/README.md). Original project bundles, exports, working materials and build products stay ignored. The author subsequently cleared the images for inclusion. No product importer, new markup, schema change or downloads.
+**Source conversion and proof builds passed. The author accepted the illustrated layout and requested Task 10.** The author explicitly authorized the compiled novel as a public CC BY 4.0 example. This exception is limited to the [new example](../../examples/wanderers-journal-2/README.md). Original project bundles, exports, working materials and build products stay ignored. The author subsequently cleared the images for inclusion. No product importer, new markup, schema change or downloads.
 
 ## Page opening review
 
@@ -42,7 +42,7 @@ target/debug/novel --project "$p" build all
 target/debug/novel --project "$p" build odt --chapters 1-2
 ```
 
-Staged validators passed for EPUB, ODT and the 273-page PDF. The ODT produced 319 pages in the local headless Writer conversion. Poppler bounding boxes confirmed all 22 numbered heading positions and all 19 same-page text starts in both outputs. A visual comparison covered the five front pages and an epigraph opening. The source bundle was refreshed and all 13 plates checked in order. The expected warnings are one W0503 for the ODT font and six W0504 for the paperback images. The example needs non-strict ODT, PDF and combined builds. Author review remains open.
+Staged validators passed for EPUB, ODT and the 273-page PDF. The ODT produced 319 pages in the local headless Writer conversion. Poppler bounding boxes confirmed all 22 numbered heading positions and all 19 same-page text starts in both outputs. A visual comparison covered the five front pages and an epigraph opening. The source bundle was refreshed and all 13 plates checked in order. The expected warnings are one W0503 for the ODT font and six W0504 for the paperback images. The example needs non-strict ODT, PDF and combined builds. The author accepted the illustrated layout and requested Task 10.
 
 ## Earlier illustrated edition checks
 
@@ -62,7 +62,7 @@ Formatting, Clippy, locked offline build, all 73 regression tests and `git diff 
 
 ## Resume here
 
-Start with [09b — Example review](../../tasks/09b_EXAMPLE_REVIEW.md). Record the remaining identifier and presentation decisions before accepting Task 09. The canonical source now lives in `examples/wanderers-journal-2/`. It requires no conversion tools. Rebuild from the checked source, and preserve author edits. Do not rerun extraction over the example.
+Start with [09b — Example review](../../tasks/09b_EXAMPLE_REVIEW.md). See the [release review](10-release.md) for current status. The canonical source now lives in `examples/wanderers-journal-2/`. It requires no conversion tools. Rebuild from the checked source, and preserve author edits. Do not rerun extraction over the example.
 
 The remainder of this report describes the original placeholder trial. Local files under ignored `target/09a/` include `run.log`, `regression.log`, `pages.png`, the public source ZIP, disposable reconciliation scripts and a private `media-review/` copy. Keep that directory private. Only the ZIP contains exactly the 85 public source files. A clean checkout can reproduce the public outputs using the compiler alone. Private proof copies require the original materials.
 

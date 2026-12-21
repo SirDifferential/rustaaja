@@ -248,7 +248,7 @@ fn variable_font_small_caps_and_explicit_glyph_face() {
     for suffix in ["", "-Italic"] {
         let name = format!("EBGaramond{suffix}.ttf");
         fs::copy(
-            Path::new("/usr/local/share/fonts/eb-garamond").join(&name),
+            Path::new("examples/wanderers-journal-2/assets/fonts").join(&name),
             t.0.join("assets/fonts").join(name),
         )
         .unwrap();
