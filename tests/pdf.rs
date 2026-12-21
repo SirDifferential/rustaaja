@@ -1,5 +1,7 @@
 //! Synthetic print interiors only. The original example deliberately lacks
 //! print-resolution artwork and the required minimum page count.
+#[path = "support/print.rs"]
+mod print;
 #[allow(dead_code)]
 mod support;
 use serde_json::Value;
@@ -16,44 +18,7 @@ fn change(t: &Temp, path: &str, old: &str, new: &str) {
     assert!(text.contains(old));
     t.write(path, &text.replace(old, new));
 }
-fn fixture() -> Temp {
-    let t = Temp::example();
-    fs::copy(
-        "docs/implementation/01-proof/proof.png",
-        t.0.join("assets/images/lantern.png"),
-    )
-    .unwrap();
-    change(
-        &t,
-        "manuscript/part-one/arrival/illustration.txt",
-        "crop=\"top\"",
-        "crop=\"right\"",
-    );
-    change(
-        &t,
-        "manuscript/part-one/arrival/encounter.txt",
-        "70%",
-        "85%",
-    );
-    change(
-        &t,
-        PROFILE,
-        "[styles.epigraph]",
-        "[styles.epigraph]\nfont='mono'",
-    );
-    change(
-        &t,
-        PROFILE,
-        "spacing_after = \"1em\"\nitalic = true",
-        "spacing_after = \"1em\"\nitalic = false\n[fonts.mono]\nfile='assets/fonts/DejaVuSansMono.ttf'",
-    );
-    let mut body = fs::read_to_string(t.0.join(HOME)).unwrap();
-    for i in 1..=23 {
-        body.push_str(&format!("\n\n[pagebreak /]\n\nThe night watch {i}.\n"))
-    }
-    t.write(HOME, &body);
-    t
-}
+use print::print_fixture as fixture;
 fn tool(file: &Path, command: &str, args: &[&str]) -> String {
     let mut cmd = Command::new(command);
     cmd.args(args).arg(file);

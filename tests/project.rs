@@ -524,7 +524,7 @@ fn build_preflight_and_selector_errors() {
     ] {
         let r = run_at(root, args, 4);
         assert_eq!(r[0]["target"], args[1]);
-        let expected = if args[1] != "all" { "E0602" } else { "E0902" };
+        let expected = "E0602";
         assert!(r.iter().any(|e| e["code"] == expected));
         assert!(!r.iter().any(|e| e["event"] == "artifact"));
     }

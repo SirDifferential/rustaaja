@@ -148,14 +148,7 @@ fn run() -> io::Result<Status> {
                 return sink.inspect(&cli.project, false, false, None, false, Some(detail));
             }
             Command::Build(b) => return sink.preflight(&cli.project, b),
-            Command::Clean => (
-                Status::Environment,
-                "E0902",
-                format!(
-                    "{} is not implemented in this development build",
-                    route.command.as_deref().unwrap_or("command")
-                ),
-            ),
+            Command::Clean => return sink.clean(&cli.project),
         },
     };
     sink.report(&Diagnostic {

@@ -201,11 +201,15 @@ fn edits_and_overlapping_publications_are_rejected() {
         .compile("epub", &Selection::Full)
         .unwrap();
     let mut stage = Stage::create(&project, "epub", &doc).unwrap();
+    assert_eq!(
+        novel::stage::clean(&t.0, &mut Vec::new()).unwrap_err().code,
+        "E0603"
+    );
     let other = Stage::create(&project, "epub", &doc);
     assert_eq!(other.err().unwrap().code, "E0603");
     t.write("manuscript/part-one/chapter-one/scene-one.txt", "New text.");
     stage.verify().unwrap();
-    assert_eq!(stage.publish().unwrap_err().code, "E0603");
+    assert_eq!(stage.publish(&mut Vec::new()).unwrap_err().code, "E0603");
     assert!(!t.0.join("build/epub.epub").exists());
     t.write("build/epub.epub", "unrelated");
     assert!(t.run(&[], 4).iter().any(|e| e["code"] == "E0603"));

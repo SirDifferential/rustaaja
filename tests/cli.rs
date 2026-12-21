@@ -39,21 +39,6 @@ fn records(args: &[&str], status: i32) -> Vec<Value> {
 }
 
 #[test]
-fn clean_does_not_claim_success() {
-    let events = records(
-        &[
-            "--project",
-            "examples/example-novel",
-            "--format",
-            "ndjson",
-            "clean",
-        ],
-        4,
-    );
-    assert_eq!(events[1]["code"], "E0902");
-}
-
-#[test]
 fn missing_and_unknown_commands_have_explicit_null_commands() {
     for args in [
         &["--format", "ndjson"][..],
@@ -69,11 +54,11 @@ fn missing_and_unknown_commands_have_explicit_null_commands() {
 }
 
 #[test]
-fn unavailable_command_in_human_mode() {
-    let output = novel(&["clean"]);
-    assert_eq!(output.status.code(), Some(4));
+fn clean_outside_a_project_in_human_mode() {
+    let output = novel(&["--project", "target/no-such-directory", "clean"]);
+    assert_eq!(output.status.code(), Some(1));
     assert!(output.stdout.is_empty());
-    assert!(output.stderr.starts_with(b"E0902:"));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("E0103:"));
 }
 
 #[test]

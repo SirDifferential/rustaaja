@@ -1,0 +1,252 @@
+#[path = "support/print.rs"]
+mod print;
+#[allow(dead_code)]
+mod support;
+use print::print_fixture;
+use serde_json::{Value, json};
+use std::{
+    collections::BTreeMap,
+    fs,
+    os::unix::fs::{PermissionsExt, symlink},
+    path::Path,
+    process::Command,
+};
+use support::Temp;
+const TARGET: &str = "integration";
+const PREFIX: &str = "";
+const INDEX: &str = "build/.novel-outputs.json";
+
+fn run(t: &Temp, args: &[&str], code: i32) -> Vec<Value> {
+    let out = Command::new(env!("CARGO_BIN_EXE_novel"))
+        .current_dir(&t.0)
+        .env(
+            "PATH",
+            format!("{}:{}", t.0.display(), std::env::var("PATH").unwrap()),
+        )
+        .arg("--format=ndjson")
+        .args(args)
+        .output()
+        .unwrap();
+    assert_eq!(
+        out.status.code(),
+        Some(code),
+        "{}",
+        String::from_utf8_lossy(&out.stdout)
+    );
+    assert!(out.stderr.is_empty() && out.stdout.ends_with(b"\n"));
+    let events: Vec<Value> = std::str::from_utf8(&out.stdout)
+        .unwrap()
+        .lines()
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect();
+    assert_eq!(events[0]["event"], "operation_started");
+    let mut phase = None;
+    let mut counts = [0; 3];
+    for (i, e) in events.iter().enumerate() {
+        assert_eq!(e["v"], 1);
+        assert_eq!(e["seq"], i + 1);
+        assert_eq!(e["command"], args[0]);
+        match e["event"].as_str().unwrap() {
+            "operation_started" => {
+                assert_eq!(i, 0);
+                assert_eq!(e["target"], json!(args.get(1)));
+            }
+            "phase_started" => assert!(phase.replace(&e["phase"]).is_none()),
+            "phase_finished" => {
+                assert_eq!(phase.take(), Some(&e["phase"]));
+                assert!(e["success"].is_boolean());
+            }
+            "diagnostic" => {
+                counts[match e["severity"].as_str().unwrap() {
+                    "error" => 0,
+                    "warning" => 1,
+                    "info" => 2,
+                    _ => panic!(),
+                }] += 1;
+                assert!(
+                    e["code"].is_string()
+                        && e["message"].is_string()
+                        && e.get("file").is_some()
+                        && e.get("span").is_some()
+                );
+            }
+            "artifact" => {
+                assert!(e["partial"].is_boolean() && e["export_profile"].is_string());
+                assert!(t.0.join(e["path"].as_str().unwrap()).is_file());
+            }
+            "removed" | "excluded" => assert!(e["path"].is_string()),
+            "operation_finished" => {
+                assert_eq!(i + 1, events.len());
+                assert!(phase.is_none());
+                assert_eq!(e["success"], code == 0);
+                assert_eq!(e["exit_code"], code);
+                for (key, n) in ["errors", "warnings", "infos"].iter().zip(counts) {
+                    assert_eq!(e[*key], n);
+                }
+            }
+            other => panic!("unexpected {other}"),
+        }
+    }
+    assert_eq!(events.last().unwrap()["event"], "operation_finished");
+    events
+}
+
+fn snapshot(path: &Path) -> BTreeMap<String, Vec<u8>> {
+    fn read(path: &Path, entries: &mut BTreeMap<String, Vec<u8>>) {
+        for e in fs::read_dir(path).unwrap() {
+            let e = e.unwrap();
+            if e.file_name() == "build" {
+                continue;
+            }
+            if e.file_type().unwrap().is_dir() {
+                read(&e.path(), entries)
+            } else {
+                entries.insert(e.path().display().to_string(), fs::read(e.path()).unwrap());
+            }
+        }
+    }
+    let mut result = BTreeMap::new();
+    read(path, &mut result);
+    result
+}
+
+fn tool(t: &Temp, name: &str, body: &str) {
+    t.write(name, &format!("#!/bin/sh\n{body}\n"));
+    fs::set_permissions(t.0.join(name), fs::Permissions::from_mode(0o700)).unwrap();
+}
+
+#[test]
+fn full_partial_repeat_faults_and_cleanup() {
+    let t = print_fixture();
+    let before = snapshot(&t.0);
+    let build = t.0.join("build");
+    let full = ["build", "all", "--strict"];
+    let result = run(&t, &full, 0);
+    let targets: Vec<_> = result
+        .iter()
+        .filter(|e| e["event"] == "artifact")
+        .map(|e| e["target"].as_str().unwrap())
+        .collect();
+    assert_eq!(targets, ["epub", "odt", "pdf"]);
+    let good = snapshot(&build);
+    assert_eq!(good.len(), 4);
+    run(&t, &full, 0);
+    assert_eq!(snapshot(&build), good);
+    let partial = run(&t, &["build", "all", "--chapters", "3", "--strict"], 0);
+    let artifacts: Vec<_> = partial
+        .iter()
+        .filter(|e| e["event"] == "artifact")
+        .collect();
+    assert_eq!(artifacts.len(), 3);
+    for a in artifacts {
+        assert_eq!(a["partial"], true);
+        assert!(a["path"].as_str().unwrap().contains("-partial-"));
+    }
+    let index: Value = serde_json::from_slice(&fs::read(t.0.join(INDEX)).unwrap()).unwrap();
+    assert_eq!(index["outputs"].as_object().unwrap().len(), 6);
+    for (path, bytes) in &good {
+        if !path.ends_with(".json") {
+            assert_eq!(fs::read(path).unwrap(), *bytes);
+        }
+    }
+    assert_eq!(before, snapshot(&t.0));
+    let saved = snapshot(&build);
+    t.write(
+        "manuscript/part-one/arrival/opening.txt",
+        "Changed content.",
+    );
+    for (name, script, code) in [
+        (
+            "typst",
+            "if [ \"$1\" = --version ]; then echo 'typst 0.15.1'; exit 0; fi; echo unexpected; exit 1",
+            3,
+        ),
+        ("xmllint", "echo stray-output; exit 1", 3),
+    ] {
+        tool(&t, name, script);
+        let result = run(&t, &full, code);
+        assert!(!result.iter().any(|e| e["event"] == "artifact"));
+        assert_eq!(snapshot(&build), saved);
+        fs::remove_file(t.0.join(name)).unwrap();
+    }
+    let result = run(&t, &["clean"], 0);
+    assert_eq!(result.iter().filter(|e| e["event"] == "removed").count(), 7);
+    assert_eq!(fs::read_dir(build).unwrap().count(), 0);
+    run(&t, &["clean"], 0);
+}
+
+#[test]
+fn clean_checks_every_entry_before_unlinking() {
+    let t = Temp::starter("Text.");
+    run(&t, &["clean"], 0);
+    assert!(!t.0.join("build").exists());
+    let build = t.0.join("build");
+    symlink(t.0.join("manuscript"), &build).unwrap();
+    run(&t, &["clean"], 1);
+    fs::remove_file(&build).unwrap();
+    run(&t, &["build", "odt"], 0);
+    let saved = fs::read(t.0.join(INDEX)).unwrap();
+    let mut manifest: Value = serde_json::from_slice(&saved).unwrap();
+    let owner = json!({"profile":"zz","target":"pdf","selection":null});
+    manifest["outputs"]["../book.toml"] = owner.clone();
+    t.write(INDEX, &manifest.to_string());
+    run(&t, &["clean"], 4);
+    let entries = manifest["outputs"].as_object_mut().unwrap();
+    entries.remove("../book.toml");
+    entries.insert("zz.pdf".into(), owner);
+    t.write(INDEX, &manifest.to_string());
+    let link = build.join("zz.pdf");
+    symlink(t.0.join("book.toml"), &link).unwrap();
+    run(&t, &["clean"], 1);
+    fs::remove_file(&link).unwrap();
+    fs::hard_link(t.0.join("book.toml"), &link).unwrap();
+    run(&t, &["clean"], 1);
+    fs::remove_file(&link).unwrap();
+    t.write("build/unrelated", "Keep me");
+    run(&t, &["clean"], 4);
+    assert_eq!(fs::read(build.join("unrelated")).unwrap(), b"Keep me");
+    assert!(build.join("odt.odt").exists() && t.0.join("book.toml").exists());
+    fs::remove_file(build.join("unrelated")).unwrap();
+    fs::create_dir(build.join(".novel-stage-100")).unwrap();
+    run(&t, &["clean"], 4);
+    assert!(build.join("odt.odt").exists());
+}
+
+#[test]
+fn io_failure_and_strict_postflight_never_replace_previous_outputs() {
+    let t = print_fixture();
+    run(&t, &["build", "odt"], 0);
+    run(&t, &["build", "pdf"], 0);
+    let build = t.0.join("build");
+    let before = snapshot(&build);
+    tool(
+        &t,
+        "xmllint",
+        r#"touch index
+exec /usr/bin/xmllint "$@""#,
+    );
+    let events = run(&t, &["build", "odt"], 4);
+    assert!(
+        events
+            .iter()
+            .any(|e| e["phase"] == "publish" && e["success"] == false)
+    );
+    assert_eq!(before, snapshot(&build));
+    let image = "manuscript/part-one/arrival/encounter.txt";
+    t.write(
+        image,
+        &fs::read_to_string(t.0.join(image))
+            .unwrap()
+            .replace("85%", "70%"),
+    );
+    let events = run(&t, &["build", "pdf", "--strict"], 1);
+    let end = events.last().unwrap();
+    assert_eq!(end["errors"], 0);
+    assert_eq!(end["warnings"], 1);
+    assert!(
+        events
+            .iter()
+            .any(|e| e["phase"] == "verify" && e["success"] == false)
+    );
+    assert_eq!(before, snapshot(&build));
+}

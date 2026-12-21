@@ -2,6 +2,16 @@ use novel::{Counts, Diagnostic, Status};
 use serde_json::{Value, json};
 use std::io::{self, Write};
 
+fn diagnostic_status(d: &Diagnostic) -> Status {
+    match d.code {
+        "E0601" | "E0602" | "E0603" => Status::Environment,
+        "E0501" | "E0502" => Status::Export,
+        "E0401" => Status::Arguments,
+        "E0901" => Status::Internal,
+        _ => Status::Validation,
+    }
+}
+
 pub struct Sink<W, E> {
     output: W,
     errors: E,
@@ -208,8 +218,7 @@ impl<W: Write, E: Write> Sink<W, E> {
             Target::Odt => &targets[1..2],
             Target::Pdf => &targets[2..],
         };
-        let supported = b.target != Target::All;
-        let mut resolved = None;
+        let mut resolved = Vec::new();
         let strict = b.strict;
         let name = b.export_profile.clone();
         let selection = b.selection();
@@ -231,8 +240,7 @@ impl<W: Write, E: Write> Sink<W, E> {
                         },
                     );
                 }
-                Ok(doc) if supported => resolved = Some(doc),
-                Ok(_) => {}
+                Ok(doc) => resolved.push((profile, doc)),
             }
         }
         let status = self.counts.outcome(Status::Success, strict);
@@ -243,48 +251,35 @@ impl<W: Write, E: Write> Sink<W, E> {
         if status != Status::Success {
             return self.finish(status, strict);
         }
-        if let Some(doc) = resolved {
-            return self.export_document(
-                &project,
-                name.as_deref().unwrap_or(chosen[0].0),
-                doc,
-                strict,
-            );
+        let mut outputs = Vec::new();
+        let mut batch: Option<novel::stage::Stage> = None;
+        for (profile, doc) in resolved {
+            let target = match doc.profile.target {
+                Profile::Epub => "epub",
+                Profile::Odt => "odt",
+                Profile::Pdf => "pdf",
+            };
+            let phase = format!("export_{target}");
+            self.emit("phase_started", json!({"phase":phase}))?;
+            let stage = match &mut batch {
+                Some(stage) => {
+                    if let Err(d) = stage.add(profile, &doc) {
+                        return self.failed_phase(&phase, &d);
+                    }
+                    stage
+                }
+                None => match novel::stage::Stage::create(&project, profile, &doc) {
+                    Ok(stage) => batch.insert(stage),
+                    Err(d) => return self.failed_phase(&phase, &d),
+                },
+            };
+            for d in stage.warnings.drain(..) {
+                self.report(&d)?
+            }
+            outputs.push((target, profile, doc.partial));
+            self.emit("phase_finished", json!({"phase":phase,"success":true}))?;
         }
-        self.report(&Diagnostic {
-            code: "E0902",
-            severity: novel::Severity::Error,
-            file: None,
-            span: None,
-            related: vec![],
-            message: "export is not implemented in this development build".into(),
-        })?;
-        self.finish(Status::Environment, strict)
-    }
-
-    fn export_document(
-        mut self,
-        project: &novel::project::Project,
-        profile: &str,
-        doc: novel::compiler::ResolvedDocument,
-        strict: bool,
-    ) -> io::Result<Status> {
-        use novel::project::profile::Target;
-        let target = match doc.profile.target {
-            Target::Epub => "epub",
-            Target::Odt => "odt",
-            Target::Pdf => "pdf",
-        };
-        let phase = format!("export_{target}");
-        self.emit("phase_started", json!({"phase":phase}))?;
-        let mut stage = match novel::stage::Stage::create(project, profile, &doc) {
-            Ok(stage) => stage,
-            Err(d) => return self.failed_phase(&phase, &d),
-        };
-        for d in stage.warnings.drain(..) {
-            self.report(&d)?
-        }
-        self.emit("phase_finished", json!({"phase":phase,"success":true}))?;
+        let mut stage = batch.expect("every build target selects at least one profile");
         self.emit("phase_started", json!({"phase":"verify"}))?;
         let check = stage.verify();
         for d in &stage.warnings {
@@ -302,19 +297,43 @@ impl<W: Write, E: Write> Sink<W, E> {
             return self.finish(status, strict);
         }
         self.emit("phase_started", json!({"phase":"publish"}))?;
-        let path = match stage.publish() {
-            Ok(path) => path,
-            Err(d) => return self.failed_phase("publish", &d),
-        };
-        self.emit("phase_finished", json!({"phase":"publish","success":true}))?;
+        let mut paths = Vec::new();
+        let result = stage.publish(&mut paths);
         self.emit(
-            "artifact",
-            json!({"path":path,"target":target,"export_profile":profile,"partial":doc.partial}),
+            "phase_finished",
+            json!({"phase":"publish","success":result.is_ok()}),
         )?;
-        if !self.json {
-            writeln!(self.output, "Published {path}")?;
+        for (path, (target, profile, partial)) in paths.iter().zip(outputs) {
+            self.emit(
+                "artifact",
+                json!({"path":path,"target":target,"export_profile":profile,"partial":partial}),
+            )?;
+            if !self.json {
+                writeln!(self.output, "Published {path}")?;
+            }
+        }
+        if let Err(d) = result {
+            self.report(&d)?;
+            return self.finish(diagnostic_status(&d), strict);
         }
         self.finish(Status::Success, strict)
+    }
+
+    pub fn clean(mut self, path: &std::path::Path) -> io::Result<Status> {
+        self.emit("phase_started", json!({"phase":"clean"}))?;
+        let mut removed = Vec::new();
+        let result = novel::stage::clean(path, &mut removed);
+        for path in removed {
+            self.emit("removed", json!({"path":path}))?;
+            if !self.json {
+                writeln!(self.output, "Removed {path}")?;
+            }
+        }
+        if let Err(d) = result {
+            return self.failed_phase("clean", &d);
+        }
+        self.emit("phase_finished", json!({"phase":"clean","success":true}))?;
+        self.finish(Status::Success, false)
     }
 
     fn errors(mut self, phase: &str, errors: Vec<Diagnostic>) -> io::Result<Status> {
@@ -334,14 +353,7 @@ impl<W: Write, E: Write> Sink<W, E> {
     fn failed_phase(mut self, phase: &str, d: &Diagnostic) -> io::Result<Status> {
         self.report(d)?;
         self.emit("phase_finished", json!({"phase":phase,"success":false}))?;
-        self.finish(
-            match d.code {
-                "E0601" | "E0602" | "E0603" => Status::Environment,
-                "E0501" | "E0502" => Status::Export,
-                _ => Status::Validation,
-            },
-            false,
-        )
+        self.finish(diagnostic_status(d), false)
     }
 
     pub fn initialized(&mut self, project: &str) -> io::Result<()> {

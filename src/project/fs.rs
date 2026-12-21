@@ -62,6 +62,20 @@ impl Dir {
         }
     }
 
+    pub(crate) fn check_location(&self, path: &Path) -> Result<()> {
+        let same = self.handle.metadata().and_then(|a| {
+            fs::symlink_metadata(path).map(|b| (a.dev(), a.ino()) == (b.dev(), b.ino()))
+        });
+        if !matches!(same, Ok(true)) {
+            return Err(issue(
+                "E0603",
+                "build",
+                "directory replaced during operation",
+            ));
+        }
+        Ok(())
+    }
+
     pub(crate) fn unchanged(&self) -> Result<()> {
         for (path, before) in self.opened.borrow().iter() {
             let conflict = || issue("E0603", path, "file changed during build");
@@ -186,6 +200,13 @@ impl Dir {
         }
         let path = parent.anchor().join(name);
         Ok((parent, path))
+    }
+
+    /// Reopen parents without following links, including during failed builds.
+    pub(crate) fn discard_member(&self, relative: &str) {
+        if let Ok((_parent, path)) = self.leaf(relative) {
+            let _ = fs::remove_file(path);
+        }
     }
 
     pub fn exists(&self, name: &str) -> Result<bool> {

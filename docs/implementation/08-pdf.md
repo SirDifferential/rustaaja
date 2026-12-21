@@ -1,6 +1,6 @@
 # Task 08 — Paperback interior
 
-**Ready for author review.** Task 07 approved. Schema and protocol remain at version 1. No downloads or new Cargo dependencies.
+**Approved.** The author authorized Task 09. Schema and protocol remain at version 1. No downloads or new Cargo dependencies.
 
 ## Use
 
@@ -51,4 +51,4 @@ Local review copies under ignored `target/08-proof/` use a custom inline style f
 | Parity and ending | Blank physical 16 before Part Two on 17. Final back matter on 42 without a trailing blank. |
 | Garamond variant | Embedded Unicode subsets for EB Garamond, DejaVu Serif blocks and DejaVu Sans Mono epigraph. The shorter setting fits the captioned chart on page 12. |
 
-These are synthetic proofs. No private manuscript run, provider upload, physical proof or cover work was performed. Provider acceptance, PDF/X and CMYK remain unverified. Task 09 awaits approval.
+These are synthetic proofs. No private manuscript run, provider upload, physical proof or cover work was performed. Provider acceptance, PDF/X and CMYK remain unverified. External integration follows in Task 09.
