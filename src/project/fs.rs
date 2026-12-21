@@ -1,5 +1,7 @@
 //! Linux filesystem boundary. Resolve one component at a time from open directories.
 use std::{
+    cell::RefCell,
+    collections::BTreeMap,
     fs::{self, File, OpenOptions},
     io::{self, ErrorKind, Read, Write},
     os::{
@@ -28,11 +30,66 @@ fn failure(path: &str, e: io::Error) -> Box<Diagnostic> {
     issue(code, path, e.to_string())
 }
 
-pub(super) struct Dir(File);
+// Retain the identity and change time of inputs as first opened. This
+// catches edits during external validation without retaining file contents.
+#[derive(PartialEq, Eq)]
+struct Stamp {
+    device: u64,
+    inode: u64,
+    seconds: i64,
+    nanos: i64,
+}
+impl From<&fs::Metadata> for Stamp {
+    fn from(m: &fs::Metadata) -> Self {
+        Self {
+            device: m.dev(),
+            inode: m.ino(),
+            seconds: m.ctime(),
+            nanos: m.ctime_nsec(),
+        }
+    }
+}
+pub(crate) struct Dir {
+    handle: File,
+    opened: RefCell<BTreeMap<String, Option<Stamp>>>,
+}
 
 impl Dir {
-    fn anchor(&self) -> PathBuf {
-        PathBuf::from(format!("/proc/self/fd/{}", self.0.as_raw_fd()))
+    fn new(handle: File) -> Self {
+        Self {
+            handle,
+            opened: RefCell::default(),
+        }
+    }
+
+    pub(crate) fn unchanged(&self) -> Result<()> {
+        for (path, before) in self.opened.borrow().iter() {
+            let conflict = || issue("E0603", path, "file changed during build");
+            let current = if self.exists(path)? {
+                let file = self.open_regular(path).map_err(|_| conflict())?;
+                Some(Stamp::from(&file.metadata().map_err(|_| conflict())?))
+            } else {
+                None
+            };
+            if &current != before {
+                return Err(conflict());
+            }
+        }
+        Ok(())
+    }
+
+    pub(crate) fn watch_optional(&self, name: &str) -> Result<bool> {
+        if self.exists(name)? {
+            self.open(name)?;
+            Ok(true)
+        } else {
+            self.opened.borrow_mut().entry(name.into()).or_insert(None);
+            Ok(false)
+        }
+    }
+
+    pub(crate) fn anchor(&self) -> PathBuf {
+        PathBuf::from(format!("/proc/self/fd/{}", self.handle.as_raw_fd()))
     }
 
     fn from_path(path: &Path, create: bool) -> Result<Self> {
@@ -43,7 +100,7 @@ impl Dir {
         // a different init destination (for example missing/../existing).
         let mut components = path.components().peekable();
         let base = if path.is_absolute() { "/" } else { "." };
-        let mut dir = Self(File::open(base).map_err(|e| failure("", e))?);
+        let mut dir = Self::new(File::open(base).map_err(|e| failure("", e))?);
         while let Some(item) = components.next() {
             match item {
                 Component::RootDir | Component::CurDir => continue,
@@ -58,7 +115,7 @@ impl Dir {
         Ok(dir)
     }
 
-    fn child(&self, name: &str, create: bool) -> Result<Self> {
+    pub(crate) fn child(&self, name: &str, create: bool) -> Result<Self> {
         let path = self.anchor().join(name);
         if create {
             if let Err(e) = fs::create_dir(&path) {
@@ -74,7 +131,7 @@ impl Dir {
             .read(true)
             .custom_flags(O_DIRECTORY | O_NOFOLLOW)
             .open(path)
-            .map(Self)
+            .map(Self::new)
             .map_err(|e| failure(name, e))
     }
 
@@ -86,7 +143,8 @@ impl Dir {
             }
             let parent = dir.child("..", false)?;
             let id = |d: &Self| {
-                d.0.metadata()
+                d.handle
+                    .metadata()
                     .map(|m| (m.dev(), m.ino()))
                     .map_err(|e| failure("", e))
             };
@@ -102,7 +160,7 @@ impl Dir {
     }
 
     pub fn folder(&self, relative: &str) -> Result<Self> {
-        let mut dir = Self(self.0.try_clone().map_err(|e| failure(relative, e))?);
+        let mut dir = Self::new(self.handle.try_clone().map_err(|e| failure(relative, e))?);
         for name in relative.split('/') {
             if !component(name) {
                 return Err(issue("E0106", relative, "invalid path component"));
@@ -119,7 +177,7 @@ impl Dir {
         let (parent, name) = match relative.rsplit_once('/') {
             Some((dir, name)) => (self.folder(dir)?, name),
             None => (
-                Self(self.0.try_clone().map_err(|e| failure(relative, e))?),
+                Self::new(self.handle.try_clone().map_err(|e| failure(relative, e))?),
                 relative,
             ),
         };
@@ -141,6 +199,16 @@ impl Dir {
     }
 
     pub fn open(&self, relative: &str) -> Result<File> {
+        let file = self.open_regular(relative)?;
+        let stamp = Stamp::from(&file.metadata().map_err(|e| failure(relative, e))?);
+        self.opened
+            .borrow_mut()
+            .entry(relative.into())
+            .or_insert(Some(stamp));
+        Ok(file)
+    }
+
+    fn open_regular(&self, relative: &str) -> Result<File> {
         let (_parent, path) = self.leaf(relative)?;
         let check = |m: fs::Metadata| {
             if m.is_symlink() || m.nlink() > 1 {
@@ -225,7 +293,7 @@ pub fn init(path: &Path) -> Result<()> {
         "assets/fonts",
         "export-profiles",
     ] {
-        let mut parent = Dir(dir.0.try_clone().map_err(|e| failure(relative, e))?);
+        let mut parent = Dir::new(dir.handle.try_clone().map_err(|e| failure(relative, e))?);
         for component in relative.split('/') {
             parent = parent.child(component, true)?;
         }

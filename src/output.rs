@@ -208,6 +208,8 @@ impl<W: Write, E: Write> Sink<W, E> {
             Target::Odt => &targets[1..2],
             Target::Pdf => &targets[2..],
         };
+        let epub = b.target == Target::Epub;
+        let mut resolved = None;
         let strict = b.strict;
         let name = b.export_profile.clone();
         let selection = b.selection();
@@ -229,6 +231,7 @@ impl<W: Write, E: Write> Sink<W, E> {
                         },
                     );
                 }
+                Ok(doc) if epub => resolved = Some(doc),
                 Ok(_) => {}
             }
         }
@@ -240,6 +243,9 @@ impl<W: Write, E: Write> Sink<W, E> {
         if status != Status::Success {
             return self.finish(status, strict);
         }
+        if let Some(doc) = resolved {
+            return self.export_epub(&project, name.as_deref().unwrap_or("epub"), doc, strict);
+        }
         self.report(&Diagnostic {
             code: "E0902",
             severity: novel::Severity::Error,
@@ -249,6 +255,57 @@ impl<W: Write, E: Write> Sink<W, E> {
             message: "export is not implemented in this development build".into(),
         })?;
         self.finish(Status::Environment, strict)
+    }
+
+    fn export_epub(
+        mut self,
+        project: &novel::project::Project,
+        profile: &str,
+        doc: novel::compiler::ResolvedDocument,
+        strict: bool,
+    ) -> io::Result<Status> {
+        self.emit("phase_started", json!({"phase":"export_epub"}))?;
+        let mut stage = match novel::epub::Stage::create(project, profile, &doc) {
+            Ok(stage) => stage,
+            Err(d) => return self.failed_phase("export_epub", &d),
+        };
+        for d in stage.warnings.drain(..) {
+            self.report(&d)?
+        }
+        self.emit(
+            "phase_finished",
+            json!({"phase":"export_epub","success":true}),
+        )?;
+        self.emit("phase_started", json!({"phase":"verify"}))?;
+        let check = stage.verify();
+        for d in &stage.warnings {
+            self.report(d)?
+        }
+        if let Err(d) = check {
+            return self.failed_phase("verify", &d);
+        }
+        let status = self.counts.outcome(Status::Success, strict);
+        self.emit(
+            "phase_finished",
+            json!({"phase":"verify","success":status==Status::Success}),
+        )?;
+        if status != Status::Success {
+            return self.finish(status, strict);
+        }
+        self.emit("phase_started", json!({"phase":"publish"}))?;
+        let path = match stage.publish() {
+            Ok(path) => path,
+            Err(d) => return self.failed_phase("publish", &d),
+        };
+        self.emit("phase_finished", json!({"phase":"publish","success":true}))?;
+        self.emit(
+            "artifact",
+            json!({"path":path,"target":"epub","export_profile":profile,"partial":doc.partial}),
+        )?;
+        if !self.json {
+            writeln!(self.output, "Published {path}")?;
+        }
+        self.finish(Status::Success, strict)
     }
 
     fn errors(mut self, phase: &str, errors: Vec<Diagnostic>) -> io::Result<Status> {
@@ -269,10 +326,10 @@ impl<W: Write, E: Write> Sink<W, E> {
         self.report(d)?;
         self.emit("phase_finished", json!({"phase":phase,"success":false}))?;
         self.finish(
-            if d.code == "E0601" {
-                Status::Environment
-            } else {
-                Status::Validation
+            match d.code {
+                "E0601" | "E0602" | "E0603" => Status::Environment,
+                "E0501" | "E0502" => Status::Export,
+                _ => Status::Validation,
             },
             false,
         )

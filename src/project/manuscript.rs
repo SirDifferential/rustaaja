@@ -48,7 +48,7 @@ impl Project {
             }
         }
         reader.finish_chapter(empty_chapter);
-        match self.root.exists("dedication.txt") {
+        match self.root.watch_optional("dedication.txt") {
             Ok(true) => reader.book.dedication = reader.read("dedication.txt"),
             Ok(false) => {}
             Err(d) => reader.diagnostics.push(*d),

@@ -6,8 +6,9 @@ pub use load::{Book, Project};
 pub use manuscript::{Manuscript, Validation};
 pub mod profile;
 use crate::{Diagnostic, Severity};
+pub(crate) use fs::Dir;
+use fs::component;
 pub use fs::init;
-use fs::{Dir, component};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 

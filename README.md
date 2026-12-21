@@ -1,19 +1,23 @@
 # Novel compiler — implementation specification
 
-A Linux-first Rust CLI for authoring novels in UTF-8 plain text and compiling EPUB 3, editable ODT and production print PDF. The [Rust foundation](docs/implementation/02-foundation.md), [project format](docs/implementation/03-project-format.md) and [markup parser](docs/implementation/04-markup.md) are approved. [Task 05 — Document compilation](docs/implementation/05-compilation.md) is ready for review.
+A Linux-first Rust CLI for authoring novels in UTF-8 plain text and compiling EPUB 3, editable ODT and production print PDF. The [Rust foundation](docs/implementation/02-foundation.md), [project format](docs/implementation/03-project-format.md), [markup parser](docs/implementation/04-markup.md) and [document compiler](docs/implementation/05-compilation.md) are approved. [Task 06 — EPUB export](docs/implementation/06-epub.md) is ready for review.
 
 ## Try the CLI
 
-With Rust 1.85, GNU libunistring (libunistring.so.5 on Linux) and the locked Cargo dependencies cached, run
+Use Rust 1.85, GNU libunistring (libunistring.so.5 on Linux) and the cached Cargo dependencies. EPUB export requires Info-ZIP zip and unzip, sha256sum and EPUBCheck 5.2.1 with Java on PATH.
 
 ```sh
 cargo build --locked --offline
 target/debug/novel --project examples/example-novel tree
 target/debug/novel --project examples/example-novel validate --all-export-profiles --strict
 target/debug/novel --project examples/example-novel stats --by-chapter
+target/debug/novel --project examples/example-novel build epub --strict
+target/debug/novel --project examples/example-novel build epub --chapters 1-2
 ```
 
-Use `target/debug/novel init DIRECTORY` to create a project in an empty or new directory. Its paperback profile needs an ISBN and licensed fonts. Use `--format ndjson` for machine-readable output. Validation checks project structure, registered scenes, the optional dedication, referenced images and selected profile settings. An unregistered scene is listed as excluded and left unread. Use `tree` for a structural check without parsing scene text. Use `stats` for word totals, with optional `--by-chapter` or `--by-scene` detail. The library exposes resolved documents through `novel::compiler::Source`. The `build` command validates and resolves the selection, then reports E0902 and exits 4 because exporters are pending. The `clean` command remains unavailable.
+Use `target/debug/novel init DIRECTORY` to create a project in an empty or new directory. Its paperback profile needs an ISBN and licensed fonts. Use `--format ndjson` for machine-readable output. Validation checks project structure, registered scenes, the optional dedication, referenced images and selected profile settings. An unregistered scene is listed as excluded and left unread. Use `tree` for a structural check without parsing scene text. Use `stats` for word totals, with optional `--by-chapter` or `--by-scene` detail. The library exposes resolved documents through `novel::compiler::Source`.
+
+`build epub` validates the complete active project and the selected profile, stages the EPUB and runs EPUBCheck before publication. The default profile writes `build/epub.epub`. A partial selection gets its own filename under `build/`. Keep the hidden ownership manifest with these outputs. The ODT, PDF, combined build and clean commands remain unavailable.
 
 ## Start here
 

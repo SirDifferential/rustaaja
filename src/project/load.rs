@@ -93,7 +93,7 @@ fn check_arrays(path: &str, table: &toml::Table) -> Result<()> {
 }
 
 pub struct Project {
-    pub(super) root: Dir,
+    pub(crate) root: Dir,
     pub book: Book,
     pub structure: Structure,
     pub registry: Registry,

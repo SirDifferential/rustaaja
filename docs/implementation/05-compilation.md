@@ -1,6 +1,6 @@
 # Task 05 — Document compilation
 
-**Ready for author acceptance.** Task 04 was approved. Schema and NDJSON remain at version 1.
+**Approved.** The author accepted the smart punctuation deferral and authorized Task 06. Schema and NDJSON remain at version 1.
 
 ## Using the compiler
 
