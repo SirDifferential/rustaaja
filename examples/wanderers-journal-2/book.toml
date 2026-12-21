@@ -1,0 +1,8 @@
+schema_version = 1
+
+[book]
+title = "I Shouldn't Have Robbed a God"
+author = "Jesse Kaukonen"
+language = "en"
+edition = "Public example edition · Test ISBN only"
+copyright = "Text © Jesse Kaukonen · CC BY 4.0 · https://creativecommons.org/licenses/by/4.0/"

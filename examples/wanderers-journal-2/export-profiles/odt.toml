@@ -1,0 +1,28 @@
+target = "odt"
+[body]
+font_size = "12pt"
+line_height = "2em"
+paragraph_indent = "0em"
+[page]
+width = "210mm"
+height = "297mm"
+[margins]
+left = "25mm"
+right = "25mm"
+top = "25mm"
+bottom = "25mm"
+[scene_separator]
+kind = "rule"
+
+[styles.emphasis]
+italic = true
+
+[styles.strong]
+weight = "bold"
+
+[styles.epigraph]
+italic = true
+alignment = "center"
+paragraph_indent = "0em"
+spacing_before = "0.5em"
+spacing_after = "0.5em"

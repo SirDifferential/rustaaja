@@ -1,0 +1,193 @@
+[[parts]]
+directory = "synopsis"
+title = "Synopsis"
+
+[[parts.chapters]]
+directory = "to-rob-a-god"
+title = "To Rob a God"
+scenes = ["recap.txt"]
+
+[[parts]]
+directory = "part-one"
+title = "Part One"
+
+[[parts.chapters]]
+directory = "chapter-01"
+scenes = [
+  { file = "scene-01.txt", separator_after = "none" },
+  "scene-02.txt",
+]
+
+[[parts.chapters]]
+directory = "chapter-02"
+scenes = [
+  "scene-01.txt",
+  "scene-02.txt",
+]
+
+[[parts.chapters]]
+directory = "chapter-03"
+scenes = [
+  { file = "scene-01.txt", separator_after = "none" },
+  "scene-02.txt",
+  "scene-03.txt",
+  "scene-04.txt",
+]
+
+[[parts.chapters]]
+directory = "chapter-04"
+scenes = [
+  "scene-01.txt",
+  { file = "scene-02.txt", separator_after = "none" },
+  "scene-03.txt",
+]
+
+[[parts.chapters]]
+directory = "chapter-05"
+scenes = [
+  "scene-01.txt",
+  "scene-02.txt",
+  "scene-03.txt",
+]
+
+[[parts.chapters]]
+directory = "chapter-06"
+scenes = [
+  { file = "scene-01.txt", separator_after = "none" },
+  { file = "scene-02.txt", separator_after = "none" },
+  "scene-03.txt",
+  "scene-04.txt",
+  "scene-05.txt",
+  "scene-06.txt",
+]
+
+[[parts.chapters]]
+directory = "chapter-07"
+scenes = [
+  "scene-01.txt",
+  "scene-02.txt",
+  "scene-03.txt",
+]
+
+[[parts.chapters]]
+directory = "chapter-08"
+scenes = [
+  "scene-01.txt",
+  "scene-02.txt",
+]
+
+[[parts.chapters]]
+directory = "chapter-09"
+scenes = [
+  "scene-01.txt",
+  "scene-02.txt",
+]
+
+[[parts.chapters]]
+directory = "chapter-10"
+scenes = [
+  "scene-01.txt",
+  "scene-02.txt",
+  "scene-03.txt",
+]
+
+[[parts]]
+directory = "part-two"
+title = "Part Two"
+
+[[parts.chapters]]
+directory = "chapter-11"
+scenes = [
+  "scene-01.txt",
+]
+
+[[parts.chapters]]
+directory = "chapter-12"
+scenes = [
+  "scene-01.txt",
+  "scene-02.txt",
+]
+
+[[parts.chapters]]
+directory = "chapter-13"
+scenes = [
+  "scene-01.txt",
+  "scene-02.txt",
+]
+
+[[parts.chapters]]
+directory = "chapter-14"
+scenes = [
+  "scene-01.txt",
+]
+
+[[parts.chapters]]
+directory = "chapter-15"
+scenes = [
+  "scene-01.txt",
+  "scene-02.txt",
+]
+
+[[parts.chapters]]
+directory = "chapter-16"
+scenes = [
+  "scene-01.txt",
+  "scene-02.txt",
+  "scene-03.txt",
+]
+
+[[parts.chapters]]
+directory = "chapter-17"
+scenes = [
+  "scene-01.txt",
+]
+
+[[parts.chapters]]
+directory = "chapter-18"
+scenes = [
+  "scene-01.txt",
+  "scene-02.txt",
+]
+
+[[parts.chapters]]
+directory = "chapter-19"
+scenes = [
+  "scene-01.txt",
+  "scene-02.txt",
+]
+
+[[parts.chapters]]
+directory = "chapter-20"
+scenes = [
+  "scene-01.txt",
+]
+
+[[parts.chapters]]
+directory = "chapter-21"
+scenes = [
+  "scene-01.txt",
+  { file = "scene-02.txt", separator_after = "none" },
+  "scene-03.txt",
+]
+
+[[parts.chapters]]
+directory = "chapter-22"
+scenes = [
+  "scene-01.txt",
+  "scene-02.txt",
+  "scene-03.txt",
+]
+
+[[backmatter]]
+directory = "bloopers"
+title = "Bloopers"
+scenes = ["scene-01.txt", "scene-02.txt", "scene-03.txt"]
+
+[[backmatter]]
+directory = "appendix"
+title = "Appendix"
+scenes = [
+  { file = "waterfall-dance.txt", separator_after = "none" },
+  { file = "score.txt", separator_after = "none" },
+  "thanks.txt",
+]

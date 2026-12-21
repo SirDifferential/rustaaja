@@ -1,0 +1,1 @@
+[image src="assets/images/plate-02.png" layout="fullpage" alt="Layout placeholder for Map of the Undercity" crop="center" /]

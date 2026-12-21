@@ -30,7 +30,7 @@
 !/docs/implementation/01-proof/standard.pdf
 !/docs/implementation/01-proof/custom.pdf
 
-# Only the public example project, never arbitrary book directories
+# Only the two authorized public examples, never arbitrary book directories
 !/examples/
 !/examples/example-novel/
 !/examples/example-novel/**/
@@ -45,6 +45,25 @@
 !/examples/example-novel/assets/fonts/LICENSE.txt
 !/examples/example-novel/assets/images/lantern.png
 !/examples/example-novel/assets/images/separator.png
+
+# Public text edition only. The original source bundle remains ignored.
+!/examples/wanderers-journal-2/
+!/examples/wanderers-journal-2/**/
+!/examples/wanderers-journal-2/.gitignore
+!/examples/wanderers-journal-2/README.md
+!/examples/wanderers-journal-2/book.toml
+!/examples/wanderers-journal-2/structure.toml
+!/examples/wanderers-journal-2/markup.toml
+!/examples/wanderers-journal-2/dedication.txt
+!/examples/wanderers-journal-2/export-profiles/*.toml
+!/examples/wanderers-journal-2/manuscript/synopsis/to-rob-a-god/recap.txt
+!/examples/wanderers-journal-2/manuscript/part-*/chapter-??/scene-??.txt
+!/examples/wanderers-journal-2/backmatter/bloopers/scene-??.txt
+!/examples/wanderers-journal-2/backmatter/appendix/*.txt
+!/examples/wanderers-journal-2/assets/fonts/EBGaramond.ttf
+!/examples/wanderers-journal-2/assets/fonts/EBGaramond-Italic.ttf
+!/examples/wanderers-journal-2/assets/fonts/OFL.txt
+!/examples/wanderers-journal-2/assets/images/plate-??.png
 
 # Exclude generated, hidden and private directories even in allowed trees.
 build/

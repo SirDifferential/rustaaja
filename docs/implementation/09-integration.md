@@ -1,6 +1,6 @@
 # Task 09 — Integration and hardening
 
-**In progress.** Task 08 approved. The automated checks and synthetic review passed. Acceptance requires the external converted project and author review. No conversion, private builds or release work were performed. Schema and protocol remain at version 1.
+**In progress.** Task 08 approved. The automated checks, synthetic review and [author-authorized novel trial](09a-example.md) with placeholder art passed. Original print assets and author review remain open. Schema and protocol remain at version 1.
 
 ## Combined publication
 
@@ -57,6 +57,6 @@ The design targets 500k words, 50k words per chapter and 100 scenes per chapter.
 - The parsed book, up to three resolved documents and selected assets consume memory proportional to input and generated data. Each resolved document is released after staging its target. EPUB splits at block boundaries. ZIP packaging buffers generated members. PDF planning and verification also retain JSON structures, page objects and extracted words. Tool data can dominate peak memory.
 - External validation, image size and Typst layout passes affect elapsed time. Each recorded partial selection requires a digest check during ownership validation. No word, scene or chapter count limit was added. The existing nesting guard and provider page limits still apply.
 
-## External acceptance pending
+## Novel acceptance pending
 
-No external converted schema 1 project was found. The original reference exports do not supply the required project. The author was asked for the converted directory. Once available, verify all profiles, source hashes, full builds and a critique selection there. Record only non-identifying measurements and blockers. Review representative text, styling, navigation, illustration placement and pagination with the author. Keep the inputs, artifacts and private logs out of the software repository. Task 10 remains gated on that review or an explicit author-approved resolution.
+The author subsequently authorized a public example from the compiled manuscript. See [Task 09a](09a-example.md) for the 113,523-word integration run and [Task 09b](../../tasks/09b_EXAMPLE_REVIEW.md) for open asset and presentation decisions. Original inputs, intermediate materials and private media proofs remain excluded. Task 10 awaits acceptance or an explicit author-approved resolution.

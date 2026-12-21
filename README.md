@@ -1,6 +1,6 @@
 # Novel compiler — implementation specification
 
-A Linux-first Rust CLI for authoring novels in UTF-8 plain text and compiling EPUB 3, editable ODT and production print PDF. The [Rust foundation](docs/implementation/02-foundation.md), [project format](docs/implementation/03-project-format.md), [markup parser](docs/implementation/04-markup.md), [document compiler](docs/implementation/05-compilation.md), [EPUB exporter](docs/implementation/06-epub.md), [ODT exporter](docs/implementation/07-odt.md) and [PDF exporter](docs/implementation/08-pdf.md) are approved. [Task 09 — Integration](docs/implementation/09-integration.md) has passed synthetic testing and awaits the external manuscript trial.
+A Linux-first Rust CLI for authoring novels in UTF-8 plain text and compiling EPUB 3, editable ODT and production print PDF. The [Rust foundation](docs/implementation/02-foundation.md), [project format](docs/implementation/03-project-format.md), [markup parser](docs/implementation/04-markup.md), [document compiler](docs/implementation/05-compilation.md), [EPUB exporter](docs/implementation/06-epub.md), [ODT exporter](docs/implementation/07-odt.md) and [PDF exporter](docs/implementation/08-pdf.md) are approved. [Task 09 — Integration](docs/implementation/09-integration.md) has passed synthetic testing and the [full novel trial](docs/implementation/09a-example.md) with placeholder artwork. Author review remains open.
 
 ## Try the CLI
 
@@ -23,7 +23,16 @@ Use `target/debug/novel init DIRECTORY` to create a project in an empty or new d
 
 `build odt` writes an editable document to `build/odt.odt` after ZIP, schema and reference checks. Front matter defaults to off. To include a native contents index on full exports, set `table_of_contents = true` under `[frontmatter]` in the ODT profile. In LibreOffice Writer, use **Tools → Update → All Indexes and Tables** to populate page numbers and refresh edited headings. Save edits to a separate copy because rebuilding replaces compiler-owned outputs. Explicit fonts are referenced by family and need to be installed on the recipient’s machine.
 
-`build pdf --strict` writes a paperback interior to `build/paperback.pdf` after typesetting and print checks. Install Typst 0.15.1, qpdf 11.9.0 and Poppler 24.02.0 utilities on PATH. Supply the ISBN, font files and print-resolution grayscale artwork in your project. The small public example deliberately fails the full-page resolution check. Run `cargo test --locked --offline --test pdf` for disposable print-ready test inputs using the container's EB Garamond fonts. See the [print report](docs/implementation/08-pdf.md) for measurements and limits.
+`build pdf --strict` writes a paperback interior to `build/paperback.pdf` after typesetting and print checks. Install Typst 0.15.1, qpdf 11.9.0 and Poppler 24.02.0 utilities on PATH. Supply the ISBN, font files and print-resolution grayscale artwork in your project. The small Lantern Archive example deliberately fails the full-page resolution check. Run `cargo test --locked --offline --test pdf` for disposable print-ready test inputs using the container's EB Garamond fonts. See the [print report](docs/implementation/08-pdf.md) for measurements and limits.
+
+## Full novel example
+
+The [Wanderer’s Journal 2 example](examples/wanderers-journal-2/README.md) includes the complete novel text under CC BY 4.0, EB Garamond under the OFL and 13 full-page layout placeholders. Its test ISBN is synthetic. With the dependencies above installed, run
+
+```sh
+target/debug/novel --project examples/wanderers-journal-2 build all --strict
+target/debug/novel --project examples/wanderers-journal-2 build odt --chapters 1-2 --strict
+```
 
 ## Combined builds and cleanup
 

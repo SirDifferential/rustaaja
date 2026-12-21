@@ -1,0 +1,8 @@
+[tags.emphasis]
+kind = "inline"
+
+[tags.epigraph]
+kind = "block"
+
+[tags.strong]
+kind = "inline"

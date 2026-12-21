@@ -1,0 +1,26 @@
+target = "epub"
+
+[headings]
+chapter_number_format = "english-words"
+
+[frontmatter]
+title_page = true
+copyright = true
+dedication = true
+table_of_contents = true
+
+[scene_separator]
+kind = "rule"
+
+[styles.emphasis]
+italic = true
+
+[styles.strong]
+weight = "bold"
+
+[styles.epigraph]
+italic = true
+alignment = "center"
+paragraph_indent = "0em"
+spacing_before = "0.5em"
+spacing_after = "0.5em"
