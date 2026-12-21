@@ -208,7 +208,7 @@ impl<W: Write, E: Write> Sink<W, E> {
             Target::Odt => &targets[1..2],
             Target::Pdf => &targets[2..],
         };
-        let epub = b.target == Target::Epub;
+        let supported = matches!(b.target, Target::Epub | Target::Odt);
         let mut resolved = None;
         let strict = b.strict;
         let name = b.export_profile.clone();
@@ -231,7 +231,7 @@ impl<W: Write, E: Write> Sink<W, E> {
                         },
                     );
                 }
-                Ok(doc) if epub => resolved = Some(doc),
+                Ok(doc) if supported => resolved = Some(doc),
                 Ok(_) => {}
             }
         }
@@ -244,7 +244,12 @@ impl<W: Write, E: Write> Sink<W, E> {
             return self.finish(status, strict);
         }
         if let Some(doc) = resolved {
-            return self.export_epub(&project, name.as_deref().unwrap_or("epub"), doc, strict);
+            return self.export_archive(
+                &project,
+                name.as_deref().unwrap_or(chosen[0].0),
+                doc,
+                strict,
+            );
         }
         self.report(&Diagnostic {
             code: "E0902",
@@ -257,25 +262,28 @@ impl<W: Write, E: Write> Sink<W, E> {
         self.finish(Status::Environment, strict)
     }
 
-    fn export_epub(
+    fn export_archive(
         mut self,
         project: &novel::project::Project,
         profile: &str,
         doc: novel::compiler::ResolvedDocument,
         strict: bool,
     ) -> io::Result<Status> {
-        self.emit("phase_started", json!({"phase":"export_epub"}))?;
-        let mut stage = match novel::epub::Stage::create(project, profile, &doc) {
+        let target = if doc.profile.target == novel::project::profile::Target::Epub {
+            "epub"
+        } else {
+            "odt"
+        };
+        let phase = format!("export_{target}");
+        self.emit("phase_started", json!({"phase":phase}))?;
+        let mut stage = match novel::stage::Stage::create(project, profile, &doc) {
             Ok(stage) => stage,
-            Err(d) => return self.failed_phase("export_epub", &d),
+            Err(d) => return self.failed_phase(&phase, &d),
         };
         for d in stage.warnings.drain(..) {
             self.report(&d)?
         }
-        self.emit(
-            "phase_finished",
-            json!({"phase":"export_epub","success":true}),
-        )?;
+        self.emit("phase_finished", json!({"phase":phase,"success":true}))?;
         self.emit("phase_started", json!({"phase":"verify"}))?;
         let check = stage.verify();
         for d in &stage.warnings {
@@ -300,7 +308,7 @@ impl<W: Write, E: Write> Sink<W, E> {
         self.emit("phase_finished", json!({"phase":"publish","success":true}))?;
         self.emit(
             "artifact",
-            json!({"path":path,"target":"epub","export_profile":profile,"partial":doc.partial}),
+            json!({"path":path,"target":target,"export_profile":profile,"partial":doc.partial}),
         )?;
         if !self.json {
             writeln!(self.output, "Published {path}")?;

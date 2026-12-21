@@ -1,32 +1,17 @@
 //! Reflowable EPUB 3.3. All hrefs are generated ASCII names in one directory.
 mod css;
-mod stage;
+mod verify;
 mod xhtml;
+pub use crate::stage::Stage;
 use crate::{
     Diagnostic,
     compiler::{Front, ResolvedDocument},
     project::{Project, Result},
 };
-pub use stage::Stage;
+use crate::{stage, xml::escape};
 use std::{collections::BTreeMap, fmt::Write};
+pub(crate) use verify::verify;
 use xhtml::{Renderer, page, plate};
-
-fn escape(text: &str) -> String {
-    let mut s = String::with_capacity(text.len());
-    for c in text.chars() {
-        match c {
-            '&' => s.push_str("&amp;"),
-            '<' => s.push_str("&lt;"),
-            '>' => s.push_str("&gt;"),
-            '"' => s.push_str("&quot;"),
-            '\r' => s.push_str("&#13;"),
-            '\n' => s.push_str("&#10;"),
-            '\t' => s.push_str("&#9;"),
-            _ => s.push(c),
-        }
-    }
-    s
-}
 
 const CONTAINER: &str = r#"<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="EPUB/package.opf" media-type="application/oebps-package+xml"/></rootfiles></container>"#;
 
@@ -80,8 +65,8 @@ fn metadata(doc: &ResolvedDocument) -> Result<String> {
 }
 
 #[derive(Default)]
-struct Package {
-    files: BTreeMap<String, Vec<u8>>,
+pub(crate) struct Package {
+    pub(crate) files: BTreeMap<String, Vec<u8>>,
     manifest: String,
     spine: String,
 }
@@ -122,7 +107,10 @@ impl Package {
         name
     }
 
-    fn render(project: &Project, doc: &ResolvedDocument) -> Result<(Self, Vec<Diagnostic>)> {
+    pub(crate) fn render(
+        project: &Project,
+        doc: &ResolvedDocument,
+    ) -> Result<(Self, Vec<Diagnostic>)> {
         let mut pkg = Self::default();
         let mut assets = BTreeMap::new();
         for (i, path) in doc.assets.iter().enumerate() {

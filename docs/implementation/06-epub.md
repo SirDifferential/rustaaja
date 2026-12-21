@@ -1,6 +1,6 @@
 # Task 06 — Reflowable EPUB
 
-**Ready for author acceptance.** Task 05 and the smart punctuation deferral were approved. Project and protocol versions remain 1.
+**Approved.** The author authorized Task 07. Project and protocol versions remain 1.
 
 ## Reproduce the example
 

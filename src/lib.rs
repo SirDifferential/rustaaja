@@ -2,7 +2,10 @@
 pub mod compiler;
 pub mod epub;
 pub mod markup;
+pub mod odt;
 pub mod project;
+pub mod stage;
+mod xml;
 use serde::Serialize;
 
 pub const SCHEMA_VERSION: u8 = 1;
