@@ -18,7 +18,7 @@ Unknown keys/error; explicit empty style is valid. Boolean false resets inherite
 | headings.chapter_number_format | "decimal" (default) or "english-words" for English cardinal numbers in title case, e.g. "One", "Twenty-One" |
 | headings.title_separator | string default " — " |
 | typography.em_dashes, ellipses, smart_quotes, smart_apostrophes | bool default false |
-| typography.open_quote, close_quote, open_secondary_quote, close_secondary_quote, apostrophe | optional single Unicode character; language-derived defaults to be approved in Task 05 (otherwise no transformations enabled) |
+| typography.open_quote, close_quote, open_secondary_quote, close_secondary_quote, apostrophe | optional single Unicode character. Automated smart quotes and apostrophes are unavailable (E0306). |
 | images.minimum_ppi | PDF only, positive integer, default 300. See [PDF image resolution](PDF_EXPORT.md#image-resolution). |
 | scene_separator.kind | rule (default), space, image |
 | scene_separator.width | percent, default "25%" (rule/image) |
@@ -26,7 +26,7 @@ Unknown keys/error; explicit empty style is valid. Boolean false resets inherite
 | scene_separator.spacing | positive em, default "1em" for space kind |
 | scene_separator.image | optional asset path; required if any active scene uses image separator |
 | fonts.NAME.file | font asset path (required); NAME same grammar as tags |
-| fonts.NAME.bold_file, italic_file, bold_italic_file | optional font asset paths, declare actual faces; no synthetic face substitution for print without author approval |
+| fonts.NAME.bold_file, italic_file, bold_italic_file | optional font asset paths, declare actual faces; print requires the requested face |
 | styles.NAME | typed style table below |
 | body | target-specific fields below |
 
@@ -58,8 +58,8 @@ At an included scene boundary inside one chapter, use previous selected scene's 
 
 ## Target-only tables
 
-EPUB [cover] image optional path; [epub] max_content_bytes optional positive integer default 250000 (soft UTF-8 XHTML payload target, verify in Task 06).
+EPUB [cover] image optional path; [epub] max_content_bytes optional positive integer default 250000 (soft UTF-8 XHTML payload target).
 ODT [page] width/height and [margins] left/right/top/bottom physical dimensions (defaults A4, 25mm each). See ODT_EXPORT.md.
 PDF [page], [bleed], [margins], [chapters], [parts], [headers], [page_numbers], [pagination] as PDF_EXPORT.md. Omit irrelevant tables; reject foreign target-only keys. All common tables optional unless required explicitly.
 
-Starter print profile produced by init: explicit candidate values plus font key requiring author-provided face and ISBN. Clearly report incomplete commercial config until provided; init must not pretend to ship proprietary fonts or invent an ISBN. Default EPUB and ODT build immediately with no external font file, once required tools installed.
+The starter paperback profile needs an ISBN and supplied fonts. EPUB and ODT can build a populated starter without custom fonts.

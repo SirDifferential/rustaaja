@@ -1,21 +1,21 @@
-# EPUB 3 reflowable exporter
+# Reflowable EPUB 3
 
-Target EPUB 3.3 conformance. Require EPUBCheck 5.2.1 or newer in both the executable version and the JSON report. Reading system is not fixed; no compatibility matrix. Objective: eliminate incidental CSS and font leakage, not force identical rendering across devices.
+Run `novel build epub` to create `build/epub.epub`. To export only a chapter range, use `novel build epub --chapters 1-3`. Full and partial builds require [EPUBCheck](README.md#export-dependencies).
 
-## Package
+## Reading order
 
-Produce ZIP OCF: mimetype first, uncompressed, exact application/epub+zip bytes, no extra field; META-INF/container.xml points to EPUB/package.opf. Package metadata includes stable unique identifier (ISBN if supplied, else stable generated UUID from canonical book identity documented at Task 06), title, author, language, dates, publisher/copyright when supplied, deterministic modified date. OPF version per EPUB 3 spec, correct media types, all resources in manifest, ordered spine. nav.xhtml with epub:type="toc" and link targets; manifest item has nav property. Use well-formed XHTML namespace, language attrs, unique IDs, proper heading hierarchy and escaped content. Frontmatter optional generated XHTML; backmatter ordered after body. Optional cover asset package cover-image property and cover XHTML in full spine; no generation, no cover in partial. Never treat a cover supplied for PDF as interior.
+A full book includes the supplied cover, enabled front matter, chapters in manifest order and back matter. Add an existing cover under `[cover]` with `image = "assets/images/cover.jpg"`. A partial export omits the cover and generated pages. All books contain a navigation document. Only full builds with `frontmatter.table_of_contents` enabled show it in the reading order.
 
-Mandatory nav even when visible TOC false or partial; only include nav in spine when visible TOC requested in full build. Hierarchical list for parts and chapters; omit lone part heading; no scenes or generated front matter. Partial nav contains selected headings only. Within a chapter, split at safe block/paragraph boundaries with soft max_content_bytes (default 250000 generated UTF-8 bytes); split inside exceptionally large styled block only at safe paragraphs, reconstruct wrappers with same scoped style, never duplicate text or headings; a single unsplittable paragraph may exceed threshold with warning. Link navigation to the chapter heading. For one or more opening full-page images, emit a heading-only spine document first, followed by a dedicated spine item for each illustration, then any prose without a repeated heading. This also applies to image-only chapters. Chapters start own spine sequence; pagebreak best effort. No fixed layout or JavaScript.
+Navigation links to part and chapter headings, including named back matter. A single part has no visible heading. A chapter with opening illustrations begins with its heading, then each plate has its own document. The heading appears once.
 
-## Styling
+## Text and illustrations
 
-Single generated stylesheet with minimal selectors. No global font-family, font-size in absolute units, forced body color, font resets, per-scene page styles, arbitrary inline style attributes or WYSIWYG span boilerplate. Ordinary paragraphs use reader font and size. Map styled inline to spans or semantic tags where safe; block to properly nested containers with paragraphs. Explicit class styles only; margin/line height relative units. Scope font declaration to class and descendants through normal inheritance; nested explicit resets handled by typed properties. Declare @font-face for used font faces only, local packaged OTF/TTF, correct weight/style descriptors. Never wrap whole body in an epigraph class. No forced !important. No external URLs.
+Normal text uses the reader’s font and size. [Profile styles](STYLE_SYSTEM.md) can assign fonts to specific passages. Reading systems may override fonts, CSS, viewport fitting, pagination and page breaks. Full-page illustrations preserve the entire image. In-flow images use proportional widths and optional captions. Include alternate text in the [image directive](MARKUP_LANGUAGE.md#image-directive).
 
-Fullpage illustration: dedicated document, preserve complete image, proportional fit within available viewport best effort; do not crop or stretch. CSS width/max-height in supported relative units and page break hints; reading systems choose viewport behavior. Inline image in source order, responsive width percentage and max-width 100%, height auto, optional caption in semantic figure, alt attribute even decorative. Include only selected referenced assets; deduplicate by canonical path. Graphic separator is rule or image with empty alt if decorative.
+Set `max_content_bytes` under `[epub]` to change the soft XHTML document size target of 250,000 UTF-8 bytes. The exporter splits between blocks and reopens surrounding styles. A single paragraph may exceed the target and trigger `W0501`.
 
-## Validation
+## Metadata and validation
 
-Run EPUBCheck on the staged artifact; nonzero exit/error fails, warnings surfaced (strict fails). Check ZIP entry order/mimetype, package/content wellformedness, manifest/spine/nav consistency, all links and asset refs, IDs, foreign resources, valid image attrs. Parse CSS to assert no global family/size and scoped custom font; fixture nested style then plain paragraph and long chapter split. Test cover present/absent, partial no front/back/cover but mandatory nav. Reading systems may ignore fonts or CSS; report limitation. Do not copy reference EPUB CSS; use it for content/intention only.
+The profile ISBN supplies the identifier when present. Otherwise the compiler creates a deterministic UUIDv8 from the title, subtitle, author, language and edition. Partial builds share this identifier. The modified timestamp uses the publication date at midnight UTC or 2000-01-01 UTC for repeatability. An unknown publication date stays absent.
 
-Primary standard: https://www.w3.org/TR/epub-33/ ; validator: https://www.w3.org/publishing/epubcheck/ . Task 06 verifies versions and exact conformance details.
+The package targets [EPUB 3.3](https://www.w3.org/TR/epub-33/) with the required package version attribute `3.0`. The compiler verifies the archive, navigation, references and selected assets before publication. EPUBCheck warnings appear as `W0502`. Use `--strict` to block publication on warnings.

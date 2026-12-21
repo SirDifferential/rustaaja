@@ -1,0 +1,49 @@
+# Compiler architecture
+
+The project directory is the source of truth. A CLI invocation reads it into memory, performs one operation and exits. A fresh read lets editors, scripts and version control share a project without maintaining a second database or invalidating a cache.
+
+## Client boundary
+
+User interfaces run `novel --project PATH --format ndjson COMMAND` as a child process. The [CLI](../docs/CLI_SPECIFICATION.md) and [NDJSON protocol](../docs/NDJSON_PROTOCOL.md) define the integration boundary. No Rust ABI or persistent server is required.
+
+A client edits project files directly, saves changes atomically and reruns the relevant command. Use `tree` for structure, `validate` for diagnostics and `stats` for counts. Keep stdout separate from stderr. A missing terminal event or a failed process means the operation did not complete successfully. Paths identify nodes, so renaming a file changes its identity. Source positions refer to the original UTF-8 bytes and Unicode scalar columns. Editors using UTF-16 must translate those offsets.
+
+## Compilation
+
+1. [Project loading](../src/project/mod.rs) resolves the root and decodes typed TOML. Directory-relative Linux filesystem operations reject links and traversal. The manifest determines order. Excluded files are listed without parsing their contents.
+2. [Markup parsing](../src/markup/parser.rs) reads each active scene independently. Explicit stacks track nested styles and preserve byte and scalar positions. A limit of 256 simultaneous styles bounds recursive processing. Parse errors retain their source locations.
+3. [Compilation](../src/compiler/mod.rs) assigns global numbers and validates active content before filtering. Selected profiles check every active style and referenced resource. Only selected assets enter each output.
+4. The resolved document holds ordered sections, heading anchors, page boundaries, separators, images and text runs. Immutable style contexts retain their parent for relative sizes and nested resets. Each backend receives the same semantic representation.
+5. [Staging](../src/stage.rs) isolates each exporter, validates all requested artifacts and then publishes them. External tools receive argument arrays and generated paths. Manuscript text is always data.
+
+## Document decisions
+
+A synopsis or foreword uses a normal titled part with a named unnumbered chapter. Only numbered chapters advance the counter. Back matter uses named chapters with ordered scenes. This keeps one navigation hierarchy for all formats. Each heading is the sole target of its contents entry, including chapters that open with full-page art.
+
+Partial builds preserve original numbering and chapter order. Their contents exclude front matter, visible part headings and back matter. Continuous ranges include intervening unnumbered chapters. Gaps between nonadjacent selected scenes use the profile separator. Redundant page breaks coalesce. URLs remain literal text.
+
+[Word counting](../src/compiler/stats.rs) joins adjacent inline runs in each paragraph before Unicode segmentation with GNU libunistring. Counts exclude markup, captions and generated matter. [Typography](../src/compiler/text.rs) can replace dashes and ellipses while preserving escapes and source locations. Automatic quote and apostrophe conversion is deferred because the evaluated approaches could not establish reliable source mapping and handling of multi-paragraph dialogue without inferred corrections.
+
+## Export decisions
+
+- [EPUB](../src/epub/mod.rs) uses reflowable XHTML and scoped CSS so normal text inherits reader settings. A soft size threshold splits documents between blocks and reopens nested styles. EPUBCheck verifies the package and references.
+- [ODT](../src/odt/mod.rs) preserves editability through named styles deduplicated by resolved properties, one master page and an optional native contents index. Local ODF schemas allow offline validation.
+- [PDF](../src/pdf/mod.rs) passes JSON to a fixed Typst program. qpdf and Poppler provide independent checks of document structure and rendered geometry. See [print decisions and layout measurements](print.md).
+- Info-ZIP handles archive creation and integrity checks. Generated names, fixed timestamps and stable member order support reproducibility. Tool and font versions still affect output.
+
+## Publication and recovery
+
+A nonblocking Linux directory lock coordinates builds and cleanup. Each build uses private staging directories under `build/` on the destination filesystem. The compiler checks source and output identities before publication, including whether the staging directories moved. Independent writers can still race final checks.
+
+All validators must succeed before the first rename. The compiler installs the ownership manifest first, then renames each artifact atomically. A failure during this sequence can leave some files published. The CLI reports those paths. The manifest may reserve an absent file. Cleanup verifies ownership and checks the whole directory before removing individual files and finally the manifest. See [recovery instructions](../docs/README.md#generated-files-and-recovery).
+
+## Complexity review
+
+The design targets 500k words, 50k words per chapter and 100 scenes per chapter. No corpus of that size was created or timed.
+
+- The scanner traverses the manifest and filesystem with indexed registered paths and sorted directory entries. The lexer advances byte offsets and scalar columns in order. Paragraph processing and word counting work on local blocks. Registry and style lookups add map costs.
+- Numeric selection maps chapter numbers to positions, sorts ranges and sweeps the inventory once. For N nodes and R ranges the expected cost is O(N + R log R). Exact paths use hash sets. Resolution visits each chapter's own scenes once per profile. Print coverage separately walks every active scene before selection.
+- The parsed book, up to three resolved documents and selected assets consume memory proportional to input and generated data. Each resolved document is released after staging its target. EPUB splits at block boundaries. ZIP packaging buffers generated members. PDF planning and verification also retain JSON structures, page objects and extracted words. Tool data can dominate peak memory.
+- External validation, image size and Typst layout passes affect elapsed time. Each recorded partial selection requires a digest check during ownership validation. No word, scene or chapter count limit was added. The existing nesting guard and provider page limits still apply.
+
+See [verification and tested scale](verification.md) for the automated coverage and full novel trial.

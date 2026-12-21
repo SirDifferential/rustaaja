@@ -1,17 +1,32 @@
-# Editable ODT exporter
+# Editable ODT
 
-ODT is for writing group, editorial and proofreading workflows. One starter odt export profile. Author manually integrates tracked edits, no import/round-trip support. Pagination can vary by editor, fonts and version; print PDF authoritative.
+Run `novel build odt` to create `build/odt.odt`. For a critique copy, use `novel build odt --chapters 1-2`. Save edits separately and merge them into the source files manually. Rebuilding replaces the generated file.
 
-Package to ODF 1.3 text document, verify normative format in Task 07. ZIP mimetype first stored application/vnd.oasis.opendocument.text; META-INF/manifest.xml, content.xml, styles.xml, meta.xml, optional settings.xml, Pictures resources with valid manifest entries. Correct namespaces, styles and XML escaping. Book metadata, outline headings and document language. Named reusable text/paragraph styles keyed from resolved properties; deduplicate combined nested styles deterministically. Use single consistent reusable page style for manuscript (additional styles only for genuine page layout), never one style per scene/chapter. Paragraph/line breaks and preserved verse lines explicit. Body defaults and user style overrides from STYLE_SYSTEM. For font definitions use named family/face from asset; embedding if supported by chosen ODF tooling and permitted by author, else explicit warning about recipient fonts. No requirement to mimic print typography exactly.
+## Page setup
 
-Page configuration [page] width/height positive physical (default 210mm/297mm), margins [margins] left/right/top/bottom nonnegative physical (default 25mm each), positive remaining area. Chapter boundary page break-before, dedicated part title page for multi-part full build, no redundant blank pages. For opening full-page art, place the chapter outline heading alone on the preceding page. Keep it as the TOC target and omit any repeated heading after the art. Fullpage image fits within page text area with proportional scaling, page before/after, no stretching. In-flow block images anchored to paragraph, width percent of text area, optional caption; no unstable floating anchors for basic editorial document. Rule separator via named paragraph border or equivalent editable layout; space/image options supported. No bleed or print ISBN required.
+The default profile uses A4 with 25 mm margins, 12 pt double-spaced text, zero first-line indent and the editor’s default font. The [illustrated example](../examples/wanderers-journal-2/export-profiles/odt.toml) uses a smaller page, single spacing and EB Garamond. Set `[page]` width and height and `[margins]` left, right, top and bottom using physical units. Leave positive space for the text.
 
-Frontmatter/TOC per export profile, ODT default none; if enabled generate an editable native table-of-content index from chapter outline (include parts when visible and backmatter), not static fake page numbers. Task 07 verifies update-on-open or documented manual refresh in LibreOffice; if infeasible ask author before changing contract. Partial output no visible TOC, preserve labels, no part headings/front/back. Native headings/paragraphs remain editable.
+The exporter references named fonts by family. Install them on each editing machine. Warning `W0503` means a font is referenced without embedding. Writer pagination can vary between machines and versions.
 
-Checks: staged ZIP+XML parsed, manifest/resource refs, valid style references, no data omitted, no unnecessary style multiplication, LibreOffice open/edit/save copy manually or automated smoke (never rewrite source artifact as validation). Test nested styles, Unicode including block glyph, verse, images, full/partial selections, page boundaries. ODF standard reference https://docs.oasis-open.org/office/OpenDocument/v1.3/ ; verify supported version and validator/tool during Task 07.
+## Front matter and contents
 
-## Page openings
+Generated pages are off by default. Include any of these switches in your ODT profile.
 
-Follow the [measured opening layout](implementation/09a-example.md#page-opening-review) with named paragraph styles on one master page. Compute opening space above the text area relative to the configured top margin, clamped to zero. Use regular 24 pt centered chapter headings and count the first paragraph’s top margin toward the gap below the heading. Keep heading-only pages before opening plates.
+```toml
+[frontmatter]
+half_title = true
+title_page = true
+copyright = true
+dedication = true
+table_of_contents = true
+```
 
-Center generated front matter, including the native index title. Keep index entries hierarchical. Use uppercase display on editable title text and reserve one subtitle line when absent. A text dedication has a centered title and centered 10 pt default paragraphs. Inline formatting remains editable. Full exports still honor the front matter switches.
+In LibreOffice Writer, use **Tools → Update → All Indexes and Tables** to populate page numbers and refresh edited headings. The index follows the native outline. A chapter selection omits the index, part headings, front matter and back matter.
+
+## Layout
+
+One master page and reusable paragraph and character styles keep the document editable. Generated front matter is centered and the index retains its hierarchy. Numbered chapters use a larger opening gap than named sections. See [opening measurements](../architecture/print.md#page-openings).
+
+Each chapter starts on a new page. In a multi-part book each part title has its own page. Opening art follows a single heading. Full-page images fit within the text area without cropping. In-flow images follow the manuscript order with proportional sizing and optional captions.
+
+The exporter checks the package, embedded resources and XML against the local [ODF 1.3](https://docs.oasis-open.org/office/OpenDocument/v1.3/) schemas before publication.

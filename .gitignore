@@ -17,18 +17,13 @@
 !/tests/**/
 !/tests/**/*.rs
 
-# Specifications, milestone reports and the synthetic print proof
-!/tasks/
-!/tasks/*.md
+!/tests/fixtures/proof.png
+
+# User documentation and engineering decisions
 !/docs/
 !/docs/*.md
-!/docs/implementation/
-!/docs/implementation/*.md
-!/docs/implementation/01-proof/
-!/docs/implementation/01-proof/interior.typ
-!/docs/implementation/01-proof/proof.png
-!/docs/implementation/01-proof/standard.pdf
-!/docs/implementation/01-proof/custom.pdf
+!/architecture/
+!/architecture/*.md
 
 # Only the two authorized public examples, never arbitrary book directories
 !/examples/

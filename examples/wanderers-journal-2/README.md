@@ -20,7 +20,7 @@ novel build odt --chapters 1-2
 novel build epub --chapters 1-3 --strict
 ```
 
-See the [repository README](../../README.md) for build dependencies. The paperback embeds the bundled EB Garamond fonts. Install them locally for Writer. The ODT references the family by name, which produces `W0503`. Omit `--strict` when building this ODT. All outputs live under `build/`.
+See the [export dependencies](../../docs/README.md#export-dependencies). The paperback embeds the bundled EB Garamond fonts. Install them locally for Writer. The ODT references the family by name, which produces `W0503`. Omit `--strict` when building this ODT. All outputs live under `build/`.
 
 The full ODT uses single-spaced 12 pt type on 6.13 × 9.25 inch pages, with centered front matter and a native contents index. In Writer, use **Tools → Update → All Indexes and Tables** to populate page numbers. Chapter selections skip the front matter. Save edits in a separate copy.
 

@@ -11,7 +11,7 @@ pub fn print_fixture() -> Temp {
 
     let t = Temp::example();
     fs::copy(
-        "docs/implementation/01-proof/proof.png",
+        "tests/fixtures/proof.png",
         t.0.join("assets/images/lantern.png"),
     )
     .unwrap();

@@ -1,8 +1,12 @@
 # NDJSON protocol v1
 
---format ndjson writes UTF-8, exactly one JSON object per line, newline terminated, no BOM, no progress ANSI or external logs on stdout. JSON serializer escapes embedded line breaks. Flush promptly; stderr carries human logs and subprocess diagnostics. Schema version independently fixed at 1 for initial development. Every record has v:1, event (string), seq (integer starting 1, strictly increments), command (init/validate/tree/stats/build/clean or null). Unknown event types/fields ignorable; clients must treat missing terminal record or nonzero exit as failure. Never imply success before validated publication.
+Use `--format ndjson` with any [CLI command](CLI_SPECIFICATION.md). Read stdout as UTF-8, one newline-terminated JSON object at a time. Each record is flushed immediately. Embedded newlines are escaped. Keep stderr separate. Help and version output remain human-readable.
 
-The `command` key is always present. Use `"command": null` on every record only when the command is missing or unknown. Emit `E0401` and exit 2. A recognized command retains its name even when its arguments are invalid. A valid invocation awaiting implementation emits `E0902` and exits 4. Both failures include the normal start and terminal records.
+Every event carries `v` (1), `event` (string), `seq` (an integer starting at 1 and incrementing by one) and `command` (the subcommand name or null). Protocol and project schema versions are independent. Ignore unfamiliar fields and events.
+
+The first event is `operation_started`. Expect one `operation_finished` event even on handled errors. Treat a missing terminal record, a false success flag or a nonzero process exit as failure. The reported exit code should match the process status. Cancellation or a crash can truncate the stream.
+
+The `command` key is always present. Use `"command": null` on every record only when the command is missing or unknown. Emit `E0401` and exit 2. A recognized command retains its name even when its arguments are invalid. `E0902` and exit 4 are reserved for recognized commands awaiting implementation in development builds. Argument failures include the normal start and terminal records.
 
 | event | Required additional keys |
 |---|---|
@@ -17,14 +21,23 @@ The `command` key is always present. Use `"command": null` on every record only 
 | initialized | project: string |
 | operation_finished | success: bool, exit_code: integer, errors, warnings, infos: integer |
 
-Span object: start_byte,end_byte,start_line,start_column,end_line,end_column per model. Empty/non-file diagnostics use null. Strict-mode warning count remains warning, result false. Excluded repeated as I0101 diagnostic plus excluded event or use excluded event counted as info (choose single policy: emit both, increment infos only for diagnostic). Phase names: load, validate, parse, resolve, export_epub, export_odt, export_pdf, verify, publish, clean; emit only applicable phases. Not percentage progress. Operation_started then matching phase records where possible, diagnostic/results streamed; operation_finished exactly once for normal execution including handled argument failure when NDJSON recognized. --help/--version exempt and human-readable; document this for clients. Terminal record emitted before process exits, code must match. OS crash/signal may omit final line.
+A span contains zero-based `start_byte` and exclusive `end_byte` offsets into the original UTF-8, plus one-based `start_line`, `start_column`, `end_line` and `end_column`. Columns count Unicode scalars. Diagnostics with no source location use a null span.
 
-```json
-{"v":1,"seq":1,"command":"build","event":"operation_started","project":".","target":"epub"}
-{"v":1,"seq":2,"command":"build","event":"phase_started","phase":"validate"}
-{"v":1,"seq":3,"command":"build","event":"phase_finished","phase":"validate","success":true}
-{"v":1,"seq":4,"command":"build","event":"artifact","target":"epub","export_profile":"epub","path":"build/epub.epub","partial":false}
-{"v":1,"seq":5,"command":"build","event":"operation_finished","success":true,"exit_code":0,"errors":0,"warnings":0,"infos":0}
+Phases include `load`, `parse`, `validate`, `resolve`, `export_epub`, `export_odt`, `export_pdf`, `verify`, `publish` and `clean`. Only applicable phases appear. Pair start and finish events by phase name. Phase counts do not estimate percentage complete.
+
+Strict mode preserves warning severity and counts even when the outcome is failure. Each exclusion emits both an `I0101` diagnostic and an `excluded` event. Only the diagnostic increments `infos`. An `artifact` event identifies a published file. A later publication failure can still make the overall operation fail.
+
+## Example
+
+Run `novel --format ndjson --project examples/wanderers-journal-2 validate` from the repository root.
+
+```jsonl
+{"command":"validate","event":"operation_started","project":"examples/wanderers-journal-2","seq":1,"target":null,"v":1}
+{"command":"validate","event":"phase_started","phase":"load","seq":2,"v":1}
+{"command":"validate","event":"phase_finished","phase":"load","seq":3,"success":true,"v":1}
+{"command":"validate","event":"phase_started","phase":"parse","seq":4,"v":1}
+{"command":"validate","event":"phase_finished","phase":"parse","seq":5,"success":true,"v":1}
+{"command":"validate","event":"phase_started","phase":"validate","seq":6,"v":1}
+{"backmatter":2,"chapters":23,"command":"validate","event":"phase_finished","excluded":0,"parts":3,"phase":"validate","profiles":0,"scenes":60,"scope":"structure","seq":7,"success":true,"v":1}
+{"command":"validate","errors":0,"event":"operation_finished","exit_code":0,"infos":0,"seq":8,"success":true,"v":1,"warnings":0}
 ```
-
-Example shortened; real build includes applicable phases. No private manuscript text in routine events; diagnostics may include tag names and paths, not full scene excerpts by default NDJSON. Future GUI handles process cancellation, refresh by rerunning commands, and direct file edits. No persistent RPC server.

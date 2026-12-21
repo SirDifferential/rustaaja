@@ -1,6 +1,6 @@
-# CLI v1
+# CLI reference
 
-Executable novel. Global flags accepted before subcommand: --project PATH (default current directory, search upwards for book.toml except init), --format human|ndjson (default human); also allow --format after subcommand as in examples. --help, --version. No Git. All paths printed relative to project unless init or outside-path error. No interactive prompts. Use stderr for human errors/logs, stdout for human results or NDJSON exclusively. No color when non-TTY.
+`novel` searches the current directory and its parents for `book.toml`, except during initialization. To start elsewhere, place `--project PATH` before the command. Use `--format human` (default) or `--format ndjson` before or after the command. Run `novel --help`, `novel build --help` or `novel --version` for local information.
 
 ```text
 novel init DIRECTORY
@@ -12,20 +12,51 @@ novel build epub|odt|pdf|all [--export-profile NAME] [--strict]
 novel clean
 ```
 
-Selectors: --chapters comma-separated positive decimal numbers and inclusive ascending ranges, e.g. 1,3,7-10. No spaces required; reject unknown endpoints, reversed ranges, invalid tokens. --part PATH e.g. manuscript/part-one; --chapter PATH e.g. manuscript/part-one/interlude; --scene PATH e.g. manuscript/part-one/arrival/opening.txt. Repeat same selector to form union; different selector kinds mutually exclusive in v1. Select exact registered canonical path only, not glob/regex/name. See DOCUMENT_MODEL.md for range/heading semantics. Partial output applies to every target in build all. --strict treats validation warnings as errors for exit/outcome but retains original severity; informational excluded files never fail. No build command modifies source.
+## Commands
 
-- init creates project in nonexistent or empty directory only; refuse overwrite. Write schema 1 and sample starter structure (one part/chapter/scene, empty scene warning), registry, EPUB/ODT/paperback export profiles, assets dirs and .gitignore ignoring /build/. Print profile explicitly incomplete pending font and ISBN. Fail safely on I/O; no Git init.
-- validate loads project and all active content. Optional single or all export profile checks; report counts, excluded files and diagnostics. Missing print ISBN/font is a profile error when PDF profile validated.
-- tree lists complete manifest in order including scene paths, computed titles/numbers and excluded paths; structural errors fail, no markup parsing required.
-- stats validates active project; totals + optional per-chapter or per-scene rows, source path, count; dedication/backmatter separately; counts as in model contract.
-- build chooses default export profile epub/odt/paperback by target unless --export-profile specified (must match target). all builds three defaults; --export-profile with all is argument error. Validate all staged outputs before any final publish. No best-effort partial successes; if publication itself fails report actual committed paths.
-- clean only removes known generated files/staging in build/ owned by compiler using a generated ownership manifest (build/.novel-outputs.json) and lock. Refuse unrecognized directory/paths; never recurse outside build, never remove unrelated files. No output deletion until all targets checked for symlinks. No-op if build/ missing. Report removed paths. Stale staging/locks: explicit safe cleanup instructions (manual if lock ownership uncertain). No --force.
-- Output path build/<export-profile>.epub|odt|pdf for full; partial build/<export-profile>-partial-<stable selection fingerprint>.<ext> to avoid replacing full artifacts. Fingerprint canonical sorted book-order paths and target/profile key, e.g. SHA-256 first 16 hex with collision detection. Record selection in output ownership manifest. No user-supplied arbitrary output path in v1.
+| Command | Behavior |
+| --- | --- |
+| `init` | Creates a starter in an empty or new directory, including three profiles and a Git ignore rule for `build/`. Supply your own print fonts and ISBN. |
+| `validate` | Checks structure, active scenes and dedication. Select one profile or all profiles to check export settings too. |
+| `tree` | Lists registered paths in manifest order and reports exclusions without parsing prose. |
+| `stats` | Counts words before typography changes. Reports dedication and back matter separately. Markup, captions and generated text are excluded. |
+| `build` | Compiles an individual format or all three default profiles. All active scenes are validated before selection. |
+| `clean` | Removes compiler-owned files under `build/`. See [recovery](README.md#generated-files-and-recovery) for interrupted builds and unknown entries. |
+
+With `--strict`, warnings fail validation and block publication. Informational exclusions do not cause failure. The CLI writes human-readable errors to stderr and results to stdout.
+
+## Selecting content
+
+Use one selection kind per build. Repeat a path option to combine selections. Paths must match registered project-relative paths exactly. The compiler removes duplicates and keeps book order.
+
+```sh
+novel build odt --chapters 1-2
+novel build epub --part manuscript/part-one
+novel build odt --chapter manuscript/part-one/interlude
+novel build epub --scene manuscript/part-one/arrival/opening.txt
+```
+
+These examples use [The Lantern Archive](../examples/example-novel/README.md). Numeric lists such as `1,3,7-10` use positive global chapter numbers. Inclusive ranges include intervening unnumbered chapters. A single number selects only that numbered chapter. Unknown endpoints, reversed ranges and empty selections fail. Selections keep chapter headings and omit visible part headings, front matter, visible contents and back matter.
+
+## Profiles and output
+
+The default profile names are `epub`, `odt` and `paperback`. For one format, use `--export-profile NAME` to select a matching profile without its file extension. With `build all`, the same selection applies to all three defaults.
+
+Full outputs use `build/<profile>.<extension>`. Selections add `-partial-<fingerprint>` before the extension. Keep `build/.novel-outputs.json` with the outputs. A failed validation leaves previous files intact. If a later rename fails, check the paths already reported as published.
 
 ## Exit codes
 
-0 success (warnings allowed unless strict), 1 project/config/validation failure, 2 invalid args/selectors, 3 export/validator/external tool failure, 4 filesystem/environment/lock/missing dependency or command awaiting implementation, 5 internal error. Invalid/unknown profile is 1; selector not found 2 after project structure valid. Signal termination may return OS code and no terminal event. No panic for invalid user input.
+| Code | Meaning |
+| --- | --- |
+| 0 | Success |
+| 1 | Invalid project, profile or content, or a strict warning |
+| 2 | Invalid arguments or selector |
+| 3 | Exporter or artifact validation failure |
+| 4 | Filesystem, environment, lock or dependency failure, or a reserved development command |
+| 5 | Internal error |
 
-## Diagnostic namespace (initial stable codes)
+## Diagnostic codes
 
-I0101 out-of-build path; E0101 malformed/unknown TOML, E0102 unsupported schema, E0103 invalid/missing path, E0104 duplicate node, E0105 empty required container, E0106 path escape or symlink; W0101 empty scene, W0102 all-empty chapter; E0201 invalid UTF-8/control, W0201 single newline, E0202 unknown tag, E0203 unclosed tag, E0204 mismatched nesting, E0205 invalid escape/attribute/directive/boundary; E0301 missing style, E0302 invalid or unsupported property, E0303 missing/invalid asset or glyph, E0304 missing ISBN, E0305 no renderable content, E0306 unavailable typography transform; E0401 selection/args, E0501 backend failed, E0502 artifact invalid, E0601 I/O, E0602 dependency missing, E0603 lock/conflict, E0901 internal, E0902 recognized command awaiting implementation in a development build. Extend without renumbering.
+I0101 out-of-build path; E0101 malformed/unknown TOML, E0102 unsupported schema, E0103 invalid/missing path, E0104 duplicate node, E0105 empty required container, E0106 path escape or symlink; W0101 empty scene, W0102 all-empty chapter; E0201 invalid UTF-8/control, W0201 single newline, E0202 unknown tag, E0203 unclosed tag, E0204 mismatched nesting, E0205 invalid escape/attribute/directive/boundary; E0301 missing style, E0302 invalid or unsupported property, E0303 missing/invalid asset or glyph, E0304 missing ISBN, E0305 no renderable content, E0306 unavailable typography transform; E0401 selection/args, E0501 backend failed, E0502 artifact invalid, E0601 I/O, E0602 dependency missing, E0603 lock/conflict, E0901 internal, E0902 recognized command awaiting implementation in a development build.
+
+Exporter warnings include `W0501` for oversized EPUB content, `W0502` for EPUBCheck warnings, `W0503` for an ODT font reference without embedding and `W0504` for print warnings. See [NDJSON](NDJSON_PROTOCOL.md) for machine-readable diagnostics.

@@ -23,7 +23,7 @@ Extra author research belongs outside the project. Excluded .txt files/directori
 ## book.toml
 
 Root keys: schema_version (integer required, exactly 1), book (table required).
-Book keys: title, author, language (nonempty strings required; language BCP 47); subtitle, publisher, edition, copyright (strings, default empty); publication_date (optional TOML local date). No segment language or localized variants. Print profile ISBN is required for build, EPUB optional, ODT optional. Require author to fill copyright/publisher/date before commercial publication; empty values omitted instead of inventing facts. User-approved defaults pending reference review.
+Book keys: title, author, language (nonempty strings required; language BCP 47); subtitle, publisher, edition, copyright (strings, default empty); publication_date (optional TOML local date). No segment language or localized variants. Print profile ISBN is required for build, EPUB optional, ODT optional. Require author to fill copyright/publisher/date before commercial publication; empty values omitted instead of inventing facts.
 
 ## structure.toml
 
@@ -64,11 +64,11 @@ No scene separator after final scene, no extra separator across chapter boundari
 
 ## markup.toml and export profiles
 
-Root [tags.NAME] entries: kind = "inline" or "block" required; whitespace = "collapse" (default) or "preserve-lines" (block-only). See grammar and STYLE_SYSTEM.md for valid names/reserved tags/defaults. An export profile file is named with an ASCII slug [a-z0-9][a-z0-9_-]*; target required ("epub", "odt", "pdf"). Names epub, odt and paperback are defaults selected when --export-profile omitted. One ODT starter for editorial/critique. Multiple independently configured export profiles allowed.
+Root [tags.NAME] entries: kind = "inline" or "block" required; whitespace = "collapse" (default) or "preserve-lines" (block-only). See the [grammar](MARKUP_LANGUAGE.md) and [styles](STYLE_SYSTEM.md) for valid names/reserved tags/defaults. An export profile file is named with an ASCII slug [a-z0-9][a-z0-9_-]*; target required ("epub", "odt", "pdf"). Names epub, odt and paperback are defaults selected when --export-profile omitted. One ODT starter for editorial/critique. Multiple independently configured export profiles allowed.
 
-All export profile fields and defaults are in STYLE_SYSTEM.md and target docs; examples are valid initial configuration, not final print defaults. Profile filename is selection key, not title/ID. No inheritance.
+The [style reference](STYLE_SYSTEM.md) and the target guides describe profile fields and defaults. Profile filename is selection key, not title/ID. No inheritance.
 
 ## Assets and validation
 
-Image paths start assets/images/, font paths assets/fonts/. Require existing regular files and verify supported formats from content, not extension alone. MVP JPEG/PNG; SVG considered only if secure and supported across backends; do not resolve external resources. Fonts OTF/TTF initially, validate face/style/coverage where supported. No remote URLs. Asset names in packaging use deterministic safe IDs independent of user path syntax; XML escaping and URL encoding required.
+Image paths start assets/images/, font paths assets/fonts/. Require existing regular files and verify supported formats from content, not extension alone. Use JPEG or PNG images and OTF or TTF fonts. External resources and SVG are unsupported. No remote URLs. Asset names in packaging use deterministic safe IDs independent of user path syntax; XML escaping and URL encoding required.
 Validate all active scene content and referenced images, even for partial builds. Selected export profile validation checks styles used anywhere active, its fonts, separator and cover references; unrelated profile may be incomplete without blocking build. Standalone validate without profile checks project only; --all-export-profiles checks each. Missing registered scene is error; unregistered scenes are informational. Dedication optional file if missing; no special book-level epigraph.

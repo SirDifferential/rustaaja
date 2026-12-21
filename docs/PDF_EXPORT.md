@@ -1,20 +1,28 @@
-# Production print PDF
+# Paperback PDF
 
-The minimum tool versions are Typst 0.15.1, qpdf 11.9.0 and Poppler 24.02.0. Newer releases must pass the same artifact checks. See the [approved feasibility report](implementation/01-feasibility.md). Produce an untagged PDF 1.7 paperback interior with embedded font subsets. Exclude PDF metadata (including Creator and XMP), bookmarks and annotations from KDP output. Keep bibliographic data in project files and printed matter. No cover generation or spreads.
+Run `novel build pdf` to write `build/paperback.pdf`. Supply an ISBN-13 and the font files named in `export-profiles/paperback.toml`. Install the [PDF tools](README.md#export-dependencies) first. The output is a PDF 1.7 interior with embedded font subsets, without a cover, annotations or document metadata.
 
 The starter profile uses black ink on white paper, facing pages, 6.14in × 9.21in trim and 0.125in bleed on top, bottom and outside only. Set trim-relative margins to 0.76in inner, 0.40in outer and 0.75in vertical. Recheck the gutter against final page count. Use author-supplied EB Garamond at 11pt with 1.2em line height, 1em paragraph indent, justification and hyphenation. Require explicit glyph coverage for block characters. The synthetic example retains its licensed fixture fonts.
 
 ## Print export profile
 
-Common keys in STYLE_SYSTEM. Target pdf requires [page] trim_width/trim_height physical, facing_pages bool default true. [bleed] top,bottom,inner,outer nonnegative physical default 0mm. [margins] inner,outer,top,bottom nonnegative physical required, measured inward from trim edges. Validate positive usable area and engine/provider constraints. On recto inner is left; verso inner is right; swap outer bleed and margins. Non-facing uses inner=left, outer=right, no recto/verso start policy except next-page. Bleed expands media/bleed boundary outward, not content margins. Trim and bleed box handling must be verified against provider; never claim PDF/X or CMYK compliance without tests.
+Use the [starter profile](../src/project/templates/paperback.toml) with the [common profile settings](STYLE_SYSTEM.md). Dimensions accept `mm`, `cm`, `in` and `pt`.
 
-[body] font required, font_size, line_height, paragraph_indent required, justify/hyphenation per style contract. Fonts face paths explicit, embed referenced faces, validate glyph coverage (including block glyphs) and actual embedding; no silent substitutions. Language book-level. Engine handles line breaking, hyphenation, justification, ligatures, kerning, widows/orphans where supported; Task 01 records capabilities and defaults, do not implement own typesetting.
+| Table | Settings |
+| --- | --- |
+| `page` | Set `trim_width` and `trim_height`. With `facing_pages = true` (default), inner and outer margins swap on alternate pages. |
+| `bleed` | Set `top`, `bottom`, `inner` and `outer` outside the trim. Each defaults to zero. |
+| `margins` | Set all four distances inside the trim. Leave room for headers, page numbers and a positive text area. |
+| `body` | Supply `font`, `font_size`, `line_height` and `paragraph_indent`. Justification and hyphenation default to enabled. |
+| `chapters` | `start_on` accepts `next-page` (default), `recto` or `verso`. `first_paragraph_indent` defaults to false. |
+| `parts` | Same start options as chapters, defaulting to `recto`. A single part has no title page. |
+| `headers` | Enabled by default. The `recto` template defaults to `{author}` and `verso` to `{book_title}`. Both also accept `{chapter_title}` and literal text. |
+| `page_numbers` | Enabled by default. Set `position` to `center` (default), `inner` or `outer`. |
+| `pagination` | Set `frontmatter` to `roman` (default), `arabic` or `continuous`. |
 
-[chapters] start_on = next-page (default), recto, verso; first_paragraph_indent bool default false.
-[parts] start_on = recto (default), next-page, verso. Multi-part full exports always dedicated part title page; suppress sole part heading/page. Next chapter starts according to chapter policy; do not force blank pages except parity or explicit pagebreak.
-[headers] enabled bool default true; recto/verso optional strings (defaults "{author}" and "{book_title}"), allowed placeholders {chapter_title},{author},{book_title}, literal text; no engine expressions. Center headers at 9pt. Header clearance must fit margins. No headers/footers on blank, part title, fullpage illustration and generated title/copyright/dedication pages.
-[page_numbers] enabled bool default true; position outer, center (default), inner. Use 9pt. Hide on blank/part title/fullpage image and generated title/copyright/dedication, count physical pages. TOC page may show number.
-[pagination] frontmatter = roman (default), arabic, continuous; roman uses lower Roman labels, main resets Arabic 1; arabic uses Arabic front labels then resets main 1; continuous counts from first physical page with no reset. Insert a counted blank before an Arabic reset if needed to start on recto. Parity based on physical page ordinal (first recto), never logical label. In partial exports start main at 1. Blank inserted pages count; suppress headers/footers. Logical labels used for page-numbered TOC.
+Recto is the right-hand page and verso the left. For non-facing pages, use `next-page` for both start policies. Inner then means left and outer means right. With Roman or Arabic preliminaries the main text restarts at 1 on a recto, inserting a counted blank if necessary. Continuous numbering starts on the first physical page. Selections start at 1.
+
+Headers and page numbers use 9 pt type. Blank pages, part titles, full-page plates and generated title, copyright and dedication pages count without showing headers or numbers. The contents page can show its number. See the [print decisions](../architecture/print.md) for gutter and page-count limits.
 
 ## Image resolution
 
@@ -28,14 +36,14 @@ PDF profiles may set `minimum_ppi` under `[images]` to a positive integer. The d
 
 Each chapter begins new page or configured parity, including named chapters and backmatter. Coalesce page breaks; no final trailing blank page. Part headings on dedicated page when rendered. Fullpage images dedicated pages with cover-fit proportional scaling to media extent defined by trim+edge bleed, no stretching; crop excess using crop anchor (center/top/bottom/left/right), centered orthogonal axis. Suppress header/footer, count page; neighboring boundary does not create accidental blank page. In-flow images fit text area width percent, preserve aspect ratio, may float within reasonable local section to avoid awkward breaks without changing reading order or separating captions; no float crossing chapter boundary. Scene separators centered and not stranded. First paragraph indent behavior at chapter start as configured.
 
-Generated pages fixed order per model, copyright includes required ISBN even if copyright page manually disabled (profile may disable page; ISBN remains required metadata, warn if not printed). TOC in full if enabled with part/chapter/backmatter headings and actual final logical page labels. Engine recalculates until stable; detect iteration failure. TOC page references target part and chapter headings. Before opening full-page illustrations, give the chapter heading its own page, then render the art in order and any prose without repeating the heading. Omit scene entries. Omit interactive links.
+Full builds include enabled front matter and a contents page with final logical page labels. Disabling the copyright page leaves the ISBN requirement in place and produces a warning. A heading before opening plates remains the contents target. Each plate has its own page and the prose resumes without repeating the heading.
 
 ## Artifact checks
 
-Before publish: successful external engine exit, valid readable PDF nonempty pages, inspect physical boxes and consistent facing geometry, embedded expected fonts and glyphs, no unexpected crops/blank page, TOC actual labels, any provider-required preflight from approved gate. Make preflight errors actionable. Visual inspect representative layouts in small fixture and external manuscript. Verify metadata removal and reproducibility. No engine template injection: typed values and escaped text/assets, no raw source passthrough. Temporary inputs live in staging, not source. No claim of provider acceptance unless actually verified.
+Before publication the compiler checks page count, trim and bleed geometry, gutter size, embedded fonts, images, running text, page labels and contents references. The standard black-on-white paperback profile requires 24–828 pages, including intentional blanks. The same minimum applies to selections. Use an ODT or EPUB for shorter excerpts. Inspect the final layout and image crops before ordering a proof.
 
 ## Page openings
 
-Use the [measured opening layout](implementation/09a-example.md#page-opening-review) for full and selected chapters. Measure from trim, excluding bleed. Center generated display text within the facing text area. Half-title and title use uppercase display, with a reserved subtitle line before the author gap. Center the copyright block and the dedication heading and default text. Keep contents labels and page numbers in aligned columns under a centered heading.
+Use the [measured opening layout](../architecture/print.md#page-openings) for full and selected chapters. Measure from trim, excluding bleed. Center generated display text within the facing text area. Half-title and title use uppercase display, with a reserved subtitle line before the author gap. Center the copyright block and the dedication heading and default text. Keep contents labels and page numbers in aligned columns under a centered heading.
 
 Use regular 24 pt headings. Numbered chapters have a larger gap before prose than named, unnumbered chapters. Allow the first paragraph’s top spacing to overlap that gap. Later paragraphs retain their configured spacing. Apply no extra gap to prose following a full-page illustration.
