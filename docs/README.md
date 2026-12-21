@@ -2,17 +2,7 @@
 
 Write one UTF-8 text file per scene. Arrange scenes in `structure.toml`, define markup tags in `markup.toml` and choose how each format renders them in `export-profiles/`. You can use any text editor.
 
-## Linux installation
-
-From the repository root, install the CLI with Rust and Cargo 1.85 or later, a C linker and GNU libunistring (`libunistring.so.5`). Linux project access uses `/proc/self/fd`.
-
-```sh
-cargo install --locked --path . --root "$HOME/.local"
-export PATH="$HOME/.local/bin:$PATH"
-novel --version
-```
-
-Add `--offline` if the locked dependencies are cached. If you built the [standalone executable](../README.md) instead, you can use it directly or put `target/release` on PATH. The CLI needs additional [tools for exporting](EXPORT_DEPENDENCIES.md).
+Start with the [Linux CLI build instructions](../README.md#build-and-run-on-linux) and [export dependencies](../README.md#export-dependencies).
 
 ## Your first book
 
@@ -45,16 +35,9 @@ novel --project examples/wanderers-journal-2 build all
 
 Selections keep the original chapter numbers and write separate files. The compiler checks every registered scene, even for a selection. The example uses compact artwork and a named Writer font. Its expected warnings prevent strict builds of PDF and ODT. The [small example](../examples/example-novel/README.md) demonstrates custom tags, nested styles and excluded files.
 
-## Export dependencies
-
-Follow the [Linux installation guide for PDF, EPUB and ODT](EXPORT_DEPENDENCIES.md) for Debian packages, direct downloads, checksums and a full example build.
-
-- [Paperback PDF](PDF_EXPORT.md) uses Typst, qpdf and Poppler.
-- [EPUB](EPUB_EXPORT.md) uses Info-ZIP, Java and EPUBCheck.
-- [Editable ODT](ODT_EXPORT.md) uses Info-ZIP, xmllint and local ODF 1.3 schemas.
-
 ## Reference
 
+- [Paperback PDF](PDF_EXPORT.md) · [EPUB](EPUB_EXPORT.md) · [Editable ODT](ODT_EXPORT.md)
 - [CLI commands and exit codes](CLI_SPECIFICATION.md) · [NDJSON for client applications](NDJSON_PROTOCOL.md)
 - [Project files and ordering](PROJECT_FORMAT.md) · [Scene markup](MARKUP_LANGUAGE.md) · [Styles and export profiles](STYLE_SYSTEM.md)
 - [Compiler architecture and technical decisions](../architecture/README.md)

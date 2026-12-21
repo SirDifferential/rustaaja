@@ -1,6 +1,6 @@
 # Editable ODT
 
-Install the [ODT tools and schemas](EXPORT_DEPENDENCIES.md#4-odt-schemas). Run `novel build odt` to create `build/odt.odt`. For a critique copy, use `novel build odt --chapters 1-2`. Save edits separately and merge them into the source files manually. Rebuilding replaces the generated file.
+Install the [ODT tools and schemas](../README.md#odt-schemas). Run `novel build odt` to create `build/odt.odt`. For a critique copy, use `novel build odt --chapters 1-2`. Save edits separately and merge them into the source files manually. Rebuilding replaces the generated file.
 
 ## Page setup
 

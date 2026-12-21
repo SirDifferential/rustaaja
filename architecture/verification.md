@@ -1,6 +1,6 @@
 # Verification
 
-The CLI was tested on Linux with the [export dependencies](../docs/EXPORT_DEPENDENCIES.md). Full tests also require LibreOffice Writer and python3-uno for `/usr/bin/python3`. Print tests use the [synthetic chart](../tests/fixtures/proof.png) and the bundled example fonts. Keep private reference projects out of tests and distributions.
+The CLI was tested on Linux with the [export dependencies](../README.md#export-dependencies). Full tests also require LibreOffice Writer and python3-uno for `/usr/bin/python3`. Print tests use the [synthetic chart](../tests/fixtures/proof.png) and the bundled example fonts. Keep private reference projects out of tests and distributions.
 
 These results describe the 0.1.0 release candidate. Schema 1 and protocol 1 have not been frozen.
 
