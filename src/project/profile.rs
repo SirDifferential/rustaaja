@@ -155,6 +155,10 @@ table!(Cover { image: String });
 table!(Epub {
     max_content_bytes: std::num::NonZeroUsize
 });
+pub(crate) const RECOMMENDED_PPI: u32 = 300;
+table!(Images {
+    minimum_ppi: std::num::NonZeroU32
+});
 table!(Page {
     width: String,
     height: String,
@@ -219,6 +223,7 @@ pub struct Profile {
     pub page: Option<Page>,
     pub margins: Option<Margins>,
     pub bleed: Option<Bleed>,
+    pub images: Option<Images>,
     pub chapters: Option<Chapters>,
     pub parts: Option<Parts>,
     pub headers: Option<Headers>,
@@ -325,13 +330,21 @@ fn axis(
 }
 
 impl Profile {
+    pub(crate) fn minimum_ppi(&self) -> u32 {
+        self.images
+            .as_ref()
+            .and_then(|i| i.minimum_ppi)
+            .map_or(RECOMMENDED_PPI, |n| n.get())
+    }
+
     pub fn resolve(&mut self, registry: &Registry) -> Result<(), String> {
         let pdf = self.target == Target::Pdf;
         let epub = self.target == Target::Epub;
         if !epub && (self.cover.is_some() || self.epub.is_some())
             || epub && (self.page.is_some() || self.margins.is_some())
             || !pdf
-                && (self.bleed.is_some()
+                && (self.images.is_some()
+                    || self.bleed.is_some()
                     || self.chapters.is_some()
                     || self.parts.is_some()
                     || self.headers.is_some()

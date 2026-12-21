@@ -4,7 +4,8 @@ use crate::{
     compiler::{Block, Content, Context, Front, Kind, Origin, Scene},
     markup::{Crop, Layout},
     project::profile::{
-        Alignment, Baseline, PaginationKind, Position, SeparatorKind, Start, Weight,
+        Alignment, Baseline, PaginationKind, Position, RECOMMENDED_PPI, SeparatorKind, Start,
+        Weight,
     },
 };
 use std::collections::BTreeMap;
@@ -51,6 +52,7 @@ struct Image {
 }
 struct Builder<'a> {
     doc: &'a ResolvedDocument,
+    warnings: &'a mut Vec<Diagnostic>,
     plan: Plan,
     faces: BTreeMap<String, Font<'a>>,
     used: BTreeSet<String>,
@@ -58,6 +60,33 @@ struct Builder<'a> {
     main: bool,
     chapter: String,
     first: bool,
+}
+
+// Check the actual scale before Poppler rounds the reported PPI to integers.
+fn check_resolution(
+    path: &str,
+    placement: &str,
+    ppi: f64,
+    minimum: u32,
+    warnings: &mut Vec<Diagnostic>,
+) -> Result<()> {
+    if !ppi.is_finite() || ppi < f64::from(minimum) {
+        return Err(issue(
+            "E0303",
+            path,
+            format!("{placement} gives {ppi:.1} ppi, minimum {minimum}"),
+        ));
+    }
+    if ppi < f64::from(RECOMMENDED_PPI) {
+        let mut d = issue(
+            "W0504",
+            path,
+            format!("{placement} gives {ppi:.1} ppi, below the recommended {RECOMMENDED_PPI} ppi"),
+        );
+        d.severity = Severity::Warning;
+        warnings.push(*d);
+    }
+    Ok(())
 }
 
 fn percent(v: &str) -> f64 {
@@ -103,7 +132,7 @@ impl Builder<'_> {
         lines: Vec<String>,
     ) -> Result<()> {
         let p = &self.doc.profile;
-        let front = matches!(kind, "front" | "toc" | "dedication");
+        let front = matches!(kind, "half" | "title" | "copyright" | "toc" | "dedication");
         let reset = !front
             && !self.main
             && p.pagination.as_ref().unwrap().frontmatter != Some(PaginationKind::Continuous);
@@ -166,20 +195,27 @@ impl Builder<'_> {
         Ok(())
     }
 
-    fn size(&self, ctx: &Context) -> f64 {
+    fn size(&self, ctx: &Context, base: f64) -> f64 {
         if let (Some((tag, _)), Some(parent)) = (&ctx.tag, &ctx.parent) {
-            let base = self.size(parent);
+            let base = self.size(parent, base);
             self.doc.profile.styles[tag]
                 .font_size
                 .as_ref()
                 .map_or(base, |v| points(v, base))
         } else {
-            self.plan.size
+            base
         }
     }
-    fn paragraph(&mut self, path: &str, b: &Block, runs: &[crate::compiler::Run]) -> Result<Value> {
+    fn paragraph(
+        &mut self,
+        path: &str,
+        b: &Block,
+        runs: &[crate::compiler::Run],
+        dedication: bool,
+    ) -> Result<Value> {
         let p = &self.doc.profile;
-        let size = self.size(&b.context);
+        let base = if dedication { 10. } else { self.plan.size };
+        let size = self.size(&b.context, base);
         let s = &b.context.style;
         let em = |v: &Option<String>| v.as_ref().map_or(0., |v| points(v, size));
         let align = match s.alignment.unwrap_or(if p.body.justify.unwrap() {
@@ -229,7 +265,7 @@ impl Builder<'_> {
                     format!("{} lacks OpenType small caps", face.family),
                 ));
             }
-            let mut font_size = self.size(&r.context);
+            let mut font_size = self.size(&r.context, base);
             let shift = match style.baseline {
                 Some(Baseline::Super) => -0.35 * font_size,
                 Some(Baseline::Sub) => 0.2 * font_size,
@@ -258,9 +294,14 @@ impl Builder<'_> {
                 "track": style.letter_spacing.as_ref().map_or(0., |v| points(v, 1.))
             }));
         }
+        let (align, indent, line) = if dedication && b.context.tag.is_none() {
+            ("center", 0., 1.305)
+        } else {
+            (align, indent, points(s.line_height.as_ref().unwrap(), 1.))
+        };
         Ok(json!({
             "kind": "para", "runs": text, "align": align, "size": size, "indent": indent,
-            "line": points(s.line_height.as_ref().unwrap(), 1.),
+            "line": line,
             "left": em(&s.margin_left), "right": em(&s.margin_right),
             "before": em(&s.spacing_before), "after": em(&s.spacing_after)
         }))
@@ -272,7 +313,7 @@ impl Builder<'_> {
             .unwrap()
             .push(b)
     }
-    fn image(&self, path: &str, fraction: f64, caption: Option<&str>) -> Result<Value> {
+    fn image(&mut self, path: &str, fraction: f64, caption: Option<&str>) -> Result<Value> {
         let img = &self.images[path];
         let (w, h) = self.plan.geometry.area();
         if let Some(s) = caption {
@@ -284,13 +325,13 @@ impl Builder<'_> {
             0.
         };
         let width = (w * fraction).min(available * img.width / img.height);
-        if width <= 0. || img.width * 72. / width < 300. {
-            return Err(issue(
-                "E0303",
-                path,
-                "in-flow image needs at least 300 effective ppi at the selected size",
-            ));
-        }
+        check_resolution(
+            path,
+            "in-flow image",
+            img.width * 72. / width,
+            self.doc.profile.minimum_ppi(),
+            self.warnings,
+        )?;
         Ok(
             json!({"kind":"image","path":img.path,"width":width,"caption":caption,"before":self.plan.size,"after":self.plan.size}),
         )
@@ -308,16 +349,13 @@ impl Builder<'_> {
                     let image = &self.images[&img.src];
                     let (w, h) = self.plan.geometry.sheet();
                     let scale = (w / image.width).max(h / image.height);
-                    if 72. / scale < 300. {
-                        return Err(issue(
-                            "E0303",
-                            &img.src,
-                            format!(
-                                "full-page image gives {:.1} ppi after crop, minimum 300",
-                                72. / scale
-                            ),
-                        ));
-                    }
+                    check_resolution(
+                        &img.src,
+                        "full-page image after crop",
+                        72. / scale,
+                        self.doc.profile.minimum_ppi(),
+                        self.warnings,
+                    )?;
                     let (iw, ih) = (scale * image.width, scale * image.height);
                     let x = (w - iw)
                         * match crop {
@@ -340,13 +378,13 @@ impl Builder<'_> {
             if b.break_before || dedication && i == 0 {
                 self.chunk(
                     if dedication { "dedication" } else { "prose" },
-                    None,
+                    (dedication && i == 0).then_some("Dedication"),
                     Start::NextPage,
                     vec![],
                 )?;
             }
             let item = match &b.content {
-                Content::Paragraph(runs) => self.paragraph(&scene.path, b, runs)?,
+                Content::Paragraph(runs) => self.paragraph(&scene.path, b, runs, dedication)?,
                 Content::Image(img) => match &img.layout {
                     Layout::Inline { width, caption } => {
                         self.image(&img.src, percent(width), caption.as_deref())?
@@ -358,7 +396,8 @@ impl Builder<'_> {
         }
         if let Some(kind) = scene.separator_after {
             let s = &self.doc.profile.scene_separator;
-            let em = |v: &Option<String>| points(v.as_ref().unwrap(), self.plan.size);
+            let size = self.plan.size;
+            let em = |v: &Option<String>| points(v.as_ref().unwrap(), size);
             let fraction = percent(s.width.as_ref().unwrap());
             let mut item = match kind {
                 SeparatorKind::Space => json!({"kind":"space","gap":em(&s.spacing)}),
@@ -388,15 +427,20 @@ impl Builder<'_> {
         };
         for f in &doc.front {
             match f {
-                Front::HalfTitle => self.chunk("front", Some(&b.title), Start::NextPage, vec![])?,
-                Front::Title => self.chunk(
-                    "front",
-                    Some(&b.title),
+                Front::HalfTitle => self.chunk(
+                    "half",
+                    Some(&b.title.to_uppercase()),
                     Start::NextPage,
-                    strings(&[&b.subtitle, &b.author, &b.publisher]),
+                    vec![],
+                )?,
+                Front::Title => self.chunk(
+                    "title",
+                    Some(&b.title.to_uppercase()),
+                    Start::NextPage,
+                    vec![b.subtitle.clone(), b.author.clone(), b.publisher.clone()],
                 )?,
                 Front::Copyright => self.chunk(
-                    "front",
+                    "copyright",
                     None,
                     Start::NextPage,
                     strings(&[
@@ -429,6 +473,7 @@ impl Builder<'_> {
                 section.start,
                 vec![],
             )?;
+            self.plan.chunks.last_mut().unwrap()["numbered"] = json!(section.number.is_some());
             if doc.front.contains(&Front::Contents) {
                 self.plan.toc.push(json!({"id":self.plan.chunks.last().unwrap()["id"],"title":section.heading.label,"depth":section.heading.depth}));
             }
@@ -540,6 +585,7 @@ pub(super) fn build(
     let used = BTreeSet::from([normal.postscript.clone()]);
     let mut builder = Builder {
         doc,
+        warnings,
         plan,
         faces,
         used,

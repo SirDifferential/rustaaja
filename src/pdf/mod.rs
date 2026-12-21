@@ -1,4 +1,4 @@
-//! Typst 0.15.1 paperback adapter. The engine executes a fixed program only.
+//! Typst paperback adapter. The engine executes a fixed program only.
 mod plan;
 mod verify;
 use crate::{
@@ -66,41 +66,13 @@ pub(crate) struct Proof {
     roman: bool,
     toc: bool,
     partial: bool,
+    minimum_ppi: u32,
 }
 
 fn warning(warnings: &mut Vec<Diagnostic>, msg: impl Into<String>) {
     let mut d = issue("W0504", "", msg);
     d.severity = Severity::Warning;
     warnings.push(*d);
-}
-
-fn check_tools(dir: &Path) -> Result<()> {
-    for (tool, version) in [
-        ("typst", "0.15.1"),
-        ("qpdf", "11.9.0"),
-        ("pdfinfo", "24.02.0"),
-        ("pdffonts", "24.02.0"),
-        ("pdfimages", "24.02.0"),
-        ("pdftotext", "24.02.0"),
-    ] {
-        let r = run(
-            dir,
-            tool,
-            &[if tool.starts_with("pdf") {
-                "-v"
-            } else {
-                "--version"
-            }],
-        )?;
-        if !r.status.success()
-            || !String::from_utf8_lossy(&[r.stdout, r.stderr].concat())
-                .split_whitespace()
-                .any(|v| v == version)
-        {
-            return Err(issue("E0602", "", format!("expected {tool} {version}")));
-        }
-    }
-    Ok(())
 }
 
 pub(super) fn output(dir: &Path, tool: &str, args: &[&str]) -> Result<Vec<u8>> {
@@ -165,7 +137,7 @@ pub(crate) fn compile(
     members: &mut Vec<String>,
     warnings: &mut Vec<Diagnostic>,
 ) -> Result<Proof> {
-    check_tools(dir)?;
+    crate::versions::pdf(dir)?;
     fs::create_dir(dir.join("fonts")).map_err(|e| issue("E0601", "build", e.to_string()))?;
     members.extend(["interior.typ", "plan.json", "raw.pdf", "patch.json"].map(String::from));
     let g = Geometry::new(&doc.profile);
@@ -209,5 +181,6 @@ pub(crate) fn compile(
         roman: plan.roman,
         toc: !plan.toc.is_empty(),
         partial: doc.partial,
+        minimum_ppi: doc.profile.minimum_ppi(),
     })
 }

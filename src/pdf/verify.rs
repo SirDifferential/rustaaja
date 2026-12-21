@@ -164,13 +164,13 @@ impl Proof {
                 ));
             }
             let ppi = fields[12]
-                .parse::<usize>()
+                .parse::<u32>()
                 .unwrap_or(0)
                 .min(fields[13].parse().unwrap_or(0));
-            if ppi < 300 {
+            if ppi < self.minimum_ppi {
                 return Err(invalid(format!(
-                    "image on page {} has only {ppi} effective ppi",
-                    fields[0]
+                    "image on page {} has only {ppi} effective ppi, minimum {}",
+                    fields[0], self.minimum_ppi
                 )));
             }
             if ppi > 600 {

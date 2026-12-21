@@ -15,6 +15,52 @@ fn with_front() -> Temp {
 }
 
 #[test]
+fn centered_openers_use_paragraph_margins_and_editable_title_text() {
+    let t = with_front();
+    t.write(
+        "manuscript/part-two/return/home.txt",
+        "[epigraph]\nSentinel\n[/epigraph]\n",
+    );
+    let file = t.build(&["--strict"]);
+    let xml = read(&file, "content.xml");
+    let styles = read(&file, "styles.xml");
+    assert_eq!(xml.matches(">The Lantern Archive</text:p>").count(), 2);
+    assert_eq!(styles.matches("fo:text-transform=\"uppercase\"").count(), 2);
+    assert_eq!(xml.matches(">Dedication</text:p>").count(), 1);
+    assert_eq!(styles.matches("<style:master-page ").count(), 1);
+    for role in [
+        "HalfTitle",
+        "Title",
+        "Subtitle",
+        "Author",
+        "Publication",
+        "Dedication",
+        "ContentsTitle",
+        "Part",
+        "Chapter",
+    ] {
+        let query = format!(
+            "count(//*[starts-with(@*[local-name()='name'],'{role}')]/*[@*[local-name()='text-align']='center'])"
+        );
+        assert_ne!(xpath(&styles, &query), "0", "{role}");
+    }
+    // Writer adds the epigraph's 12 pt before to the chapter's 82 pt after.
+    let name = xpath(
+        &xml,
+        "string(//*[local-name()='h' and .='Chapter 3']/@*[local-name()='style-name'])",
+    );
+    assert_eq!(
+        xpath(
+            &styles,
+            &format!(
+                "string(//*[@*[local-name()='name']='{name}']/*/@*[local-name()='margin-bottom'])"
+            )
+        ),
+        "82pt"
+    );
+}
+
+#[test]
 fn editable_outline_images_styles_and_repeatability() {
     let t = Temp::example();
     let file = t.build(&["--strict"]);

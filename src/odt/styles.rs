@@ -158,6 +158,24 @@ impl<'a> Styles<'a> {
         Ok(self.named("Text", "", &text, false))
     }
 
+    // Writer adds adjacent paragraph margins. Count the opening block's
+    // own top margin toward the gap below the heading.
+    pub fn heading_gap(&self, scene: Option<&crate::compiler::Scene>, gap: f64) -> f64 {
+        let Some(block) = scene.and_then(|s| s.blocks.first()) else {
+            return 0.;
+        };
+        if block.break_before || !matches!(block.content, crate::compiler::Content::Paragraph(_)) {
+            return 0.;
+        }
+        let ctx = &block.context;
+        let before = ctx
+            .style
+            .spacing_before
+            .as_deref()
+            .map_or(0., |v| pt(v, self.size_at(ctx)));
+        (gap - before).max(0.)
+    }
+
     pub fn paragraph(
         &mut self,
         project: &Project,

@@ -58,19 +58,37 @@ fn prose(text: &str) -> String {
 }
 
 impl Writer<'_> {
-    fn simple(&mut self, role: &str, value: &str, new_page: bool) {
-        if value.is_empty() {
-            return;
-        }
-        let text = if role == "Title" {
-            r#" fo:font-weight="bold" fo:font-size="150%""#
+    // Writer includes the full font line in paragraph layout. The first
+    // paragraph on a page also starts inside the profile's page margins.
+    fn centered(&mut self, role: &str, size: f64, top: f64, after: f64, new_page: bool) -> String {
+        let margin = self.styles.profile.margins.as_ref().unwrap();
+        let before = if new_page {
+            (top - pt(margin.top.as_ref().unwrap(), 0.)).max(0.)
+        } else {
+            top
+        };
+        let caps = if matches!(role, "HalfTitle" | "Title") {
+            r#" fo:text-transform="uppercase""#
         } else {
             ""
         };
-        let para = r#" fo:text-align="center""#;
-        let name = self
-            .styles
-            .named(role, para, text, new_page && !self.content.is_empty());
+        self.styles.named(
+            role,
+            &format!(
+                r#" fo:text-align="center" fo:margin-top="{}" fo:margin-bottom="{}""#,
+                length(before),
+                length(after)
+            ),
+            &format!(r#" fo:font-size="{}"{caps}"#, length(size)),
+            new_page && !self.content.is_empty(),
+        )
+    }
+
+    fn simple(&mut self, role: &str, value: &str, size: f64, top: f64, new_page: bool) {
+        if value.is_empty() {
+            return;
+        }
+        let name = self.centered(role, size, top, 0., new_page);
         write!(
             self.content,
             r#"<text:p text:style-name="{name}">{}</text:p>"#,
@@ -139,7 +157,21 @@ impl Writer<'_> {
             let boundary = (b.break_before || own_page && i == 0) && !self.content.is_empty();
             match &b.content {
                 Content::Paragraph(runs) => {
-                    let name = self.styles.paragraph(self.project, &b.context, boundary)?;
+                    if own_page && i == 0 {
+                        let gap = self.styles.heading_gap(Some(scene), 17.);
+                        let heading = self.centered("DedicationTitle", 24., 225., gap, true);
+                        write!(
+                            self.content,
+                            r#"<text:p text:style-name="{heading}">Dedication</text:p>"#
+                        )
+                        .unwrap();
+                    }
+                    let new_page = boundary && !(own_page && i == 0);
+                    let name = if own_page && b.context.tag.is_none() {
+                        self.centered("Dedication", 10., 0., 0., new_page)
+                    } else {
+                        self.styles.paragraph(self.project, &b.context, new_page)?
+                    };
                     write!(self.content, r#"<text:p text:style-name="{name}">"#).unwrap();
                     for run in runs {
                         if run.origin == Origin::HardLineBreak {
@@ -167,7 +199,7 @@ impl Writer<'_> {
                     };
                     self.image(&img.src, &img.alt, fraction, boundary, "")?;
                     if let Some(text) = caption {
-                        self.simple("Caption", text, false)
+                        self.simple("Caption", text, self.styles.size, 0., false)
                     }
                 }
             }
@@ -179,12 +211,7 @@ impl Writer<'_> {
     }
 
     fn toc(&mut self, doc: &ResolvedDocument) {
-        let title = self.styles.named(
-            "ContentsTitle",
-            "",
-            r#" fo:font-weight="bold""#,
-            !self.content.is_empty(),
-        );
+        let title = self.centered("ContentsTitle", 24., 42., 1.5, true);
         let levels = [
             self.styles.named("Contents", "", "", false),
             self.styles
@@ -212,12 +239,18 @@ impl Writer<'_> {
         let b = &doc.book;
         for front in &doc.front {
             match front {
-                Front::HalfTitle => self.simple("Title", &b.title, true),
+                Front::HalfTitle => self.simple("HalfTitle", &b.title, 40., 180., true),
                 Front::Title => {
-                    self.simple("Title", &b.title, true);
-                    for value in [&b.subtitle, &b.author, &b.publisher] {
-                        self.simple("Publication", value, false)
-                    }
+                    self.simple("Title", &b.title, 40., 36., true);
+                    self.simple("Subtitle", &b.subtitle, 24., 1.5, false);
+                    self.simple(
+                        "Author",
+                        &b.author,
+                        20.,
+                        if b.subtitle.is_empty() { 321. } else { 288. },
+                        false,
+                    );
+                    self.simple("Publisher", &b.publisher, 12., 0., false);
                 }
                 Front::Copyright => {
                     let date = b
@@ -236,10 +269,21 @@ impl Writer<'_> {
                         .filter(|s| !s.is_empty())
                         .enumerate()
                     {
-                        self.simple("Publication", s, i == 0)
+                        self.simple(
+                            "Publication",
+                            s,
+                            10.,
+                            if i == 0 { 366. } else { 0. },
+                            i == 0,
+                        )
                     }
                 }
-                Front::Dedication => self.scene(doc.dedication.as_ref().unwrap(), true)?,
+                Front::Dedication => {
+                    let body = self.styles.size;
+                    self.styles.size = 10.;
+                    self.scene(doc.dedication.as_ref().unwrap(), true)?;
+                    self.styles.size = body;
+                }
                 Front::Contents => self.toc(doc),
                 Front::Cover(_) => return Err(issue("E0302", "", "ODT has no cover setting")),
             }
@@ -247,16 +291,15 @@ impl Writer<'_> {
         for section in &doc.sections {
             let h = &section.heading;
             let part = section.kind == crate::compiler::Kind::Part;
-            let name = self.styles.named(
-                if part { "Part" } else { "Chapter" },
-                if part {
-                    r#" fo:text-align="center""#
-                } else {
-                    r#" fo:margin-bottom="12pt""#
-                },
-                r#" fo:font-size="150%" fo:font-weight="bold""#,
-                !self.content.is_empty(),
-            );
+            let name = if part {
+                self.centered("Part", 24., 236.5, 0., true)
+            } else if section.number.is_some() {
+                let gap = self.styles.heading_gap(section.scenes.first(), 94.);
+                self.centered("Chapter", 24., 204.5, gap, true)
+            } else {
+                let gap = self.styles.heading_gap(section.scenes.first(), 20.);
+                self.centered("Chapter", 24., 206.5, gap, true)
+            };
             write!(self.content,r#"<text:h text:style-name="{name}" text:outline-level="{}" xml:id="{}">{}</text:h>"#,h.depth+1,h.id,prose(&h.label)).unwrap();
             for scene in &section.scenes {
                 self.scene(scene, false)?

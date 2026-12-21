@@ -42,6 +42,44 @@ fn page(pdf: &Value, n: usize) -> &Value {
     &pdf["qpdf"][1][format!("obj:{}", pdf["pages"][n - 1]["object"].as_str().unwrap())]["value"]
 }
 #[test]
+fn opening_positions_are_relative_to_trim_and_include_the_epigraph_margin() {
+    let t = fixture();
+    change(
+        &t,
+        HOME,
+        "The lantern still burned.",
+        "[epigraph]\nSentinel\n[/epigraph]",
+    );
+    let file = t.build(&[]);
+    let top = |page: &str, word: &str| {
+        let tsv = tool(&file, "pdftotext", &["-tsv", "-f", page, "-l", page]);
+        let line = tsv
+            .lines()
+            .find(|line| line.ends_with(&format!("\t{word}")))
+            .unwrap();
+        line.split('\t').nth(7).unwrap().parse::<f64>().unwrap() - 9.
+    };
+    // Poppler word bounds for the fixture’s DejaVu Serif and Mono fonts.
+    for (page, word, expected) in [
+        ("1", "THE", 188.6),
+        ("2", "THE", 44.6),
+        ("3", "Copyright", 368.4),
+        ("4", "Dedication", 230.0),
+        ("4", "For", 275.4),
+        ("5", "Contents", 47.0),
+        ("7", "Foreword", 242.0),
+        ("18", "Chapter", 209.4),
+        ("18", "Sentinel", 332.1),
+    ] {
+        let y = top(page, word);
+        assert!(
+            (y - expected).abs() < 1.,
+            "{word} on page {page} starts at {y}"
+        );
+    }
+}
+
+#[test]
 fn full_geometry_metadata_contents_crop_and_repeatability() {
     let t = fixture();
     let file = t.build(&["--strict"]);
@@ -306,4 +344,85 @@ fn flowing_prose_keeps_the_final_sentence_before_a_forced_break() {
     assert!(end > 0);
     assert!(pages[end + 1].contains("The night watch 1."));
     assert_eq!(pages.join(" ").matches("harbor").count(), 80);
+}
+
+#[test]
+fn configured_minimum_checks_unrounded_crop_and_in_flow_resolution() {
+    let t = fixture();
+    let path = "assets/images/lantern.png";
+    // The demo plate measures 149.6 ppi after crop. pdfimages rounds it to 150.
+    fs::copy(
+        "examples/wanderers-journal-2/assets/images/plate-01.jpg",
+        t.0.join(path),
+    )
+    .unwrap();
+    let original = fs::read_to_string(t.0.join(PROFILE)).unwrap();
+    let minimum = |ppi| {
+        t.write(
+            PROFILE,
+            &format!("{original}\n[images]\nminimum_ppi = {ppi}\n"),
+        )
+    };
+    for limit in [300, 150] {
+        if limit != 300 {
+            minimum(limit);
+        }
+        assert!(t.run(&[], 1).iter().any(|e| {
+            e["code"] == "E0303"
+                && e["file"] == path
+                && e["message"]
+                    .as_str()
+                    .unwrap()
+                    .contains(&format!("149.6 ppi, minimum {limit}"))
+        }));
+    }
+    minimum(100);
+    let events = t.run(&[], 0);
+    let warnings: Vec<_> = events
+        .iter()
+        .filter(|e| e["code"] == "W0504" && e["file"] == path)
+        .collect();
+    assert_eq!(warnings.len(), 2);
+    assert!(
+        warnings[0]["message"]
+            .as_str()
+            .unwrap()
+            .contains("full-page")
+    );
+    assert!(warnings[1]["message"].as_str().unwrap().contains("in-flow"));
+    let file = t.0.join("build/paperback.pdf");
+    let before = fs::read(&file).unwrap();
+    t.write(OPENING, "Changed for strict build.");
+    let strict = t.run(&["--strict"], 1);
+    assert_eq!(strict.last().unwrap()["warnings"], 2);
+    assert_eq!(strict.last().unwrap()["errors"], 0);
+    assert_eq!(fs::read(file).unwrap(), before);
+    t.write("manuscript/part-one/arrival/illustration.txt", "No plate.");
+    minimum(250);
+    assert!(
+        t.run(&[], 1)
+            .iter()
+            .any(|e| e["code"] == "E0303" && e["message"].as_str().unwrap().contains("in-flow"))
+    );
+}
+
+#[test]
+fn image_minimum_is_a_positive_integer_for_pdf_only() {
+    let t = Temp::example();
+    let project = novel::project::Project::load(&t.0).unwrap();
+    let profile = "export-profiles/check.toml";
+    for target in ["epub", "odt"] {
+        t.write(
+            profile,
+            &format!("target='{target}'\n[images]\nminimum_ppi=100"),
+        );
+        assert_eq!(project.profile("check").unwrap_err().code, "E0302");
+    }
+    let base = fs::read_to_string(t.0.join(PROFILE)).unwrap();
+    for invalid in ["0", "-1", "1.5", "'100'", "true"] {
+        t.write(profile, &format!("{base}\n[images]\nminimum_ppi={invalid}"));
+        assert_eq!(project.profile("check").unwrap_err().code, "E0101");
+    }
+    t.write(profile, &format!("{base}\n[images]\nminimum_ppi=450"));
+    assert!(project.profile("check").is_ok());
 }

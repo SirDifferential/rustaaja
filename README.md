@@ -1,10 +1,10 @@
 # Novel compiler — implementation specification
 
-A Linux-first Rust CLI for authoring novels in UTF-8 plain text and compiling EPUB 3, editable ODT and production print PDF. The [Rust foundation](docs/implementation/02-foundation.md), [project format](docs/implementation/03-project-format.md), [markup parser](docs/implementation/04-markup.md), [document compiler](docs/implementation/05-compilation.md), [EPUB exporter](docs/implementation/06-epub.md), [ODT exporter](docs/implementation/07-odt.md) and [PDF exporter](docs/implementation/08-pdf.md) are approved. [Task 09 — Integration](docs/implementation/09-integration.md) has passed synthetic testing and the [full novel trial](docs/implementation/09a-example.md) with placeholder artwork. Author review remains open.
+A Linux-first Rust CLI for authoring novels in UTF-8 plain text and compiling EPUB 3, editable ODT and production print PDF. The [Rust foundation](docs/implementation/02-foundation.md), [project format](docs/implementation/03-project-format.md), [markup parser](docs/implementation/04-markup.md), [document compiler](docs/implementation/05-compilation.md), [EPUB exporter](docs/implementation/06-epub.md), [ODT exporter](docs/implementation/07-odt.md) and [PDF exporter](docs/implementation/08-pdf.md) are approved. [Task 09 — Integration](docs/implementation/09-integration.md) has passed synthetic testing and the [full novel trial](docs/implementation/09a-example.md) with placeholder artwork. All three illustrated outputs now build with the licensed images. Author review remains open.
 
 ## Try the CLI
 
-Use Rust 1.85, GNU libunistring (libunistring.so.5 on Linux) and the cached Cargo dependencies. All exporters use sha256sum. EPUB and ODT use Info-ZIP zip and unzip. EPUB requires EPUBCheck 5.2.1 with Java on PATH. ODT requires xmllint and local ODF 1.3 schemas `document.rng` and `manifest.rng` under `$ODF_SCHEMA_DIR` (default `/opt/odf-1.3`). The Writer integration test uses LibreOffice and python3-uno.
+Use Rust 1.85, GNU libunistring (libunistring.so.5 on Linux) and the cached Cargo dependencies. All exporters use sha256sum. EPUB and ODT use Info-ZIP zip and unzip. EPUB requires EPUBCheck 5.2.1 or later with Java on PATH. ODT requires xmllint and local ODF 1.3 schemas `document.rng` and `manifest.rng` under `$ODF_SCHEMA_DIR` (default `/opt/odf-1.3`). The Writer integration test uses LibreOffice and python3-uno.
 
 ```sh
 cargo build --locked --offline
@@ -23,15 +23,27 @@ Use `target/debug/novel init DIRECTORY` to create a project in an empty or new d
 
 `build odt` writes an editable document to `build/odt.odt` after ZIP, schema and reference checks. Front matter defaults to off. To include a native contents index on full exports, set `table_of_contents = true` under `[frontmatter]` in the ODT profile. In LibreOffice Writer, use **Tools → Update → All Indexes and Tables** to populate page numbers and refresh edited headings. Save edits to a separate copy because rebuilding replaces compiler-owned outputs. Explicit fonts are referenced by family and need to be installed on the recipient’s machine.
 
-`build pdf --strict` writes a paperback interior to `build/paperback.pdf` after typesetting and print checks. Install Typst 0.15.1, qpdf 11.9.0 and Poppler 24.02.0 utilities on PATH. Supply the ISBN, font files and print-resolution grayscale artwork in your project. The small Lantern Archive example deliberately fails the full-page resolution check. Run `cargo test --locked --offline --test pdf` for disposable print-ready test inputs using the container's EB Garamond fonts. See the [print report](docs/implementation/08-pdf.md) for measurements and limits.
+`build pdf --strict` writes a paperback interior to `build/paperback.pdf` after typesetting and print checks. Put Typst, qpdf and the Poppler utilities on PATH. Supply the ISBN, font files and print-resolution grayscale artwork in your project. The small Lantern Archive example deliberately fails the full-page resolution check. Run `cargo test --locked --offline --test pdf` for disposable print-ready test inputs using the container's EB Garamond fonts. See the [print report](docs/implementation/08-pdf.md) for measurements and limits.
+
+### Publishing tool versions
+
+| Tool | Minimum release | Tested in the development container |
+|---|---|---|
+| Typst | 0.15.1 | 0.15.1 |
+| qpdf | 11.9.0 | 11.9.0 |
+| Poppler (`pdfinfo`, `pdffonts`, `pdfimages`, `pdftotext`) | 24.02.0 | 24.02.0 |
+| EPUBCheck | 5.2.1 | 5.2.1 |
+
+Newer releases pass the version check, including newer major versions. The compiler still validates each artifact. Use the same tool versions and fonts when comparing output bytes or pagination across hosts.
 
 ## Full novel example
 
-The [Wanderer’s Journal 2 example](examples/wanderers-journal-2/README.md) includes the complete novel text under CC BY 4.0, EB Garamond under the OFL and 13 full-page layout placeholders. Its test ISBN is synthetic. With the dependencies above installed, run
+The [Wanderer’s Journal 2 example](examples/wanderers-journal-2/README.md) includes the full CC BY 4.0 text, cover and 13 interior images, plus EB Garamond under the OFL. Its synthetic ISBN and compact images are for demonstration. The paperback profile lowers `images.minimum_ppi` from 300 to 100 for this example. Six JPEGs produce resolution warnings. Full PDF and ODT builds share centered front matter and chapter opening spacing. Install the bundled EB Garamond fonts for Writer. Its ODT font reference produces `W0503`. Omit `--strict` for PDF, ODT and combined builds to allow publication. With the dependencies above installed, run
 
 ```sh
-target/debug/novel --project examples/wanderers-journal-2 build all --strict
-target/debug/novel --project examples/wanderers-journal-2 build odt --chapters 1-2 --strict
+target/debug/novel --project examples/wanderers-journal-2 build pdf
+target/debug/novel --project examples/wanderers-journal-2 build all
+target/debug/novel --project examples/wanderers-journal-2 build odt --chapters 1-2
 ```
 
 ## Combined builds and cleanup

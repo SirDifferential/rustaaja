@@ -1,6 +1,6 @@
 # Task 09 — Integration and hardening
 
-**In progress.** Task 08 approved. The automated checks, synthetic review and [author-authorized novel trial](09a-example.md) with placeholder art passed. Original print assets and author review remain open. Schema and protocol remain at version 1.
+**In progress.** Task 08 approved. The automated checks, synthetic review and [author-authorized novel trial](09a-example.md) with placeholder art passed. The author approved compact licensed images for the demo. See the [illustrated trial](09a-example.md#illustrated-edition) for the approved profile override and pending review. Schema and protocol remain at version 1.
 
 ## Combined publication
 
@@ -60,3 +60,9 @@ The design targets 500k words, 50k words per chapter and 100 scenes per chapter.
 ## Novel acceptance pending
 
 The author subsequently authorized a public example from the compiled manuscript. See [Task 09a](09a-example.md) for the 113,523-word integration run and [Task 09b](../../tasks/09b_EXAMPLE_REVIEW.md) for open asset and presentation decisions. Original inputs, intermediate materials and private media proofs remain excluded. Task 10 awaits acceptance or an explicit author-approved resolution.
+
+## Host tool compatibility
+
+The author approved minimum versions for all four publishing tool families, superseding the exact runtime pins in earlier milestone reports. Typst 0.15.1, qpdf 11.9.0, Poppler 24.02.0 and EPUBCheck 5.2.1 were the minimums and the releases used for the integration run. The same numeric comparison applies to the EPUBCheck report. Artifact validation and print limits remain unchanged.
+
+Formatting, Clippy, offline build, all 71 tests and whitespace checks passed using the commands above. A temporary version wrapper reproduced the Debian qpdf 12.2.0 banner while delegating PDF operations to 11.9.0. The output matched the synthetic proof. An 11.8.9 banner and a malformed banner both produced E0602 and exit 4 with the previous PDF intact. Actual qpdf 12.2.0 execution remains untested here.

@@ -12,7 +12,14 @@
   numbering: if book.roman { "i" } else { "1" }, footer: none)
 #set text(font: book.font, fallback: false, size: book.size * 1pt, lang: book.lang,
   hyphenate: book.hyphenate, top-edge: 0.8em, bottom-edge: -0.2em)
-#let head(s) = align(center, text(size: 18pt, hyphenate: false, s))
+// Positions are measured from the trim, excluding bleed. Typst uses an em
+// box, so allow for the ascenders above its top edge.
+#let drop-to(y) = v(y - g.margin.at(2) * 1pt)
+#let head(s, size: 24pt, after: 0pt) = {
+  set text(size: size, hyphenate: false)
+  set par(leading: 0.305em)
+  block(width: 100%, above: 0pt, below: after, align(center, s))
+}
 #let mark(id) = [#metadata(id)#label(id)]
 #let folio = context {
   let left-side = calc.odd(here().page()) == (book.position == "inner")
@@ -73,8 +80,10 @@
   mark(c.id)
   if c.kind == "plate" or c.kind == "blank" { box[] }
   else if c.kind == "toc" {
+    set par(spacing: 0.42em)
+    drop-to(46pt)
     head("Contents")
-    v(2em)
+    v(7pt)
     for row in book.toc {
       context {
         let n = counter(page).at(label(row.id)).first()
@@ -83,9 +92,30 @@
       }
     }
   } else {
-    if c.kind == "part" or c.kind == "front" { v(20%) }
-    if c.title != none { head(c.title); v(1em, weak: true) }
-    for s in c.lines { align(center, text(s)) }
+    if c.kind in ("half", "title") {
+      drop-to(if c.kind == "half" { 187pt } else { 43pt })
+      head(c.title, size: 40pt)
+      if c.kind == "title" {
+        let (subtitle, author, publisher) = c.lines
+        if subtitle != "" { v(10pt); head(subtitle) }
+        v(if subtitle == "" { 329.5pt } else { 295.5pt })
+        head(author, size: 20pt)
+        if publisher != "" { v(6pt); head(publisher, size: 12pt) }
+      }
+    } else if c.kind == "copyright" {
+      drop-to(368pt)
+      head(c.lines.join(linebreak()), size: 10pt)
+    } else if c.kind == "part" {
+      drop-to(241pt)
+      head(c.title)
+    } else if c.kind == "chapter" {
+      drop-to(if c.numbered { 208.4pt } else { 210.6pt })
+      // Block margins collapse with the first paragraph's own spacing.
+      head(c.title, after: if c.numbered { 99.3pt } else { 25pt })
+    } else if c.kind == "dedication" and c.title != none {
+      drop-to(229pt)
+      head(c.title, after: 22pt)
+    }
     for b in c.blocks { item(b) }
   }
 }

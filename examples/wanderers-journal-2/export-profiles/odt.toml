@@ -1,16 +1,29 @@
 target = "odt"
+[publication]
+isbn = "9780000000002"
+[frontmatter]
+half_title = true
+title_page = true
+copyright = true
+dedication = true
+table_of_contents = true
+[headings]
+chapter_number_format = "english-words"
+[fonts.body-font]
+file = "assets/fonts/EBGaramond.ttf"
 [body]
+font = "body-font"
 font_size = "12pt"
-line_height = "2em"
+line_height = "1em"
 paragraph_indent = "0em"
 [page]
-width = "210mm"
-height = "297mm"
+width = "6.13in"
+height = "9.25in"
 [margins]
-left = "25mm"
-right = "25mm"
-top = "25mm"
-bottom = "25mm"
+left = "0.58in"
+right = "0.58in"
+top = "0.5in"
+bottom = "0.5in"
 [scene_separator]
 kind = "rule"
 

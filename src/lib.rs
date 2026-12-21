@@ -6,6 +6,7 @@ pub mod odt;
 mod pdf;
 pub mod project;
 pub mod stage;
+mod versions;
 mod xml;
 use serde::Serialize;
 

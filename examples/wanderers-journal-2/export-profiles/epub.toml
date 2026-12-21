@@ -24,3 +24,6 @@ alignment = "center"
 paragraph_indent = "0em"
 spacing_before = "0.5em"
 spacing_after = "0.5em"
+
+[cover]
+image = "assets/images/cover.jpg"

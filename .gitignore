@@ -46,7 +46,7 @@
 !/examples/example-novel/assets/images/lantern.png
 !/examples/example-novel/assets/images/separator.png
 
-# Public text edition only. The original source bundle remains ignored.
+# Public text and CC BY 4.0 images. The original source bundle remains ignored.
 !/examples/wanderers-journal-2/
 !/examples/wanderers-journal-2/**/
 !/examples/wanderers-journal-2/.gitignore
@@ -63,7 +63,10 @@
 !/examples/wanderers-journal-2/assets/fonts/EBGaramond.ttf
 !/examples/wanderers-journal-2/assets/fonts/EBGaramond-Italic.ttf
 !/examples/wanderers-journal-2/assets/fonts/OFL.txt
-!/examples/wanderers-journal-2/assets/images/plate-??.png
+!/examples/wanderers-journal-2/assets/images/cover.jpg
+!/examples/wanderers-journal-2/assets/images/plate-0[1-6].jpg
+!/examples/wanderers-journal-2/assets/images/plate-0[7-9].png
+!/examples/wanderers-journal-2/assets/images/plate-1[0-3].png
 
 # Exclude generated, hidden and private directories even in allowed trees.
 build/

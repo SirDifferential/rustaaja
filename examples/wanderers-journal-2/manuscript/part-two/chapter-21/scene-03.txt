@@ -1,1 +1,1 @@
-[image src="assets/images/plate-06.png" layout="fullpage" alt="Layout placeholder for Ralah" crop="center" /]
+[image src="assets/images/plate-06.jpg" layout="fullpage" alt="Ralah" crop="center" /]

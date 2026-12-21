@@ -9,3 +9,9 @@ Page configuration [page] width/height positive physical (default 210mm/297mm), 
 Frontmatter/TOC per export profile, ODT default none; if enabled generate an editable native table-of-content index from chapter outline (include parts when visible and backmatter), not static fake page numbers. Task 07 verifies update-on-open or documented manual refresh in LibreOffice; if infeasible ask author before changing contract. Partial output no visible TOC, preserve labels, no part headings/front/back. Native headings/paragraphs remain editable.
 
 Checks: staged ZIP+XML parsed, manifest/resource refs, valid style references, no data omitted, no unnecessary style multiplication, LibreOffice open/edit/save copy manually or automated smoke (never rewrite source artifact as validation). Test nested styles, Unicode including block glyph, verse, images, full/partial selections, page boundaries. ODF standard reference https://docs.oasis-open.org/office/OpenDocument/v1.3/ ; verify supported version and validator/tool during Task 07.
+
+## Page openings
+
+Follow the [measured opening layout](implementation/09a-example.md#page-opening-review) with named paragraph styles on one master page. Compute opening space above the text area relative to the configured top margin, clamped to zero. Use regular 24 pt centered chapter headings and count the first paragraph’s top margin toward the gap below the heading. Keep heading-only pages before opening plates.
+
+Center generated front matter, including the native index title. Keep index entries hierarchical. Use uppercase display on editable title text and reserve one subtitle line when absent. A text dedication has a centered title and centered 10 pt default paragraphs. Inline formatting remains editable. Full exports still honor the front matter switches.

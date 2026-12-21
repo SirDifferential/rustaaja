@@ -19,6 +19,7 @@ Unknown keys/error; explicit empty style is valid. Boolean false resets inherite
 | headings.title_separator | string default " — " |
 | typography.em_dashes, ellipses, smart_quotes, smart_apostrophes | bool default false |
 | typography.open_quote, close_quote, open_secondary_quote, close_secondary_quote, apostrophe | optional single Unicode character; language-derived defaults to be approved in Task 05 (otherwise no transformations enabled) |
+| images.minimum_ppi | PDF only, positive integer, default 300. See [PDF image resolution](PDF_EXPORT.md#image-resolution). |
 | scene_separator.kind | rule (default), space, image |
 | scene_separator.width | percent, default "25%" (rule/image) |
 | scene_separator.spacing_before, spacing_after | nonnegative em, default "1em" each |

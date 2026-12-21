@@ -23,7 +23,6 @@ use std::{
 
 const MANIFEST: &str = ".novel-outputs.json";
 const EPUB_MIME: &[u8] = b"application/epub+zip";
-const CHECKER: &str = "EPUBCheck v5.2.1";
 
 fn io_error(e: io::Error) -> Box<Diagnostic> {
     issue("E0601", "build", e.to_string())
@@ -299,16 +298,7 @@ impl<'a> Stage<'a> {
             Target::Pdf => ("pdf", "book.pdf", &b""[..], "fonts"),
         };
         if doc.profile.target == Target::Epub {
-            let version = run(Path::new("."), "epubcheck", &["--version"])?;
-            if !version.status.success()
-                || String::from_utf8_lossy(&version.stdout).trim() != CHECKER
-            {
-                return Err(issue(
-                    "E0602",
-                    "",
-                    format!("expected {CHECKER} with Java available"),
-                ));
-            }
+            crate::versions::epub()?;
         }
         let owner = Owner {
             target: target.into(),

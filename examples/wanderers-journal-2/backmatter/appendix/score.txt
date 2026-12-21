@@ -1,13 +1,13 @@
-[image src="assets/images/plate-07.png" layout="fullpage" alt="Layout placeholder for Waterfall Dance, score page 1 of 7" crop="center" /]
+[image src="assets/images/plate-07.png" layout="fullpage" alt="Waterfall Dance, score page 1 of 7" crop="center" /]
 
-[image src="assets/images/plate-08.png" layout="fullpage" alt="Layout placeholder for Waterfall Dance, score page 2 of 7" crop="center" /]
+[image src="assets/images/plate-08.png" layout="fullpage" alt="Waterfall Dance, score page 2 of 7" crop="center" /]
 
-[image src="assets/images/plate-09.png" layout="fullpage" alt="Layout placeholder for Waterfall Dance, score page 3 of 7" crop="center" /]
+[image src="assets/images/plate-09.png" layout="fullpage" alt="Waterfall Dance, score page 3 of 7" crop="center" /]
 
-[image src="assets/images/plate-10.png" layout="fullpage" alt="Layout placeholder for Waterfall Dance, score page 4 of 7" crop="center" /]
+[image src="assets/images/plate-10.png" layout="fullpage" alt="Waterfall Dance, score page 4 of 7" crop="center" /]
 
-[image src="assets/images/plate-11.png" layout="fullpage" alt="Layout placeholder for Waterfall Dance, score page 5 of 7" crop="center" /]
+[image src="assets/images/plate-11.png" layout="fullpage" alt="Waterfall Dance, score page 5 of 7" crop="center" /]
 
-[image src="assets/images/plate-12.png" layout="fullpage" alt="Layout placeholder for Waterfall Dance, score page 6 of 7" crop="center" /]
+[image src="assets/images/plate-12.png" layout="fullpage" alt="Waterfall Dance, score page 6 of 7" crop="center" /]
 
-[image src="assets/images/plate-13.png" layout="fullpage" alt="Layout placeholder for Waterfall Dance, score page 7 of 7" crop="center" /]
+[image src="assets/images/plate-13.png" layout="fullpage" alt="Waterfall Dance, score page 7 of 7" crop="center" /]

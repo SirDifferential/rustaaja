@@ -1,1 +1,1 @@
-[image src="assets/images/plate-03.png" layout="fullpage" alt="Layout placeholder for Solitary" crop="center" /]
+[image src="assets/images/plate-03.jpg" layout="fullpage" alt="Solitary" crop="center" /]

@@ -1,6 +1,6 @@
 # EPUB 3 reflowable exporter
 
-Target EPUB 3.3 conformance (verify normative specification and pin EPUBCheck in Task 06). Reading system is not fixed; no compatibility matrix. Objective: eliminate incidental CSS and font leakage, not force identical rendering across devices.
+Target EPUB 3.3 conformance. Require EPUBCheck 5.2.1 or newer in both the executable version and the JSON report. Reading system is not fixed; no compatibility matrix. Objective: eliminate incidental CSS and font leakage, not force identical rendering across devices.
 
 ## Package
 
@@ -16,6 +16,6 @@ Fullpage illustration: dedicated document, preserve complete image, proportional
 
 ## Validation
 
-Run pinned EPUBCheck on staged artifact; nonzero exit/error fails, warnings surfaced (strict fails). Check ZIP entry order/mimetype, package/content wellformedness, manifest/spine/nav consistency, all links and asset refs, IDs, foreign resources, valid image attrs. Parse CSS to assert no global family/size and scoped custom font; fixture nested style then plain paragraph and long chapter split. Test cover present/absent, partial no front/back/cover but mandatory nav. Reading systems may ignore fonts or CSS; report limitation. Do not copy reference EPUB CSS; use it for content/intention only.
+Run EPUBCheck on the staged artifact; nonzero exit/error fails, warnings surfaced (strict fails). Check ZIP entry order/mimetype, package/content wellformedness, manifest/spine/nav consistency, all links and asset refs, IDs, foreign resources, valid image attrs. Parse CSS to assert no global family/size and scoped custom font; fixture nested style then plain paragraph and long chapter split. Test cover present/absent, partial no front/back/cover but mandatory nav. Reading systems may ignore fonts or CSS; report limitation. Do not copy reference EPUB CSS; use it for content/intention only.
 
 Primary standard: https://www.w3.org/TR/epub-33/ ; validator: https://www.w3.org/publishing/epubcheck/ . Task 06 verifies versions and exact conformance details.

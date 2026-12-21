@@ -2,6 +2,7 @@ use crate::{
     Diagnostic, Severity,
     project::{Result, issue},
     stage::{invalid, run},
+    versions::{EPUBCHECK, meets_minimum},
 };
 use std::{collections::BTreeSet, fs, path::Path};
 pub(crate) fn verify(dir: &Path, members: &[String], warnings: &mut Vec<Diagnostic>) -> Result<()> {
@@ -47,14 +48,19 @@ pub(crate) fn verify(dir: &Path, members: &[String], warnings: &mut Vec<Diagnost
         return Err(invalid("EPUBCheck returned failure"));
     }
     let checker = &report["checker"];
-    if checker["checkerVersion"] != "5.2.1"
-        || checker["nFatal"] != 0
+    if !checker["checkerVersion"]
+        .as_str()
+        .is_some_and(|v| meets_minimum(v, EPUBCHECK))
+    {
+        return Err(invalid(format!(
+            "EPUBCheck report requires checkerVersion {EPUBCHECK} or newer"
+        )));
+    }
+    if checker["nFatal"] != 0
         || checker["nError"] != 0
         || report["publication"]["ePubVersion"] != "3.3"
     {
-        return Err(invalid(
-            "unexpected EPUBCheck version or validation summary",
-        ));
+        return Err(invalid("unexpected EPUBCheck validation summary"));
     }
     let items = report["items"]
         .as_array()

@@ -2,6 +2,9 @@ target = "pdf"
 [publication]
 # Synthetic fixture identifier. Replace before publication.
 isbn = "9780000000002"
+[images]
+# Compact demo artwork. Omit this override for the 300 ppi production minimum.
+minimum_ppi = 100
 [page]
 trim_width = "6.14in"
 trim_height = "9.21in"
