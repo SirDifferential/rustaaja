@@ -11,4 +11,4 @@ cargo build --release --locked
 ./target/release/novel --project examples/wanderers-journal-2 stats
 ```
 
-[Documentation and export dependencies](docs/README.md) · [Example novel](examples/wanderers-journal-2/README.md)
+[Documentation](docs/README.md) · [Install export tools](docs/EXPORT_DEPENDENCIES.md) · [Example novel](examples/wanderers-journal-2/README.md)

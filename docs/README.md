@@ -12,7 +12,7 @@ export PATH="$HOME/.local/bin:$PATH"
 novel --version
 ```
 
-Add `--offline` if the locked dependencies are cached. If you built the [standalone executable](../README.md) instead, you can use it directly or put `target/release` on PATH. The CLI needs additional [tools for exporting](#export-dependencies).
+Add `--offline` if the locked dependencies are cached. If you built the [standalone executable](../README.md) instead, you can use it directly or put `target/release` on PATH. The CLI needs additional [tools for exporting](EXPORT_DEPENDENCIES.md).
 
 ## Your first book
 
@@ -47,22 +47,11 @@ Selections keep the original chapter numbers and write separate files. The compi
 
 ## Export dependencies
 
-Put the required commands on PATH. All builds use GNU `sha256sum`. The compiler uses local files and tools during export.
+Follow the [Linux installation guide for PDF, EPUB and ODT](EXPORT_DEPENDENCIES.md) for Debian packages, direct downloads, checksums and a full example build.
 
-| Target | Tools |
-| --- | --- |
-| [EPUB](EPUB_EXPORT.md) | Info-ZIP `zip` and `unzip`, Java and the full EPUBCheck distribution with an `epubcheck` command |
-| [ODT](ODT_EXPORT.md) | Info-ZIP `zip` and `unzip`, libxml2 `xmllint` and local ODF 1.3 Relax NG schemas named `document.rng` and `manifest.rng` in the absolute directory `$ODF_SCHEMA_DIR` (defaults to `/opt/odf-1.3`) |
-| [PDF](PDF_EXPORT.md) | Typst, qpdf, Poppler and the fonts specified by your profile |
-
-| Tool | Minimum release | Tested in the development container |
-|---|---|---|
-| Typst | 0.15.1 | 0.15.1 |
-| qpdf | 11.9.0 | 11.9.0 |
-| Poppler (`pdfinfo`, `pdffonts`, `pdfimages`, `pdftotext`) | 24.02.0 | 24.02.0 |
-| EPUBCheck | 5.2.1 | 5.2.1 |
-
-Newer releases pass the version check, including newer major versions. The compiler still validates each artifact. Use the same tool versions and fonts when comparing output bytes or pagination across hosts.
+- [Paperback PDF](PDF_EXPORT.md) uses Typst, qpdf and Poppler.
+- [EPUB](EPUB_EXPORT.md) uses Info-ZIP, Java and EPUBCheck.
+- [Editable ODT](ODT_EXPORT.md) uses Info-ZIP, xmllint and local ODF 1.3 schemas.
 
 ## Reference
 
