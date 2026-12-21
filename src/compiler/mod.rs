@@ -16,6 +16,72 @@ use std::fmt::Write;
 pub use text::{Block, Content, Context, Origin, Run};
 use text::{Flow, Resolver};
 
+/// Resolve one scene at a time before selection. Check the actual transformed
+/// characters, including those in nested styles outside a requested excerpt.
+pub(crate) fn print_fonts(
+    buffers: &std::collections::BTreeMap<&str, Vec<u8>>,
+    book: &Manuscript,
+    profile: &Profile,
+    path: &str,
+) -> Vec<Diagnostic> {
+    let mut resolver = Resolver::new(profile);
+    let mut missing = BTreeSet::new();
+    let mut errors = Vec::new();
+    let mut scenes: Vec<_> = book.scenes.values().chain(&book.dedication).collect();
+    scenes.sort_by_key(|s| &s.path);
+    let mut faces = std::collections::BTreeMap::new();
+    for (file, bytes) in buffers {
+        let Ok(face) = ttf_parser::Face::parse(bytes, 0) else {
+            return vec![*issue("E0303", file, "invalid font")];
+        };
+        faces.insert(*file, face);
+    }
+    for scene in scenes {
+        let mut reported = false;
+        for block in resolver.scene(scene, &mut Flow::default()) {
+            let Content::Paragraph(runs) = block.content else {
+                continue;
+            };
+            for run in runs {
+                if run.origin == Origin::HardLineBreak {
+                    continue;
+                }
+                let style = &run.context.style;
+                let key = style.font.as_ref().unwrap();
+                match profile.fonts[key].face(style) {
+                    Err(field) => {
+                        missing.insert(format!("fonts.{key}.{field}"));
+                    }
+                    Ok(file) if !reported => {
+                        let face = &faces[file];
+                        if let Some(c) = run
+                            .text
+                            .chars()
+                            .find(|c| !c.is_control() && face.glyph_index(*c).is_none())
+                        {
+                            let mut d = issue(
+                                "E0303",
+                                &scene.path,
+                                format!("{file} lacks glyph U+{:04X}", c as u32),
+                            );
+                            d.span = Some(run.span);
+                            errors.push(*d);
+                            reported = true;
+                        }
+                    }
+                    Ok(_) => {}
+                }
+            }
+        }
+    }
+    errors.extend(
+        missing
+            .into_iter()
+            .map(|field| *issue("E0303", path, format!("print text requires {field}"))),
+    );
+    errors
+}
+
 #[derive(Debug)]
 pub struct ResolvedDocument {
     pub book: Book,

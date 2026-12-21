@@ -9,20 +9,7 @@ use crate::{
 use std::collections::BTreeMap;
 use std::fmt::Write;
 
-pub(super) fn pt(value: &str, em: f64) -> f64 {
-    let (n, unit) = value.split_at(value.len() - 2);
-    // Decimal syntax and supported units were checked by Profile::resolve.
-    n.parse::<f64>().unwrap()
-        * match unit {
-            "pt" => 1.,
-            "em" => em,
-            "in" => 72.,
-            "cm" => 72. / 2.54,
-            "mm" => 72. / 25.4,
-            _ => unreachable!(),
-        }
-}
-
+pub(super) use crate::project::profile::points as pt;
 pub(super) fn length(points: f64) -> String {
     let value = format!("{points:.6}");
     format!("{}pt", value.trim_end_matches('0').trim_end_matches('.'))

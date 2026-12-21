@@ -11,6 +11,7 @@
 !/src/
 !/src/**/
 !/src/**/*.rs
+!/src/pdf/interior.typ
 !/src/project/templates/*.toml
 !/tests/
 !/tests/**/

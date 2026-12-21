@@ -1,10 +1,10 @@
 # Novel compiler — implementation specification
 
-A Linux-first Rust CLI for authoring novels in UTF-8 plain text and compiling EPUB 3, editable ODT and production print PDF. The [Rust foundation](docs/implementation/02-foundation.md), [project format](docs/implementation/03-project-format.md), [markup parser](docs/implementation/04-markup.md), [document compiler](docs/implementation/05-compilation.md) and [EPUB exporter](docs/implementation/06-epub.md) are approved. [Task 07 — Editable ODT](docs/implementation/07-odt.md) is ready for review.
+A Linux-first Rust CLI for authoring novels in UTF-8 plain text and compiling EPUB 3, editable ODT and production print PDF. The [Rust foundation](docs/implementation/02-foundation.md), [project format](docs/implementation/03-project-format.md), [markup parser](docs/implementation/04-markup.md), [document compiler](docs/implementation/05-compilation.md), [EPUB exporter](docs/implementation/06-epub.md) and [ODT exporter](docs/implementation/07-odt.md) are approved. [Task 08 — Print PDF](docs/implementation/08-pdf.md) is ready for review.
 
 ## Try the CLI
 
-Use Rust 1.85, GNU libunistring (libunistring.so.5 on Linux) and the cached Cargo dependencies. Both exporters use Info-ZIP zip and unzip, plus sha256sum. EPUB requires EPUBCheck 5.2.1 with Java on PATH. ODT requires xmllint and local ODF 1.3 schemas `document.rng` and `manifest.rng` under `$ODF_SCHEMA_DIR` (default `/opt/odf-1.3`). The Writer integration test uses LibreOffice and python3-uno.
+Use Rust 1.85, GNU libunistring (libunistring.so.5 on Linux) and the cached Cargo dependencies. All exporters use sha256sum. EPUB and ODT use Info-ZIP zip and unzip. EPUB requires EPUBCheck 5.2.1 with Java on PATH. ODT requires xmllint and local ODF 1.3 schemas `document.rng` and `manifest.rng` under `$ODF_SCHEMA_DIR` (default `/opt/odf-1.3`). The Writer integration test uses LibreOffice and python3-uno.
 
 ```sh
 cargo build --locked --offline
@@ -19,9 +19,11 @@ target/debug/novel --project examples/example-novel build odt --chapters 1-2
 
 Use `target/debug/novel init DIRECTORY` to create a project in an empty or new directory. Its paperback profile needs an ISBN and licensed fonts. Use `--format ndjson` for machine-readable output. Validation checks project structure, registered scenes, the optional dedication, referenced images and selected profile settings. An unregistered scene is listed as excluded and left unread. Use `tree` for a structural check without parsing scene text. Use `stats` for word totals, with optional `--by-chapter` or `--by-scene` detail. The library exposes resolved documents through `novel::compiler::Source`.
 
-`build epub` validates the complete active project and the selected profile, stages the EPUB and runs EPUBCheck before publication. The default profile writes `build/epub.epub`. A partial selection gets its own filename under `build/`. Keep the hidden ownership manifest with these outputs. The PDF, combined build and clean commands remain unavailable.
+`build epub` validates the complete active project and the selected profile, stages the EPUB and runs EPUBCheck before publication. The default profile writes `build/epub.epub`. A partial selection gets its own filename under `build/`. Keep the hidden ownership manifest with these outputs. The combined build and clean commands remain unavailable.
 
 `build odt` writes an editable document to `build/odt.odt` after ZIP, schema and reference checks. Front matter defaults to off. To include a native contents index on full exports, set `table_of_contents = true` under `[frontmatter]` in the ODT profile. In LibreOffice Writer, use **Tools → Update → All Indexes and Tables** to populate page numbers and refresh edited headings. Save edits to a separate copy because rebuilding replaces compiler-owned outputs. Explicit fonts are referenced by family and need to be installed on the recipient’s machine.
+
+`build pdf --strict` writes a paperback interior to `build/paperback.pdf` after typesetting and print checks. Install Typst 0.15.1, qpdf 11.9.0 and Poppler 24.02.0 utilities on PATH. Supply the ISBN, font files and print-resolution grayscale artwork in your project. The small public example deliberately fails the full-page resolution check. Run `cargo test --locked --offline --test pdf` for disposable print-ready test inputs using the container's EB Garamond fonts. See the [print report](docs/implementation/08-pdf.md) for measurements and limits.
 
 ## Start here
 

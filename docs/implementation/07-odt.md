@@ -1,6 +1,6 @@
 # Task 07 — Editable ODT
 
-**Ready for author acceptance.** Task 06 was approved. Schema and NDJSON remain at version 1. No new dependencies or downloads were needed.
+**Approved.** The author authorized Task 08. Schema and NDJSON remain at version 1. No new dependencies or downloads were needed.
 
 ## Build and edit
 

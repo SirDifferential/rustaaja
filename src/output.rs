@@ -208,7 +208,7 @@ impl<W: Write, E: Write> Sink<W, E> {
             Target::Odt => &targets[1..2],
             Target::Pdf => &targets[2..],
         };
-        let supported = matches!(b.target, Target::Epub | Target::Odt);
+        let supported = b.target != Target::All;
         let mut resolved = None;
         let strict = b.strict;
         let name = b.export_profile.clone();
@@ -244,7 +244,7 @@ impl<W: Write, E: Write> Sink<W, E> {
             return self.finish(status, strict);
         }
         if let Some(doc) = resolved {
-            return self.export_archive(
+            return self.export_document(
                 &project,
                 name.as_deref().unwrap_or(chosen[0].0),
                 doc,
@@ -262,17 +262,18 @@ impl<W: Write, E: Write> Sink<W, E> {
         self.finish(Status::Environment, strict)
     }
 
-    fn export_archive(
+    fn export_document(
         mut self,
         project: &novel::project::Project,
         profile: &str,
         doc: novel::compiler::ResolvedDocument,
         strict: bool,
     ) -> io::Result<Status> {
-        let target = if doc.profile.target == novel::project::profile::Target::Epub {
-            "epub"
-        } else {
-            "odt"
+        use novel::project::profile::Target;
+        let target = match doc.profile.target {
+            Target::Epub => "epub",
+            Target::Odt => "odt",
+            Target::Pdf => "pdf",
         };
         let phase = format!("export_{target}");
         self.emit("phase_started", json!({"phase":phase}))?;

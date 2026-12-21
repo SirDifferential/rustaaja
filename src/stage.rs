@@ -6,7 +6,7 @@ use crate::{
         profile::{Target, valid_slug},
     },
 };
-use crate::{epub, odt};
+use crate::{epub, odt, pdf};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeMap,
@@ -43,6 +43,9 @@ pub(crate) fn run(dir: &Path, tool: &str, args: &[&str]) -> Result<Output> {
         .current_dir(dir)
         .args(args)
         .env("TZ", "UTC")
+        .env("LC_ALL", "C.UTF-8")
+        .env_remove("TYPST_FONT_PATHS")
+        .env_remove("TYPST_ROOT")
         .env_remove("ZIPOPT")
         .env_remove("UNZIP")
         .env_remove("UNZIPOPT")
@@ -97,6 +100,7 @@ pub struct Stage<'a> {
     name: String,
     members: Vec<String>,
     checked: bool,
+    proof: Option<pdf::Proof>,
     pub warnings: Vec<Diagnostic>,
 }
 
@@ -118,7 +122,7 @@ impl Drop for Stage<'_> {
     }
 }
 
-fn write(path: &Path, data: &[u8]) -> Result<()> {
+pub(crate) fn write(path: &Path, data: &[u8]) -> Result<()> {
     let mut file = File::options()
         .write(true)
         .create_new(true)
@@ -138,7 +142,7 @@ impl<'a> Stage<'a> {
         let (target, archive, mime, folder) = match doc.profile.target {
             Target::Odt => ("odt", "book.odt", odt::MIME.as_bytes(), "Pictures"),
             Target::Epub => ("epub", "book.epub", EPUB_MIME, "EPUB"),
-            Target::Pdf => return Err(issue("E0302", "", "expected a ZIP document profile")),
+            Target::Pdf => ("pdf", "book.pdf", &b""[..], "fonts"),
         };
         if doc.profile.target == Target::Epub {
             let version = run(Path::new("."), "epubcheck", &["--version"])?;
@@ -212,8 +216,20 @@ impl<'a> Stage<'a> {
             name,
             members: vec!["mimetype".into()],
             checked: false,
+            proof: None,
             warnings: vec![],
         };
+        if doc.profile.target == Target::Pdf {
+            stage.members.clear();
+            stage.proof = Some(pdf::compile(
+                project,
+                doc,
+                &stage.dir,
+                &mut stage.members,
+                &mut stage.warnings,
+            )?);
+            return Ok(stage);
+        }
         let (files, warnings) = if doc.profile.target == Target::Epub {
             let (package, warnings) = epub::Package::render(project, doc)?;
             (package.files, warnings)
@@ -258,6 +274,12 @@ impl<'a> Stage<'a> {
 
     pub fn verify(&mut self) -> Result<()> {
         self.checked = false;
+        if let Some(proof) = &self.proof {
+            self.staging.open(self.archive)?;
+            proof.verify(&self.dir, &mut self.warnings)?;
+            self.checked = true;
+            return Ok(());
+        }
         let mut header = vec![0; 38 + self.mime.len()];
         self.staging
             .open(self.archive)?

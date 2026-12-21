@@ -569,3 +569,17 @@ impl Font {
         }
     }
 }
+
+pub(crate) fn points(value: &str, em: f64) -> f64 {
+    let (n, unit) = value.split_at(value.len() - 2);
+    // Decimal syntax and supported units were checked by Profile::resolve.
+    n.parse::<f64>().unwrap()
+        * match unit {
+            "pt" => 1.,
+            "em" => em,
+            "in" => 72.,
+            "cm" => 72. / 2.54,
+            "mm" => 72. / 25.4,
+            _ => unreachable!(),
+        }
+}

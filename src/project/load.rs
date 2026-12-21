@@ -207,15 +207,6 @@ impl Project {
                     ));
                 }
             }
-            if p.target == Target::Pdf && errors.is_empty() {
-                for field in book.missing_faces(&p) {
-                    errors.push(*issue(
-                        "E0303",
-                        &path,
-                        format!("print text requires {field}"),
-                    ));
-                }
-            }
         }
         for (flag, enabled) in [
             ("smart_quotes", p.typography.smart_quotes),
@@ -256,6 +247,7 @@ impl Project {
                 errors.push(*d);
             }
         }
+        let mut buffers = std::collections::BTreeMap::new();
         for f in p.fonts.values() {
             for (file, bold, italic) in [
                 (Some(&f.file), false, false),
@@ -264,11 +256,18 @@ impl Project {
                 (f.bold_italic_file.as_ref(), true, true),
             ] {
                 if let Some(file) = file {
-                    if let Err(d) = self.asset(file, Some((bold, italic))) {
-                        errors.push(*d);
+                    match self.asset(file, Some((bold, italic))) {
+                        Ok(data) if p.target == Target::Pdf => {
+                            buffers.insert(file.as_str(), data);
+                        }
+                        Ok(_) => {}
+                        Err(d) => errors.push(*d),
                     }
                 }
             }
+        }
+        if let Some(book) = manuscript.filter(|_| p.target == Target::Pdf && errors.is_empty()) {
+            errors.extend(crate::compiler::print_fonts(&buffers, book, &p, &path));
         }
         if errors.is_empty() {
             Ok(p)
@@ -277,7 +276,7 @@ impl Project {
         }
     }
 
-    pub(super) fn asset(&self, path: &str, face: Option<(bool, bool)>) -> Result<()> {
+    pub(super) fn asset(&self, path: &str, face: Option<(bool, bool)>) -> Result<Vec<u8>> {
         let prefix = if face.is_some() {
             "assets/fonts/"
         } else {
@@ -306,11 +305,22 @@ impl Project {
             }
             let font = ttf_parser::Face::parse(&data, 0)
                 .map_err(|_| invalid("expected a TTF or OTF font"))?;
-            if font.is_bold() != bold || (font.is_italic() || font.is_oblique()) != italic {
+            // A declared variable face can serve both roles when its actual
+            // weight axis covers the requested instance.
+            let weight = if bold { 700. } else { 400. };
+            let matches_weight = font
+                .variation_axes()
+                .into_iter()
+                .find(|axis| axis.tag == ttf_parser::Tag::from_bytes(b"wght"))
+                .map_or(font.is_bold() == bold, |axis| {
+                    axis.min_value <= weight && weight <= axis.max_value
+                });
+            if !matches_weight || (font.is_italic() || font.is_oblique()) != italic {
                 return Err(invalid(
                     "font face does not match the declared weight or style",
                 ));
             }
+            return Ok(data);
         } else {
             let mut reader = BufReader::new(file);
             if !matches!(
@@ -326,6 +336,6 @@ impl Project {
                 return Err(invalid("invalid image dimensions"));
             }
         }
-        Ok(())
+        Ok(Vec::new())
     }
 }

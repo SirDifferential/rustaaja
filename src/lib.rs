@@ -3,6 +3,7 @@ pub mod compiler;
 pub mod epub;
 pub mod markup;
 pub mod odt;
+mod pdf;
 pub mod project;
 pub mod stage;
 mod xml;
