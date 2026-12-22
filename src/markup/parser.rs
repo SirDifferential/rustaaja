@@ -233,6 +233,9 @@ impl<'a> Parser<'a, '_> {
             .paragraph
             .iter()
             .rposition(|t| matches!(t.kind, Lexeme::Text(..)));
+        // A text token counts for every enclosing style. Compare its end with
+        // each opening tag to avoid rescanning nested children after collapse.
+        let mut last_non_whitespace_end = 0;
         let mut space = true;
         for (i, token) in self.paragraph.drain(..).enumerate() {
             let at = token.span;
@@ -256,16 +259,21 @@ impl<'a> Parser<'a, '_> {
                         return Err(mismatch(self.path, at, Some((frame.name, frame.open))));
                     }
                     let span = through(frame.open, at);
-                    if children.is_empty()
-                        || children.iter().all(|n: &Inline| match &n.kind {
-                            InlineKind::Text { text, .. } => text.trim_matches(' ').is_empty(),
-                            InlineKind::HardLineBreak => true,
-                            InlineKind::Styled { .. } => false,
-                        })
-                    {
+                    if frame.open.end_byte == at.start_byte {
                         return Err(diagnostic(self.path, "E0205", span, "empty inline style"));
                     }
+                    if last_non_whitespace_end <= frame.open.end_byte {
+                        self.diagnostics.push(*diagnostic(
+                            self.path,
+                            "W0202",
+                            frame.open,
+                            format!("[{name}] contains only whitespace"),
+                        ));
+                    }
                     let inner = std::mem::replace(&mut children, frame.outer);
+                    if inner.is_empty() {
+                        continue;
+                    }
                     children.push(Inline {
                         span,
                         kind: InlineKind::Styled {
@@ -275,6 +283,9 @@ impl<'a> Parser<'a, '_> {
                     });
                 }
                 Lexeme::Text(text, protected) => {
+                    if !stack.is_empty() && !text.trim().is_empty() {
+                        last_non_whitespace_end = at.end_byte;
+                    }
                     push_text(&mut children, at, text, protected);
                     space = false;
                 }
@@ -318,10 +329,12 @@ impl<'a> Parser<'a, '_> {
             }
             return Err(d);
         }
-        self.blocks.push(Block {
-            span,
-            kind: BlockKind::Paragraph(children),
-        });
+        if !children.is_empty() {
+            self.blocks.push(Block {
+                span,
+                kind: BlockKind::Paragraph(children),
+            });
+        }
         Ok(())
     }
 }

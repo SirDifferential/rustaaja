@@ -196,7 +196,9 @@ fn malformed_syntax_never_returns_a_partial_scene() {
         ("[s]a", "E0203"),
         ("[note]\na", "E0203"),
         ("[/s]", "E0204"),
-        ("[s] [/s]", "E0205"),
+        ("[s][/s]", "E0205"),
+        ("[s][radio-2][/radio-2][/s]", "E0205"),
+        ("[s]  \n\n[/s]", "E0203"),
         ("[note]\n  \n[/note]", "E0205"),
         ("[s /]", "E0205"),
         ("[s a=\"b\"]", "E0205"),
@@ -300,4 +302,112 @@ fn image_width_is_exact_and_crop_is_typed() {
             .is_none()
         );
     }
+}
+
+#[test]
+fn whitespace_styles_warn_before_collapse_and_preserve_spacing() {
+    for (body, rendered) in [
+        (" ", " "),
+        ("   ", " "),
+        ("\t", " "),
+        (" \t ", " "),
+        ("\u{a0}", "\u{a0}"),
+        ("\u{202f}\u{2003}", "\u{202f}\u{2003}"),
+        ("\u{3000}", "\u{3000}"),
+    ] {
+        let input = format!("A[s]{body}[/s]B");
+        let parsed = parse_str(&input);
+        let scene = parsed.scene.unwrap();
+        assert_eq!(plain(paragraph(&scene.blocks[0])), format!("A{rendered}B"));
+        assert_eq!(parsed.diagnostics.len(), 1);
+        let d = &parsed.diagnostics[0];
+        assert_eq!(d.code, "W0202");
+        assert_eq!(d.severity, Severity::Warning);
+        let span = d.span.unwrap();
+        assert_eq!(&input[span.start_byte..span.end_byte], "[s]");
+    }
+    let parsed = parse_str("[s] [/s]A [s]  [/s]B[s]\t[/s]");
+    assert_eq!(
+        parsed
+            .diagnostics
+            .iter()
+            .filter(|d| d.code == "W0202")
+            .count(),
+        3
+    );
+    let scene = parsed.scene.unwrap();
+    let items = paragraph(&scene.blocks[0]);
+    assert_eq!(plain(items), "A B");
+    assert!(
+        items
+            .iter()
+            .all(|i| matches!(i.kind, InlineKind::Text { .. }))
+    );
+    let parsed = parse_str("[s]  [/s]");
+    assert!(parsed.scene.unwrap().blocks.is_empty());
+    assert_eq!(
+        parsed
+            .diagnostics
+            .iter()
+            .map(|d| d.code)
+            .collect::<Vec<_>>(),
+        ["W0202", "W0101"]
+    );
+}
+
+#[test]
+fn nested_styles_classify_decoded_text_at_each_opening() {
+    for (input, expected) in [
+        ("[s][radio-2] \t[/radio-2][/s]X", vec![0, 3]),
+        ("[s]a[radio-2]\u{a0}[/radio-2][/s]", vec![4]),
+        ("[s][radio-2] [/radio-2]b[/s]", vec![3]),
+        (
+            "[s][radio-2]a[/radio-2][s] [/s][/s]",
+            vec!["[s][radio-2]a[/radio-2]".len()],
+        ),
+    ] {
+        let parsed = parse_str(input);
+        assert!(parsed.scene.is_some());
+        let mut starts = parsed
+            .diagnostics
+            .iter()
+            .map(|d| {
+                assert_eq!(d.code, "W0202");
+                let span = d.span.unwrap();
+                assert!(matches!(
+                    &input[span.start_byte..span.end_byte],
+                    "[s]" | "[radio-2]"
+                ));
+                span.start_byte
+            })
+            .collect::<Vec<_>>();
+        starts.sort_unstable();
+        assert_eq!(starts, expected);
+    }
+    for body in [" a ", "\u{a0}é", "!", "\u{301}", r"\[s\]", r"\--", r"\\"] {
+        let input = format!("[s] [radio-2]{body}[/radio-2] [/s]");
+        valid(&input);
+    }
+}
+
+#[test]
+fn whitespace_styles_respect_line_break_modes() {
+    let parsed = parse_str("A[s]\r\n[/s]B");
+    assert_eq!(
+        parsed
+            .diagnostics
+            .iter()
+            .map(|d| d.code)
+            .collect::<Vec<_>>(),
+        ["W0201", "W0202"]
+    );
+    assert_eq!(plain(paragraph(&parsed.scene.unwrap().blocks[0])), "A B");
+    let parsed = parse_str("[verse]\nA[s]\n[/s]B\n[/verse]");
+    assert_eq!(parsed.diagnostics.len(), 1);
+    assert_eq!(parsed.diagnostics[0].code, "W0202");
+    let scene = parsed.scene.unwrap();
+    let BlockKind::Styled { children, .. } = &scene.blocks[0].kind else {
+        panic!()
+    };
+    assert_eq!(plain(paragraph(&children[0])), "A\nB");
 }

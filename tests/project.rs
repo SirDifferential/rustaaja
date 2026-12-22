@@ -1252,3 +1252,35 @@ fn mapped_print_preflight_includes_unselected_active_placements_only() {
     fs::write(profile, body).unwrap();
     run_at(&t.0, &args, 0);
 }
+
+#[test]
+fn whitespace_warning_reports_original_tag_and_skips_disabled_scenes() {
+    let source = "Title\r\n\r\né🦀[emphasis]\u{a0}[/emphasis]end";
+    let t = starter(source);
+    let path = t.0.join("structure.toml");
+    let manifest = fs::read_to_string(&path).unwrap().replace(
+        "\"scene-one.txt\"",
+        "\"scene-one.txt\", {file='draft.txt', enabled=false}",
+    );
+    fs::write(&path, manifest).unwrap();
+    fs::write(
+        t.0.join(FIRST).with_file_name("draft.txt"),
+        "A[strong] [/strong]B",
+    )
+    .unwrap();
+    for (args, status) in [(&["validate"][..], 0), (&["validate", "--strict"][..], 1)] {
+        let events = run_at(&t.0, args, status);
+        let warning = events.iter().find(|e| e["code"] == "W0202").unwrap();
+        assert_eq!(warning["file"], FIRST);
+        assert_eq!(warning["severity"], "warning");
+        assert_eq!(
+            warning["span"],
+            json!({"start_byte":15,"end_byte":25,"start_line":3,"start_column":3,"end_line":3,"end_column":13})
+        );
+        assert_eq!(events.last().unwrap()["warnings"], 1);
+        assert_eq!(events.last().unwrap()["errors"], 0);
+    }
+    assert_eq!(fs::read_to_string(t.0.join(FIRST)).unwrap(), source);
+    fs::write(t.0.join(FIRST), "A[emphasis] B [/emphasis]").unwrap();
+    run_at(&t.0, &["validate", "--strict"], 0);
+}

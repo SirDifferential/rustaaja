@@ -28,6 +28,8 @@ A synopsis or foreword uses a normal titled part with a named unnumbered chapter
 
 Partial builds preserve original numbering and chapter order. Their contents exclude front matter, visible part headings and back matter. Continuous ranges include intervening unnumbered chapters. Gaps between nonadjacent selected scenes use the profile separator. Redundant page breaks coalesce. URLs remain literal text.
 
+The [inline parser](../src/markup/parser.rs) tracks the end offset of the latest decoded text token containing a non-whitespace scalar. At each matching close, that offset tells whether the style contains meaningful text, including nested text, without rescanning children. Rust Unicode whitespace classification covers nonbreaking spaces. Adjacent opening and closing tags are still empty errors. Keeping this check separate from layout preserves the source span when whitespace collapses or trims away.
+
 [Word counting](../src/compiler/stats.rs) joins adjacent inline runs in each paragraph before Unicode segmentation with GNU libunistring. Counts exclude markup, captions and generated matter. [Typography](../src/compiler/text.rs) can replace dashes and ellipses while preserving escapes and source locations. Automatic quote and apostrophe conversion is deferred because the evaluated approaches could not establish reliable source mapping and handling of multi-paragraph dialogue without inferred corrections.
 
 ## Image selection

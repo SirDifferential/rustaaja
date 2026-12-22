@@ -386,3 +386,20 @@ fn broken_staged_references_cannot_replace_the_previous_document() {
         assert_eq!(fs::read(&file).unwrap(), before);
     }
 }
+
+#[test]
+fn whitespace_warning_allows_export_but_strict_preserves_previous_file() {
+    let t = Temp::starter("Before[emphasis]  [/emphasis]after.");
+    let file = t.build(&[]);
+    let xml = read(&file, "content.xml").replace("<text:s/>", " ");
+    assert!(xpath(&xml, "string(//*[local-name()='body'])").contains("Before after."));
+    let published = fs::read(&file).unwrap();
+    t.write(
+        "manuscript/part-one/chapter-one/scene-one.txt",
+        "Changed[emphasis]\t[/emphasis]draft.",
+    );
+    let events = t.run(&["--strict"], 1);
+    assert_eq!(events.iter().filter(|e| e["code"] == "W0202").count(), 1);
+    assert_eq!(events.last().unwrap()["errors"], 0);
+    assert_eq!(fs::read(file).unwrap(), published);
+}

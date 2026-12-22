@@ -1,6 +1,6 @@
 # CLI follow-up contracts
 
-The [compatibility audit](implementation/00-audit.md) records the original CLI baseline. [CLI-01](implementation/cli-01-enabled.md) implements enabled flags. [CLI-02](implementation/cli-02-image-overrides.md) implements profile image overrides. Subsequent amendments require separate approval. Preserve existing full and partial export behavior unless explicitly amended.
+The [compatibility audit](implementation/00-audit.md) records the original CLI baseline. [CLI-01](implementation/cli-01-enabled.md) implements enabled flags. [CLI-02](implementation/cli-02-image-overrides.md) implements profile image overrides. [CLI-03](implementation/cli-03-whitespace.md) implements W0202. Subsequent amendments require separate approval. Preserve existing full and partial export behavior unless explicitly amended.
 
 ## CLI-GUI-01 enabled flags
 
@@ -21,7 +21,7 @@ Acceptance: different target/profile variants same scene, no override unchanged,
 
 ## CLI-GUI-03 whitespace-only inline style warning
 
-If nonempty inline style contains only Unicode whitespace (including NBSP, as defined by established Unicode dependency), warn at opening tag span; nested styles consider actual contained prose, choose one warning per offending tag. Empty style existing errors retained; any visible nonwhitespace text means not warned. Exclude attributes and escaped markup that is visible text, disabled scenes not parsed. Assign unused stable warning code after inspecting current namespace; no renumber existing codes. Strict mode fails; normal validation permits warning. GUI rejects applying new style to whitespace-only selection. Tests plain spaces, multiple spaces, NBSP, tabs, whitespace plus letter, nesting, legitimate punctuation, disabled. Do not invent code before audit.
+The CLI emits `W0202` once per [whitespace-only inline style](../MARKUP_LANGUAGE.md) at its opening tag. Empty pairs remain E0205. Strict validation fails on the warning. Disabled scenes are skipped. The future GUI should reject applying a new style to a whitespace-only selection.
 
 ## CLI-GUI-04 audit NDJSON and process behavior
 

@@ -1,6 +1,6 @@
 # CLI-02 profile image overrides
 
-The author approved [CLI-01](cli-01-enabled.md) and work on [CLI-02](../../../tasks/gui/CLI_02_IMAGE_OVERRIDES.md). This implements the image portion of [G19](../TESTING.md) on top of `8c93bb5f9a2a6c96e164587183a122d762139626`. Author review is pending.
+The author approved [CLI-01](cli-01-enabled.md) and work on [CLI-02](../../../tasks/gui/CLI_02_IMAGE_OVERRIDES.md). This implements the image portion of [G19](../TESTING.md) on top of `8c93bb5f9a2a6c96e164587183a122d762139626`. The author accepted this milestone.
 
 [Profile syntax and examples](../../STYLE_SYSTEM.md#image-overrides) describe the optional table. Schema 1 and NDJSON 1 remain in use. Older CLI builds reject the new table. The GUI should use the same one-step lookup for previews when implemented.
 
@@ -34,4 +34,4 @@ sha256sum -c target/cli01/demo.sha
 git diff --check
 ```
 
-[CLI-03 whitespace diagnostics](../../../tasks/gui/CLI_03_WHITESPACE.md) requires separate approval.
+Next milestone · [CLI-03 whitespace diagnostics](cli-03-whitespace.md).
