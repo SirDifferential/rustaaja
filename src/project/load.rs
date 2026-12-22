@@ -5,6 +5,7 @@ use super::{
 use crate::{Diagnostic, SCHEMA_VERSION, SourceSpan};
 use serde::{Deserialize, de::DeserializeOwned};
 use std::{
+    collections::BTreeMap,
     io::{BufReader, Read, Seek},
     path::Path,
 };
@@ -193,7 +194,7 @@ impl Project {
         inventory: &Inventory,
         manuscript: Option<&super::Manuscript>,
         name: &str,
-    ) -> std::result::Result<Profile, Vec<Diagnostic>> {
+    ) -> std::result::Result<(Profile, Vec<Diagnostic>), Vec<Diagnostic>> {
         let p = self.profile(name).map_err(|d| vec![*d])?;
         let path = format!("export-profiles/{name}.toml");
         let mut errors = vec![];
@@ -243,11 +244,31 @@ impl Project {
         .into_iter()
         .flatten()
         {
-            if let Err(d) = self.asset(img, None) {
+            if let Err(d) = self.image_size(img) {
                 errors.push(*d);
             }
         }
-        let mut buffers = std::collections::BTreeMap::new();
+        let mut replacements = BTreeMap::new();
+        for (src, replacement) in &p.image_overrides {
+            // Active originals were checked during parsing. Also validate unused keys.
+            if !manuscript.is_some_and(|book| book.images.contains(src)) {
+                if let Err(d) = self.image_size(src) {
+                    errors.push(*d);
+                }
+            }
+            if !replacements.contains_key(replacement.as_str()) {
+                match self.image_size(replacement) {
+                    Ok(size) => {
+                        replacements.insert(replacement.as_str(), size);
+                    }
+                    Err(mut d) => {
+                        d.message = format!("override for {src} in {path}: {}", d.message);
+                        errors.push(*d);
+                    }
+                }
+            }
+        }
+        let mut buffers = BTreeMap::new();
         for f in p.fonts.values() {
             for (file, bold, italic) in [
                 (Some(&f.file), false, false),
@@ -256,7 +277,7 @@ impl Project {
                 (f.bold_italic_file.as_ref(), true, true),
             ] {
                 if let Some(file) = file {
-                    match self.asset(file, Some((bold, italic))) {
+                    match self.font(file, bold, italic) {
                         Ok(data) if p.target == Target::Pdf => {
                             buffers.insert(file.as_str(), data);
                         }
@@ -266,22 +287,26 @@ impl Project {
                 }
             }
         }
+        let mut warnings = Vec::new();
         if let Some(book) = manuscript.filter(|_| p.target == Target::Pdf && errors.is_empty()) {
-            errors.extend(crate::compiler::print_fonts(&buffers, book, &p, &path));
+            errors.extend(crate::compiler::print_content(
+                &buffers,
+                &replacements,
+                book,
+                &p,
+                &path,
+                &mut warnings,
+            ));
         }
         if errors.is_empty() {
-            Ok(p)
+            Ok((p, warnings))
         } else {
+            errors.extend(warnings);
             Err(errors)
         }
     }
 
-    pub(super) fn asset(&self, path: &str, face: Option<(bool, bool)>) -> Result<Vec<u8>> {
-        let prefix = if face.is_some() {
-            "assets/fonts/"
-        } else {
-            "assets/images/"
-        };
+    fn open_asset(&self, path: &str, prefix: &str) -> Result<std::fs::File> {
         if !path.starts_with(prefix) {
             return Err(issue(
                 "E0106",
@@ -289,53 +314,58 @@ impl Project {
                 format!("asset must be under {prefix}"),
             ));
         }
-        let mut file = self.root.open(path).map_err(|mut d| {
+        self.root.open(path).map_err(|mut d| {
             if d.code == "E0103" {
                 d.code = "E0303";
             }
             d
-        })?;
+        })
+    }
+
+    fn font(&self, path: &str, bold: bool, italic: bool) -> Result<Vec<u8>> {
+        let mut file = self.open_asset(path, "assets/fonts/")?;
         let invalid = |msg: &str| issue("E0303", path, msg);
-        if let Some((bold, italic)) = face {
-            let mut data = Vec::new();
-            file.read_to_end(&mut data)
-                .map_err(|e| issue("E0601", path, e.to_string()))?;
-            if data.starts_with(b"ttcf") {
-                return Err(invalid("expected a single font face"));
-            }
-            let font = ttf_parser::Face::parse(&data, 0)
-                .map_err(|_| invalid("expected a TTF or OTF font"))?;
-            // A declared variable face can serve both roles when its actual
-            // weight axis covers the requested instance.
-            let weight = if bold { 700. } else { 400. };
-            let matches_weight = font
-                .variation_axes()
-                .into_iter()
-                .find(|axis| axis.tag == ttf_parser::Tag::from_bytes(b"wght"))
-                .map_or(font.is_bold() == bold, |axis| {
-                    axis.min_value <= weight && weight <= axis.max_value
-                });
-            if !matches_weight || (font.is_italic() || font.is_oblique()) != italic {
-                return Err(invalid(
-                    "font face does not match the declared weight or style",
-                ));
-            }
-            return Ok(data);
-        } else {
-            let mut reader = BufReader::new(file);
-            if !matches!(
-                imagesize::reader_type(&mut reader),
-                Ok(imagesize::ImageType::Png | imagesize::ImageType::Jpeg)
-            ) {
-                return Err(invalid("expected a PNG or JPEG image"));
-            }
-            reader
-                .rewind()
-                .map_err(|e| issue("E0601", path, e.to_string()))?;
-            if !imagesize::reader_size(reader).is_ok_and(|s| s.width > 0 && s.height > 0) {
-                return Err(invalid("invalid image dimensions"));
-            }
+        let mut data = Vec::new();
+        file.read_to_end(&mut data)
+            .map_err(|e| issue("E0601", path, e.to_string()))?;
+        if data.starts_with(b"ttcf") {
+            return Err(invalid("expected a single font face"));
         }
-        Ok(Vec::new())
+        let font =
+            ttf_parser::Face::parse(&data, 0).map_err(|_| invalid("expected a TTF or OTF font"))?;
+        // A declared variable face can serve both roles when its actual
+        // weight axis covers the requested instance.
+        let weight = if bold { 700. } else { 400. };
+        let matches_weight = font
+            .variation_axes()
+            .into_iter()
+            .find(|axis| axis.tag == ttf_parser::Tag::from_bytes(b"wght"))
+            .map_or(font.is_bold() == bold, |axis| {
+                axis.min_value <= weight && weight <= axis.max_value
+            });
+        if !matches_weight || (font.is_italic() || font.is_oblique()) != italic {
+            return Err(invalid(
+                "font face does not match the declared weight or style",
+            ));
+        }
+        Ok(data)
+    }
+
+    pub(super) fn image_size(&self, path: &str) -> Result<imagesize::ImageSize> {
+        let invalid = |msg: &str| issue("E0303", path, msg);
+        let mut reader = BufReader::new(self.open_asset(path, "assets/images/")?);
+        if !matches!(
+            imagesize::reader_type(&mut reader),
+            Ok(imagesize::ImageType::Png | imagesize::ImageType::Jpeg)
+        ) {
+            return Err(invalid("expected a PNG or JPEG image"));
+        }
+        reader
+            .rewind()
+            .map_err(|e| issue("E0601", path, e.to_string()))?;
+        imagesize::reader_size(reader)
+            .ok()
+            .filter(|s| s.width > 0 && s.height > 0)
+            .ok_or_else(|| invalid("invalid image dimensions"))
     }
 }

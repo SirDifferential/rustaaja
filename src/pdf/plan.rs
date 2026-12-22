@@ -1,7 +1,7 @@
 use super::*;
 use crate::{
     SourceSpan,
-    compiler::{Block, Content, Context, Front, Kind, Origin, Scene},
+    compiler::{Block, Content, Context, Front, Kind, Origin, ResolvedImage, Scene},
     markup::{Crop, Layout},
     project::profile::{
         Alignment, Baseline, PaginationKind, Position, RECOMMENDED_PPI, SeparatorKind, Start,
@@ -62,13 +62,64 @@ struct Builder<'a> {
     first: bool,
 }
 
+impl Geometry {
+    fn plate_scale(self, width: f64, height: f64) -> f64 {
+        let (w, h) = self.sheet();
+        (w / width).max(h / height)
+    }
+
+    fn inline_width(self, width: f64, height: f64, fraction: f64, caption_space: f64) -> f64 {
+        let (w, h) = self.area();
+        (w * fraction).min((h - caption_space) * width / height)
+    }
+}
+
+fn caption_space(caption: Option<&str>, size: f64) -> f64 {
+    if caption.is_some() { size * 3. } else { 0. }
+}
+
+/// Mapped placements are checked before selection, even outside the excerpt.
+pub(crate) fn check_override(
+    profile: &Profile,
+    image: &ResolvedImage,
+    original: &str,
+    size: &imagesize::ImageSize,
+    warnings: &mut Vec<Diagnostic>,
+) -> Result<()> {
+    let geometry = Geometry::new(profile);
+    let (w, h) = (size.width as f64, size.height as f64);
+    let (placement, ppi) = match &image.layout {
+        Layout::FullPage { .. } => (
+            "full-page image after crop",
+            72. / geometry.plate_scale(w, h),
+        ),
+        Layout::Inline { width, caption } => {
+            let size = points(profile.body.font_size.as_ref().unwrap(), 0.);
+            let placed = geometry.inline_width(
+                w,
+                h,
+                percent(width),
+                caption_space(caption.as_deref(), size),
+            );
+            ("in-flow image", w * 72. / placed)
+        }
+    };
+    check_resolution(
+        &image.src,
+        &format!("{placement} replacing {original}"),
+        ppi,
+        profile.minimum_ppi(),
+        Some(warnings),
+    )
+}
+
 // Check the actual scale before Poppler rounds the reported PPI to integers.
 fn check_resolution(
     path: &str,
     placement: &str,
     ppi: f64,
     minimum: u32,
-    warnings: &mut Vec<Diagnostic>,
+    warnings: Option<&mut Vec<Diagnostic>>,
 ) -> Result<()> {
     if !ppi.is_finite() || ppi < f64::from(minimum) {
         return Err(issue(
@@ -77,7 +128,8 @@ fn check_resolution(
             format!("{placement} gives {ppi:.1} ppi, minimum {minimum}"),
         ));
     }
-    if ppi < f64::from(RECOMMENDED_PPI) {
+    // Mapped placements have already emitted any warning during preflight.
+    if let Some(warnings) = warnings.filter(|_| ppi < f64::from(RECOMMENDED_PPI)) {
         let mut d = issue(
             "W0504",
             path,
@@ -313,24 +365,29 @@ impl Builder<'_> {
             .unwrap()
             .push(b)
     }
-    fn image(&mut self, path: &str, fraction: f64, caption: Option<&str>) -> Result<Value> {
+    fn image(
+        &mut self,
+        path: &str,
+        fraction: f64,
+        caption: Option<&str>,
+        mapped: bool,
+    ) -> Result<Value> {
         let img = &self.images[path];
-        let (w, h) = self.plan.geometry.area();
         if let Some(s) = caption {
             self.normal(s)?
         }
-        let available = h - if caption.is_some() {
-            self.plan.size * 3.
-        } else {
-            0.
-        };
-        let width = (w * fraction).min(available * img.width / img.height);
+        let width = self.plan.geometry.inline_width(
+            img.width,
+            img.height,
+            fraction,
+            caption_space(caption, self.plan.size),
+        );
         check_resolution(
             path,
             "in-flow image",
             img.width * 72. / width,
             self.doc.profile.minimum_ppi(),
-            self.warnings,
+            (!mapped).then_some(&mut *self.warnings),
         )?;
         Ok(
             json!({"kind":"image","path":img.path,"width":width,"caption":caption,"before":self.plan.size,"after":self.plan.size}),
@@ -348,13 +405,13 @@ impl Builder<'_> {
                     )?;
                     let image = &self.images[&img.src];
                     let (w, h) = self.plan.geometry.sheet();
-                    let scale = (w / image.width).max(h / image.height);
+                    let scale = self.plan.geometry.plate_scale(image.width, image.height);
                     check_resolution(
                         &img.src,
                         "full-page image after crop",
                         72. / scale,
                         self.doc.profile.minimum_ppi(),
-                        self.warnings,
+                        img.original.is_none().then_some(&mut *self.warnings),
                     )?;
                     let (iw, ih) = (scale * image.width, scale * image.height);
                     let x = (w - iw)
@@ -386,9 +443,12 @@ impl Builder<'_> {
             let item = match &b.content {
                 Content::Paragraph(runs) => self.paragraph(&scene.path, b, runs, dedication)?,
                 Content::Image(img) => match &img.layout {
-                    Layout::Inline { width, caption } => {
-                        self.image(&img.src, percent(width), caption.as_deref())?
-                    }
+                    Layout::Inline { width, caption } => self.image(
+                        &img.src,
+                        percent(width),
+                        caption.as_deref(),
+                        img.original.is_some(),
+                    )?,
                     _ => unreachable!(),
                 },
             };
@@ -405,7 +465,7 @@ impl Builder<'_> {
                     json!({"kind":"rule","width":fraction*self.plan.geometry.area().0})
                 }
                 SeparatorKind::Image => {
-                    let mut b = self.image(s.image.as_ref().unwrap(), fraction, None)?;
+                    let mut b = self.image(s.image.as_ref().unwrap(), fraction, None, false)?;
                     b["kind"] = json!("divider");
                     b
                 }

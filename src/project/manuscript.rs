@@ -105,7 +105,7 @@ impl Reader<'_> {
                 }
                 BlockKind::Image(image) => {
                     if !self.book.images.contains(&image.src) {
-                        match self.project.asset(&image.src, None) {
+                        match self.project.image_size(&image.src) {
                             Ok(_) => {
                                 self.book.images.insert(image.src.clone());
                             }

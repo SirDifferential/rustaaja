@@ -1,6 +1,6 @@
 # CLI-01 enabled entries
 
-The author approved [GUI-00](00-audit.md) and the executable rename. This change implements the enabled-entry portion of [G19](../TESTING.md) on top of `8e44949f5050454b299d9cf38c53b7d042563131`. Review is pending.
+The author approved [GUI-00](00-audit.md) and the executable rename. This change implements the enabled-entry portion of [G19](../TESTING.md) on top of `8e44949f5050454b299d9cf38c53b7d042563131`. The author approved this milestone.
 
 Cargo installs a single executable, `rustaaja-cli 0.1.0`. The library and package retain the internal name `novel`. Previous output ownership files remain usable. Project schema 1 and protocol 1 are unchanged in version. Older strict readers reject the new key. Check both [tree fields](../../NDJSON_PROTOCOL.md) before writing [enabled settings](../../PROJECT_FORMAT.md#structuretoml).
 
@@ -42,4 +42,4 @@ target/debug/rustaaja-cli --project target/cli01/demo build all
 sha256sum -c target/cli01/demo.sha
 ```
 
-[CLI-02 image overrides](../../../tasks/gui/CLI_02_IMAGE_OVERRIDES.md) awaits separate approval.
+Next milestone · [CLI-02 image overrides](cli-02-image-overrides.md).

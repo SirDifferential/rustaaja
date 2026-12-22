@@ -74,5 +74,7 @@ The [style reference](STYLE_SYSTEM.md) and the target guides describe profile fi
 
 ## Assets and validation
 
+The manuscript always names the original image. Even when a profile supplies an [image override](STYLE_SYSTEM.md#image-overrides), project validation requires the original. Selected profile validation also checks both paths of every mapping.
+
 Image paths start assets/images/, font paths assets/fonts/. Require existing regular files and verify supported formats from content, not extension alone. Use JPEG or PNG images and OTF or TTF fonts. External resources and SVG are unsupported. No remote URLs. Asset names in packaging use deterministic safe IDs independent of user path syntax; XML escaping and URL encoding required.
 Validate all active scene content and referenced images, even for partial builds. Selected export profile validation checks styles used anywhere active, its fonts, separator and cover references; unrelated profile may be incomplete without blocking build. Standalone validate without profile checks project only; --all-export-profiles checks each. Missing registered scene is error; unregistered scenes are informational. Dedication optional file if missing; no special book-level epigraph.

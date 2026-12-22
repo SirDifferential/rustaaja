@@ -26,7 +26,15 @@ pub struct Block {
 #[derive(Debug)]
 pub enum Content {
     Paragraph(Vec<Run>),
-    Image(markup::Image),
+    Image(ResolvedImage),
+}
+
+#[derive(Debug)]
+pub struct ResolvedImage {
+    pub src: String,
+    pub original: Option<String>,
+    pub alt: String,
+    pub layout: Layout,
 }
 
 #[derive(Debug)]
@@ -211,8 +219,15 @@ impl<'a> Resolver<'a> {
                     Content::Paragraph(runs)
                 }
                 BlockKind::Image(img) => {
-                    self.assets.insert(img.src.clone());
-                    Content::Image(img.clone())
+                    let replacement = self.profile.image_overrides.get(&img.src);
+                    let src = replacement.unwrap_or(&img.src);
+                    self.assets.insert(src.clone());
+                    Content::Image(ResolvedImage {
+                        src: src.clone(),
+                        original: replacement.map(|_| img.src.clone()),
+                        alt: img.alt.clone(),
+                        layout: img.layout.clone(),
+                    })
                 }
             };
             let art =

@@ -426,3 +426,54 @@ fn image_minimum_is_a_positive_integer_for_pdf_only() {
     t.write(profile, &format!("{base}\n[images]\nminimum_ppi=450"));
     assert!(project.profile("check").is_ok());
 }
+
+#[test]
+fn mapped_placements_checked_before_selection_and_warn_once() {
+    let t = fixture();
+    let variant = "assets/images/variant.jpg";
+    fs::copy(
+        "examples/wanderers-journal-2/assets/images/plate-01.jpg",
+        t.0.join(variant),
+    )
+    .unwrap();
+    let base = fs::read_to_string(t.0.join(PROFILE)).unwrap();
+    let minimum = |ppi| {
+        t.write(
+            PROFILE,
+            &format!(
+                "{base}
+[image_overrides]
+'assets/images/lantern.png'='{variant}'
+[images]
+minimum_ppi={ppi}
+"
+            ),
+        )
+    };
+    minimum(150);
+    let failed = t.run(&["--chapters", "3"], 1);
+    assert!(failed.iter().any(|e| {
+        e["code"] == "E0303"
+            && e["file"] == variant
+            && e["message"]
+                .as_str()
+                .unwrap()
+                .contains("149.6 ppi, minimum 150")
+    }));
+    assert!(!failed.iter().any(|e| e["phase"] == "export_pdf"));
+    minimum(100);
+    for events in [t.run(&[], 0), t.run(&["--chapters", "3", "--strict"], 1)] {
+        let warnings: Vec<_> = events
+            .iter()
+            .filter(|e| e["code"] == "W0504" && e["file"] == variant)
+            .collect();
+        assert_eq!(warnings.len(), 2);
+        for kind in ["full-page", "in-flow"] {
+            assert!(warnings.iter().any(|e| {
+                let msg = e["message"].as_str().unwrap();
+                msg.contains(kind) && msg.contains("assets/images/lantern.png")
+            }));
+        }
+        assert_eq!(events.last().unwrap()["errors"], 0);
+    }
+}

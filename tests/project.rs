@@ -1069,3 +1069,186 @@ fn empty_containers_and_backmatter_only_export() {
             .any(|e| e["code"] == "E0305")
     );
 }
+
+#[test]
+fn override_table_checks_unused_paths_and_rejects_chains() {
+    let t = starter("No artwork in this scene.");
+    let dir = t.0.join("assets/images");
+    for name in ["a", "b", "c"] {
+        fs::copy(
+            "examples/example-novel/assets/images/lantern.png",
+            dir.join(name),
+        )
+        .unwrap();
+    }
+    fs::write(dir.join("bad.png"), "plain text").unwrap();
+    symlink("c", dir.join("alias")).unwrap();
+    let configure = |entries: &str| {
+        let fields = entries.replace('@', "assets/images/");
+        fs::write(
+            t.0.join("export-profiles/check.toml"),
+            format!("target='epub'\n[image_overrides]\n{fields}\n"),
+        )
+        .unwrap();
+    };
+    let args = ["validate", "--export-profile", "check", "--strict"];
+    configure("'@a'='@c'\n'@b'='@c'");
+    run_at(&t.0, &args, 0);
+    for (fields, code) in [
+        ("'@a'='@b'\n'@a'='@c'", "E0101"),
+        ("'@a'=true", "E0101"),
+        ("'@a'='@a'", "E0302"),
+        ("'@a'='@b'\n'@b'='@c'", "E0302"),
+        ("'@a'='@b'\n'@b'='@a'", "E0302"),
+        ("'@missing'='@b'", "E0303"),
+        ("'@bad.png'='@b'", "E0303"),
+        ("'@a'='@bad.png'", "E0303"),
+        ("'@a'='@missing'", "E0303"),
+        ("'/tmp/a'='@b'", "E0106"),
+        ("'@a'='assets/fonts/file'", "E0106"),
+        ("'@a'='@./b'", "E0106"),
+        ("'@a'='@/b'", "E0106"),
+        ("'@../images/a'='@b'", "E0106"),
+        ("'@alias'='@b'", "E0106"),
+        ("'@a'='@alias'", "E0106"),
+    ] {
+        configure(fields);
+        let events = run_at(&t.0, &args, 1);
+        assert!(
+            events.iter().any(|e| e["code"] == code),
+            "{fields}: {events:?}"
+        );
+    }
+    run_at(&t.0, &["validate"], 0);
+    run_at(&t.0, &["validate", "--export-profile", "epub"], 0);
+}
+
+#[test]
+fn scene_overrides_preserve_metadata_and_independent_cover_and_separator() {
+    use novel::compiler::{Content, Front};
+    use novel::markup::Layout;
+    let directive =
+        r#"[image src="assets/images/lantern.png" width="62%" alt="Lamp" caption="A light" /]"#;
+    let t = starter(directive);
+    let original = "assets/images/lantern.png";
+    let replacement = "assets/images/separator.png";
+    for path in [original, replacement] {
+        fs::copy(format!("examples/example-novel/{path}"), t.0.join(path)).unwrap();
+    }
+    fs::write(t.0.join("dedication.txt"), directive).unwrap();
+    fs::create_dir(t.0.join("backmatter/end")).unwrap();
+    fs::write(t.0.join("backmatter/end/song.txt"), directive).unwrap();
+    fs::write(t.0.join(FIRST).with_file_name("next.txt"), "Next").unwrap();
+    let manifest = t.0.join("structure.toml");
+    let body = fs::read_to_string(&manifest)
+        .unwrap()
+        .replace("\"scene-one.txt\"", "\"scene-one.txt\", \"next.txt\"");
+    fs::write(
+        manifest,
+        format!("{body}\n[[backmatter]]\ndirectory='end'\ntitle='End'\nscenes=['song.txt']"),
+    )
+    .unwrap();
+    fs::write(
+        t.0.join("export-profiles/check.toml"),
+        format!(
+            "target='epub'
+[cover]
+image='{original}'
+[scene_separator]
+kind='image'
+image='{original}'
+[image_overrides]
+'{original}'='{replacement}'"
+        ),
+    )
+    .unwrap();
+    let doc = resolved(&t);
+    assert_eq!(doc.front[0], Front::Cover(original.into()));
+    assert_eq!(doc.profile.scene_separator.image.as_deref(), Some(original));
+    assert!(doc.assets.contains(original) && doc.assets.contains(replacement));
+    for scene in [
+        doc.dedication.as_ref().unwrap(),
+        &doc.sections[0].scenes[0],
+        &doc.sections[1].scenes[0],
+    ] {
+        let Content::Image(img) = &scene.blocks[0].content else {
+            panic!()
+        };
+        assert_eq!(img.src, replacement);
+        assert_eq!(img.original.as_deref(), Some(original));
+        assert_eq!(img.alt, "Lamp");
+        assert_eq!(
+            img.layout,
+            Layout::Inline {
+                width: "62%".into(),
+                caption: Some("A light".into())
+            }
+        );
+    }
+    fs::remove_file(t.0.join(original)).unwrap();
+    for args in [
+        vec!["validate"],
+        vec!["validate", "--export-profile", "check"],
+    ] {
+        assert!(
+            run_at(&t.0, &args, 1)
+                .iter()
+                .any(|e| e["code"] == "E0303" && e["file"] == FIRST)
+        );
+    }
+}
+
+#[test]
+fn mapped_print_preflight_includes_unselected_active_placements_only() {
+    let t = starter("Prose");
+    let profile = t.0.join("export-profiles/check.toml");
+    let example = Path::new("examples/example-novel");
+    fs::copy(example.join("markup.toml"), t.0.join("markup.toml")).unwrap();
+    for entry in fs::read_dir(example.join("assets/fonts")).unwrap() {
+        let src = entry.unwrap();
+        fs::copy(src.path(), t.0.join("assets/fonts").join(src.file_name())).unwrap();
+    }
+    for file in ["lantern.png", "separator.png"] {
+        let dest = format!("assets/images/{file}");
+        fs::copy(example.join(&dest), t.0.join(dest)).unwrap();
+    }
+    fs::copy(
+        "examples/wanderers-journal-2/assets/images/plate-01.jpg",
+        t.0.join("assets/images/low.jpg"),
+    )
+    .unwrap();
+    let body = fs::read_to_string(example.join("export-profiles/paperback.toml")).unwrap();
+    let mapped =
+        format!("{body}\n[image_overrides]\n'assets/images/lantern.png'='assets/images/low.jpg'\n");
+    fs::write(&profile, &mapped).unwrap();
+    fs::write(
+        t.0.join(FIRST).with_file_name("plate.txt"),
+        r#"[image src="assets/images/lantern.png" layout="fullpage" alt="" /]"#,
+    )
+    .unwrap();
+    let path = t.0.join("structure.toml");
+    let manifest = fs::read_to_string(&path).unwrap().replace(
+        "\"scene-one.txt\"",
+        "\"scene-one.txt\", {file='plate.txt',enabled=false}",
+    );
+    fs::write(&path, &manifest).unwrap();
+    let args = ["validate", "--export-profile", "check"];
+    run_at(&t.0, &args, 0);
+    fs::write(path, manifest.replace("enabled=false", "enabled=true")).unwrap();
+    assert!(
+        run_at(&t.0, &args, 1)
+            .iter()
+            .any(|e| e["code"] == "E0303" && e["file"] == "assets/images/low.jpg")
+    );
+    fs::write(&profile, format!("{mapped}\n[images]\nminimum_ppi=100")).unwrap();
+    for (cmd, exit) in [
+        (args.to_vec(), 0),
+        (vec!["validate", "--export-profile", "check", "--strict"], 1),
+    ] {
+        let events = run_at(&t.0, &cmd, exit);
+        assert_eq!(events.iter().filter(|e| e["code"] == "W0504").count(), 1);
+        assert_eq!(events.last().unwrap()["errors"], 0);
+    }
+    fs::write(profile, body).unwrap();
+    run_at(&t.0, &args, 0);
+}

@@ -137,13 +137,15 @@ impl<W: Write, E: Write> Sink<W, E> {
             profile.into_iter().collect()
         };
         for name in &names {
-            if let Err(errors) = project.checked_profile(&inv, book.as_ref(), name) {
-                for d in errors {
-                    if d.code == "E0601" {
-                        status = Status::Environment;
-                    }
-                    self.report(&d)?;
+            let diagnostics = match project.checked_profile(&inv, book.as_ref(), name) {
+                Ok((_, warnings)) => warnings,
+                Err(errors) => errors,
+            };
+            for d in diagnostics {
+                if d.code == "E0601" {
+                    status = Status::Environment;
                 }
+                self.report(&d)?;
             }
         }
         let scenes = inv.nodes.iter().filter(|n| n.kind == "scene").count();
@@ -261,7 +263,12 @@ impl<W: Write, E: Write> Sink<W, E> {
                         },
                     );
                 }
-                Ok(doc) => resolved.push((profile, doc)),
+                Ok(doc) => {
+                    for d in &doc.warnings {
+                        self.report(d)?;
+                    }
+                    resolved.push((profile, doc));
+                }
             }
         }
         let status = self.counts.outcome(Status::Success, strict);

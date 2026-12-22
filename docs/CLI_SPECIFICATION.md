@@ -40,7 +40,7 @@ These examples use [The Lantern Archive](../examples/example-novel/README.md). N
 
 ## Profiles and output
 
-The default profile names are `epub`, `odt` and `paperback`. For one format, use `--export-profile NAME` to select a matching profile without its file extension. With `build all`, the same selection applies to all three defaults.
+The default profile names are `epub`, `odt` and `paperback`. For one format, use `--export-profile NAME` to select a matching profile without its file extension. With `build all`, the same selection applies to all three defaults. Each profile resolves its own [image overrides](STYLE_SYSTEM.md#image-overrides). Use `validate --all-export-profiles` to check every mapping before building.
 
 Full outputs use `build/<profile>.<extension>`. Selections add `-partial-<fingerprint>` before the extension. Keep `build/.novel-outputs.json` with the outputs. A failed validation leaves previous files intact. If a later rename fails, check the paths already reported as published.
 

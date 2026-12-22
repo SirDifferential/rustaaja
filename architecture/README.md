@@ -30,6 +30,12 @@ Partial builds preserve original numbering and chapter order. Their contents exc
 
 [Word counting](../src/compiler/stats.rs) joins adjacent inline runs in each paragraph before Unicode segmentation with GNU libunistring. Counts exclude markup, captions and generated matter. [Typography](../src/compiler/text.rs) can replace dashes and ellipses while preserving escapes and source locations. Automatic quote and apostrophe conversion is deferred because the evaluated approaches could not establish reliable source mapping and handling of multi-paragraph dialogue without inferred corrections.
 
+## Image selection
+
+The parser verifies the canonical image before profile selection. [Profile validation](../src/project/load.rs) checks every explicit mapping and reads replacement dimensions once per distinct file. The [resolver](../src/compiler/text.rs) applies one lookup per scene image and retains the original path for diagnostics. A separate resolver gathers assets for the requested selection so checks outside an excerpt cannot add files to its output.
+
+The PDF content check and [page planner](../src/pdf/plan.rs) share the same crop and in-flow geometry. Measuring mapped placements before selection catches unsuitable alternatives during profile validation. The planner still enforces the minimum and suppresses duplicate low-resolution warnings for those placements. Unmapped images keep their existing export-time checks so older projects retain their validation behavior.
+
 ## Export decisions
 
 - [EPUB](../src/epub/mod.rs) uses reflowable XHTML and scoped CSS so normal text inherits reader settings. A soft size threshold splits documents between blocks and reopens nested styles. EPUBCheck verifies the package and references.

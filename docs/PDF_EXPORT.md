@@ -26,7 +26,9 @@ Headers and page numbers use 9 pt type. Blank pages, part titles, full-page plat
 
 ## Image resolution
 
-PDF profiles may set `minimum_ppi` under `[images]` to a positive integer. The default is 300. The setting applies to full-page, in-flow and separator images. The compiler checks the unrounded effective resolution at the planned placement, including bleed and crop, and verifies the rendered resolution again with Poppler. It preserves the original pixels and placement.
+PDF profiles may set `minimum_ppi` under `[images]` to a positive integer. The default is 300. The setting applies to full-page, in-flow and separator images. The compiler checks the unrounded effective resolution at the planned placement, including bleed and crop, and verifies the rendered resolution again with Poppler. It preserves the chosen file's pixels.
+
+With [image overrides](STYLE_SYSTEM.md#image-overrides), `rustaaja-cli validate --export-profile paperback` and PDF builds measure the replacement at every active mapped placement before selection. A low-resolution replacement in another chapter can therefore block a partial build. Each below-recommendation placement warns once if it meets the minimum. Images without an override retain the normal export-time check for selected placements.
 
 - Below the configured minimum, the build fails. A source placement error reports `E0303` and a failing artifact check reports `E0502`.
 - At or above the minimum but below 300 ppi, each placement produces a `W0504` warning with the source path and effective resolution. The existing warning above 600 ppi still applies.

@@ -278,3 +278,77 @@ fn enabled_defaults_and_disabled_draft_preserve_all_outputs() {
     assert_eq!(snapshot(&build), expected);
     assert_eq!(snapshot(&t.0), before);
 }
+
+fn packaged_images(file: &Path) -> Vec<Vec<u8>> {
+    let list = Command::new("unzip").arg("-Z1").arg(file).output().unwrap();
+    assert!(list.status.success());
+    String::from_utf8(list.stdout)
+        .unwrap()
+        .lines()
+        .filter(|name| name.ends_with(".jpg") || name.ends_with(".png"))
+        .map(|name| {
+            let bytes = Command::new("unzip")
+                .arg("-p")
+                .arg(file)
+                .arg(name)
+                .output()
+                .unwrap();
+            assert!(bytes.status.success());
+            bytes.stdout
+        })
+        .collect()
+}
+
+#[test]
+fn same_source_uses_only_the_chosen_physical_image_in_each_format() {
+    let t = print_fixture();
+    let pdf = t.0.join("build/paperback.pdf");
+    // A direct placement of the print chart provides a byte-for-byte reference.
+    run(&t, &["build", "pdf", "--strict"], 0);
+    let reference = fs::read(&pdf).unwrap();
+    let original = "assets/images/lantern.png";
+    fs::rename(t.0.join(original), t.0.join("assets/images/print.png")).unwrap();
+    fs::copy(
+        "examples/example-novel/assets/images/lantern.png",
+        t.0.join(original),
+    )
+    .unwrap();
+    fs::copy(
+        "examples/wanderers-journal-2/assets/images/plate-01.jpg",
+        t.0.join("assets/images/ebook.jpg"),
+    )
+    .unwrap();
+    for (profile, variant) in [
+        ("epub", "ebook.jpg"),
+        ("odt", "separator.png"),
+        ("paperback", "print.png"),
+    ] {
+        let path = format!("export-profiles/{profile}.toml");
+        let body = fs::read_to_string(t.0.join(&path))
+            .unwrap()
+            .replace("[cover]\nimage = \"assets/images/lantern.png\"\n", "");
+        t.write(
+            &path,
+            &format!("{body}\n[image_overrides]\n'{original}' = 'assets/images/{variant}'\n"),
+        );
+    }
+    let before = snapshot(&t.0);
+    run(&t, &["build", "all", "--strict"], 0);
+    assert!(fs::read(&pdf).unwrap() == reference);
+    for (file, variant) in [("epub.epub", "ebook.jpg"), ("odt.odt", "separator.png")] {
+        let images = packaged_images(&t.0.join("build").join(file));
+        assert_eq!(images.len(), 1);
+        assert!(images[0] == fs::read(t.0.join("assets/images").join(variant)).unwrap());
+    }
+    let excerpt = run(&t, &["build", "odt", "--chapters", "3"], 0);
+    let artifact = excerpt.iter().find(|e| e["event"] == "artifact").unwrap();
+    assert!(packaged_images(&t.0.join(artifact["path"].as_str().unwrap())).is_empty());
+    assert_eq!(snapshot(&t.0), before);
+    let good = snapshot(&t.0.join("build"));
+    fs::remove_file(t.0.join("assets/images/ebook.jpg")).unwrap();
+    let failed = run(&t, &["build", "all"], 1);
+    assert!(failed.iter().any(|e| e["code"] == "E0303"
+        && e["file"] == "assets/images/ebook.jpg"
+        && e["message"].as_str().unwrap().contains(original)));
+    assert_eq!(snapshot(&t.0.join("build")), good);
+}

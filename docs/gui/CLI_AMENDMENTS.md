@@ -1,6 +1,6 @@
 # CLI follow-up contracts
 
-The [compatibility audit](implementation/00-audit.md) records the original CLI baseline. [CLI-01](implementation/cli-01-enabled.md) implements enabled flags. The desired features below are distinct from the proposed changes to schema 1 and NDJSON 1, which require author approval before implementation. Preserve existing full and partial export behavior unless explicitly amended.
+The [compatibility audit](implementation/00-audit.md) records the original CLI baseline. [CLI-01](implementation/cli-01-enabled.md) implements enabled flags. [CLI-02](implementation/cli-02-image-overrides.md) implements profile image overrides. Subsequent amendments require separate approval. Preserve existing full and partial export behavior unless explicitly amended.
 
 ## CLI-GUI-01 enabled flags
 

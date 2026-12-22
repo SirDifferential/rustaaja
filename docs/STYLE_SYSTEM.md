@@ -19,6 +19,7 @@ Unknown keys/error; explicit empty style is valid. Boolean false resets inherite
 | headings.title_separator | string default " — " |
 | typography.em_dashes, ellipses, smart_quotes, smart_apostrophes | bool default false |
 | typography.open_quote, close_quote, open_secondary_quote, close_secondary_quote, apostrophe | optional single Unicode character. Automated smart quotes and apostrophes are unavailable (E0306). |
+| image_overrides | Optional table of exact scene image paths and their replacements. Defaults to empty for every target. |
 | images.minimum_ppi | PDF only, positive integer, default 300. See [PDF image resolution](PDF_EXPORT.md#image-resolution). |
 | scene_separator.kind | rule (default), space, image |
 | scene_separator.width | percent, default "25%" (rule/image) |
@@ -29,6 +30,21 @@ Unknown keys/error; explicit empty style is valid. Boolean false resets inherite
 | fonts.NAME.bold_file, italic_file, bold_italic_file | optional font asset paths, declare actual faces; print requires the requested face |
 | styles.NAME | typed style table below |
 | body | target-specific fields below |
+
+## Image overrides
+
+Keep the original `src` in the manuscript. To use a smaller edition of an illustration in EPUB, add this table to `export-profiles/epub.toml`.
+
+```toml
+[image_overrides]
+"assets/images/city.png" = "assets/images/city-ebook.jpg"
+```
+
+Quote both paths. Each must point to a real PNG or JPEG under `assets/images/` relative to the project root. Use exact paths without traversal, aliases or wildcards. The compiler checks every entry in the selected profile, including unused entries. A missing replacement fails validation. Duplicate keys, chains, cycles and self-maps are errors. Several originals may share one replacement.
+
+The lookup applies once to each active scene image, including images in dedication and back matter. Unlisted images keep their source. Layout, width, crop, alt text and caption come from the directive. Covers, separators and fonts always use their own settings. The compiler never creates variants. Only files needed for the selected output are included. For example, a cover can still require the original image independently.
+
+Run `rustaaja-cli validate --export-profile epub` to check the example. Other profiles can choose a different file for the same source. See [print resolution](PDF_EXPORT.md#image-resolution) for placement checks.
 
 ## Style properties
 

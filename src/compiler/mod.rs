@@ -13,16 +13,18 @@ use crate::{
 pub use selection::{Ranges, Selection};
 use std::collections::{BTreeSet, HashSet};
 use std::fmt::Write;
-pub use text::{Block, Content, Context, Origin, Run};
+pub use text::{Block, Content, Context, Origin, ResolvedImage, Run};
 use text::{Flow, Resolver};
 
-/// Resolve one scene at a time before selection. Check the actual transformed
-/// characters, including those in nested styles outside a requested excerpt.
-pub(crate) fn print_fonts(
+/// Check transformed text and mapped image placements in every active scene,
+/// including nested styles and content outside a requested excerpt.
+pub(crate) fn print_content(
     buffers: &std::collections::BTreeMap<&str, Vec<u8>>,
+    replacements: &std::collections::BTreeMap<&str, imagesize::ImageSize>,
     book: &Manuscript,
     profile: &Profile,
     path: &str,
+    warnings: &mut Vec<Diagnostic>,
 ) -> Vec<Diagnostic> {
     let mut resolver = Resolver::new(profile);
     let mut missing = BTreeSet::new();
@@ -39,8 +41,19 @@ pub(crate) fn print_fonts(
     for scene in scenes {
         let mut reported = false;
         for block in resolver.scene(scene, &mut Flow::default()) {
-            let Content::Paragraph(runs) = block.content else {
-                continue;
+            let runs = match block.content {
+                Content::Image(img) => {
+                    if let Some(original) = &img.original {
+                        let size = &replacements[img.src.as_str()];
+                        if let Err(d) =
+                            crate::pdf::check_override(profile, &img, original, size, warnings)
+                        {
+                            errors.push(*d);
+                        }
+                    }
+                    continue;
+                }
+                Content::Paragraph(runs) => runs,
             };
             for run in runs {
                 if run.origin == Origin::HardLineBreak {
@@ -84,6 +97,7 @@ pub(crate) fn print_fonts(
 
 #[derive(Debug)]
 pub struct ResolvedDocument {
+    pub warnings: Vec<Diagnostic>,
     pub book: Book,
     pub profile: Profile,
     pub partial: bool,
@@ -224,7 +238,7 @@ impl<'a> Source<'a> {
         name: &str,
         selection: &Selection,
     ) -> Result<ResolvedDocument, Vec<Diagnostic>> {
-        let profile =
+        let (profile, warnings) =
             self.project
                 .checked_profile(&self.inventory, Some(&self.manuscript), name)?;
         let selected = selection.scenes(&self.inventory).map_err(|d| vec![*d])?;
@@ -332,6 +346,7 @@ impl<'a> Source<'a> {
         let toc = sections.iter().map(|s| s.heading.clone()).collect();
         let assets = resolver.assets;
         Ok(ResolvedDocument {
+            warnings,
             book: self.project.book.clone(),
             profile,
             partial,

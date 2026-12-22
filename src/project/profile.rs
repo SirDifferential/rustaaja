@@ -224,6 +224,8 @@ pub struct Profile {
     pub margins: Option<Margins>,
     pub bleed: Option<Bleed>,
     pub images: Option<Images>,
+    #[serde(default)]
+    pub image_overrides: BTreeMap<String, String>,
     pub chapters: Option<Chapters>,
     pub parts: Option<Parts>,
     pub headers: Option<Headers>,
@@ -338,6 +340,13 @@ impl Profile {
     }
 
     pub fn resolve(&mut self, registry: &Registry) -> Result<(), String> {
+        for (src, replacement) in &self.image_overrides {
+            if self.image_overrides.contains_key(replacement) {
+                return Err(format!(
+                    "image override {src:?} points to another override key {replacement:?}"
+                ));
+            }
+        }
         let pdf = self.target == Target::Pdf;
         let epub = self.target == Target::Epub;
         if !epub && (self.cover.is_some() || self.epub.is_some())
