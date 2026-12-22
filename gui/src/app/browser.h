@@ -1,6 +1,7 @@
 #pragma once
 #include "app/preview.h"
 #include "project/catalog.h"
+#include "project/search.h"
 #include "project/structure.h"
 #include <QStandardItemModel>
 #include <QTreeView>
@@ -31,6 +32,8 @@ class Browser : public QWidget {
     bool locked = false;
     QStringList watchPaths() const;
     bool diskChanged() const;
+    Search snapshot(Query query);
+    bool reveal(const QString &path);
     void updateSelectionCount();
     void updateSizes();
     Browser(const QString &root, Preview *preview);

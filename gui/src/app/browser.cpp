@@ -444,3 +444,67 @@ void Browser::updateSelectionCount() {
         }));
 }
 } // namespace rustaaja
+
+namespace rustaaja {
+Search Browser::snapshot(Query query) {
+    Search result;
+    result.query = query;
+    result.root = files.path();
+    if (current == "markup.toml") {
+        auto prior = documents.registry;
+        documents.refreshRegistry();
+        if (prior != documents.registry)
+            cached.clear();
+    }
+    result.registry = documents.registry;
+    result.inventory = inventory.entries;
+    if (!query.project) {
+        auto path = preview->source->filename();
+        auto b = documents.find(path);
+        if (!b || inside(path, "assets"))
+            result.error = "Open an editable text document first.";
+        else
+            result.add(documents, path, b->manuscript, preview->source->isFormatted());
+        return result;
+    }
+    if (!known) {
+        result.error = "Repair structure.toml before searching the project.";
+        return result;
+    }
+    // Traverse the browser's registered order, including disabled and missing
+    // scene entries. Optional loose text is always treated literally.
+    auto visit = [&](auto &self, const QString &path) -> void {
+        if (lastRegistered.value(path).scene) {
+            result.add(documents, path, true, true);
+            return;
+        }
+        auto entry = inventory.entries.value(path);
+        if (entry.type == Entry::File && !lastRegistered.contains(path)) {
+            if (path.startsWith("notes/") || (query.extras && path.endsWith(".txt")))
+                result.add(documents, path, false, false);
+            return;
+        }
+        for (const auto &child : inventory.children.value(path))
+            self(self, child);
+    };
+    if (inventory.entries.contains("dedication.txt"))
+        result.add(documents, "dedication.txt", true, true);
+    visit(visit, "manuscript");
+    visit(visit, "backmatter");
+    if (query.notes)
+        visit(visit, "notes");
+    return result;
+}
+bool Browser::reveal(const QString &path) {
+    auto item = items.value(path);
+    if (!item)
+        return false;
+    auto index = item->index();
+    for (auto p = index.parent(); p.isValid(); p = p.parent())
+        tree->expand(p);
+    tree->setCurrentIndex(index);
+    tree->scrollTo(index);
+    open(index);
+    return preview->source->filename() == path;
+}
+} // namespace rustaaja

@@ -175,9 +175,6 @@ bool RawEdit::commit(int at, int end, const QByteArray &bytes, int cursor, const
     emit edited();
     return true;
 }
-static QByteArray escape(QString text) {
-    return text.replace("\\", "\\\\").replace("[", "\\[").replace("]", "\\]").toUtf8();
-}
 bool RawEdit::replace(QString value, bool typing) {
     auto buf = buffer();
     if (!buf || !formatted)
@@ -185,48 +182,13 @@ bool RawEdit::replace(QString value, bool typing) {
     value.replace("\r\n", "\n");
     if (!value.isValidUtf16())
         return refuse("Invalid Unicode input.");
-    QByteArray bytes = escape(value);
+    QByteArray bytes = escapeProse(value);
     if (buf->crlf)
         bytes.replace("\n", "\r\n");
     Projection insert;
     if (!insert.parse(bytes, buf->registry))
         return refuse(insert.error);
     return edit(insert, bytes, typing);
-}
-
-// Extend a selected edge only through an enclosing inline span. Never
-// reconstruct unselected paragraphs or hidden block delimiters.
-static int leftEdge(const Projection &map, int a) {
-    while (a > 0 && !map.affinity(a).isEmpty())
-        --a;
-    return a;
-}
-static int rightEdge(const Projection &map, int b) {
-    while (b < map.cells.size() && !map.affinity(b).isEmpty())
-        ++b;
-    return b;
-}
-static int startByte(const Projection &map, int a) {
-    int lo = map.cells[a].lo;
-    for (auto &t : map.cells[a].tags)
-        lo -= t.size() + 2;
-    return lo;
-}
-static int endByte(const Projection &map, int b) {
-    int hi = map.cells[b - 1].hi;
-    for (auto &t : map.cells[b - 1].tags)
-        hi += t.size() + 3;
-    return hi;
-}
-static bool sameRegion(const Projection &map, int a, int b) {
-    for (int i = a; i < b; ++i) {
-        if (i >= map.cells.size() || !map.cells[i].marker.isEmpty() ||
-            map.cells[i].blocks != map.cells[a].blocks)
-            return false;
-        if (i > a && map.cells[i - 1].hi < map.cells[i].lo && endByte(map, i) < startByte(map, i))
-            return false;
-    }
-    return true;
 }
 
 bool RawEdit::edit(const Projection &insert, const QByteArray &bytes, bool typing) {

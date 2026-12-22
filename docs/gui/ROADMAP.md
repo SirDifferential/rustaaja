@@ -16,7 +16,7 @@ Start only task 00; each gate requires acceptance before next stage. Additive GU
 | [05](../../tasks/gui/05_DOCUMENT_BUFFERS.md) | [Raw editor, saves, undo and project timer](implementation/05-editing.md) | 04 |
 | [06](../../tasks/gui/06_STRUCTURE.md) | [Structural editing and build flags](implementation/06-structure.md) | 05 |
 | [07](../../tasks/gui/07_SEMANTIC_EDITOR.md) | [Semantic editing and word counts](implementation/07-semantic.md) | 01, 06 |
-| [08](../../tasks/gui/08_SEARCH.md) | Search/replace | 07 |
+| [08](../../tasks/gui/08_SEARCH.md) | [Find and replace](implementation/08-search.md) | 07 |
 | [09](../../tasks/gui/09_STYLES_PREVIEW.md) | Style wizard/image insertion/preview | 08 |
 | [10](../../tasks/gui/10_BUILD.md) | Build and diagnostics | 09, CLI amendments |
 | [11](../../tasks/gui/11_INTEGRATION.md) | Stats/real CLI/safety/Wayland performance | 10 |

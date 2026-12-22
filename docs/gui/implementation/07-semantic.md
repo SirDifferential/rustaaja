@@ -50,4 +50,4 @@ All seven CTest targets passed three release repetitions and the sanitizer run. 
 
 Some edits crossing structural boundaries require raw mode. Unsupported display characters such as literal object replacement characters also require raw mode. Exact directive editing is available now. The image wizard and approximate preview belong to GUI-09. Real IME candidate positioning, screen-reader use, external clipboard exchange and mixed physical monitors still need a desktop session. The Rust suite and full publishing checks were outside this GUI milestone. No compiler, schema or public manuscript changes were made.
 
-Await acceptance before [GUI-08](../../../tasks/gui/08_SEARCH.md).
+The author accepted GUI-07 and approved [GUI-08](../../../tasks/gui/08_SEARCH.md).

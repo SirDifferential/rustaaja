@@ -69,6 +69,17 @@ The timer includes idle and minimized time. It writes `.rustaaja-gui/stats.toml`
 
 See the [GUI-05 report](../docs/gui/implementation/05-editing.md) for safety limits and verification.
 
+## Find and replace
+
+Press **Ctrl+F** to find literal text or **Ctrl+H** to replace it. A single line of selected text fills the search field. You can keep editing while the window is open. Use **Match case** or **Whole words** to narrow results. Press Enter in the search field for the next match, choose **Previous** to go back, or click a result to select it in the editor.
+
+- **Current document** follows the editor view. Formatted search finds visible text across inline styles. Replacement text such as `[voice]` appears literally and inherits the styles shared by the match. Raw search includes the markup itself. Raw replacements can break the markup, so check the parse message afterward.
+- **Entire project** searches the dedication and registered scenes in the saved structure, including disabled scenes and back matter. It uses visible prose even when viewing source. Select **Notes** or **Unregistered .txt** to include those files as plain text. Click a skipped result to inspect its source when readable.
+
+Search includes unsaved edits. Select a match and choose **Replace** to change it. For all matches, use **Replace all** in the current document or **Preview all…** in the project. Review the file paths, counts and skipped files before confirming. If the results have gone stale, search again.
+
+Changes follow the normal automatic save rules. **Undo once in each changed document** to reverse a batch. There is no project-wide undo.
+
 ## Test
 
 The real compiler test creates a temporary project and exports an ODT. Install `zip`, `unzip`, `xmllint` and the [ODT schemas](../README.md#odt-schemas) and set `ODF_SCHEMA_DIR` before running

@@ -1,4 +1,5 @@
 #include "app/browser.h"
+#include "app/find.h"
 #include "app/window.h"
 #include <QApplication>
 #include <QInputDialog>
@@ -78,6 +79,10 @@ void Window::configureEditor() {
     autosave.start(settings.autosave * 1000);
 }
 void Window::startEditor() {
+    auto find = new FindDialog(*browser, this);
+    editMenu->addSeparator();
+    editMenu->addAction("&Find…", QKeySequence::Find, this, [find] { find->present(false); });
+    editMenu->addAction("&Replace…", QKeySequence("Ctrl+H"), this, [find] { find->present(true); });
     auto editor = browser->preview->source;
     editMenu->setEnabled(true);
     counts = new QLabel;
@@ -132,7 +137,6 @@ void Window::watch() {
 void Window::updateCounts() {
     auto e = browser->preview->source;
     auto b = browser->documents.find(e->filename());
-    editMenu->setEnabled(b != nullptr);
     QString text;
     if (b) {
         auto n = b->count();

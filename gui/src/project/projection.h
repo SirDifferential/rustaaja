@@ -35,5 +35,11 @@ struct Projection {
     QByteArray fragment(const QByteArray &source, int from, int to) const;
 };
 
+QByteArray escapeProse(QString text);
+int leftEdge(const Projection &map, int a);
+int rightEdge(const Projection &map, int b);
+int startByte(const Projection &map, int a);
+int endByte(const Projection &map, int b);
+bool sameRegion(const Projection &map, int a, int b);
 int proseWords(const QByteArray &source, const Registry &registry);
 } // namespace rustaaja

@@ -324,6 +324,44 @@ int Projection::offset(int p) const {
     return at;
 }
 
+QByteArray escapeProse(QString text) {
+    return text.replace("\\", "\\\\").replace("[", "\\[").replace("]", "\\]").toUtf8();
+}
+// Extend a selected edge only through an enclosing inline span. Never
+// reconstruct unselected paragraphs or hidden block delimiters.
+int leftEdge(const Projection &map, int a) {
+    while (a > 0 && !map.affinity(a).isEmpty())
+        --a;
+    return a;
+}
+int rightEdge(const Projection &map, int b) {
+    while (b < map.cells.size() && !map.affinity(b).isEmpty())
+        ++b;
+    return b;
+}
+int startByte(const Projection &map, int a) {
+    int lo = map.cells[a].lo;
+    for (auto &t : map.cells[a].tags)
+        lo -= t.size() + 2;
+    return lo;
+}
+int endByte(const Projection &map, int b) {
+    int hi = map.cells[b - 1].hi;
+    for (auto &t : map.cells[b - 1].tags)
+        hi += t.size() + 3;
+    return hi;
+}
+bool sameRegion(const Projection &map, int a, int b) {
+    for (int i = a; i < b; ++i) {
+        if (i >= map.cells.size() || !map.cells[i].marker.isEmpty() ||
+            map.cells[i].blocks != map.cells[a].blocks)
+            return false;
+        if (i > a && map.cells[i - 1].hi < map.cells[i].lo && endByte(map, i) < startByte(map, i))
+            return false;
+    }
+    return true;
+}
+
 // Reconstruct a balanced inline fragment, retaining original escape and EOL bytes.
 QByteArray Projection::fragment(const QByteArray &source, int a, int b) const {
     QByteArray result;

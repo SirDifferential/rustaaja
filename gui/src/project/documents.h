@@ -72,6 +72,7 @@ class Documents {
     void remap(const MutationResult &result);
     void continueTyping(int byte) { typingOffset = byte; }
     void separate() { typing.invalidate(); }
+    bool fitsHistory(qint64 cost) const { return cost <= budget; }
     void limits(int count, qint64 bytes);
     QStringList dirty() const;
     qint64 sessionWords() const;

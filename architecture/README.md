@@ -16,6 +16,8 @@ The [raw editor](../docs/gui/implementation/05-editing.md) keeps UTF-8 source, d
 
 The [semantic editor](../docs/gui/implementation/07-semantic.md) maps UTF-16 display positions to UTF-8 source intervals in the active buffer. Ordinary literal typing updates the map in place. Complex operations reparse the proposed bytes and must reproduce the intended visible text before committing one source edit. Word counts use the same GNU libunistring segmentation as the CLI. Qt Concurrent counts unopened selected scenes in batches and discards stale results.
 
+[Find and replace](../docs/gui/implementation/08-search.md) searches snapshots of unsaved buffers and disk files. It shares the editor’s source mapping and word boundaries. Workers prepare proposed edits, then the GUI checks revisions, disk contents and undo capacity before applying one change per document.
+
 The [structure editor](../docs/gui/implementation/06-structure.md) validates a proposed manifest before applying reversible filesystem operations. It commits the manifest atomically, remaps open documents by path and refreshes the local tree independently of the compiler check. Deletion uses temporary staging beside the original until commit. Rollback covers ordinary failures during the operation. There is no crash journal.
 
 The Linux writer stages a QTemporaryFile in the destination directory via its open descriptor, flushes it, checks the destination again and commits with renameat2. This allows exclusive recreation with RENAME_NOREPLACE when a user explicitly requests it. No in-place write fallback is allowed. Each file commits independently. The project timer uses the same writer and a monotonic clock, advancing its checkpoint only after a successful commit.
