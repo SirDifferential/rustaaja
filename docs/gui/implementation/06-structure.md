@@ -1,6 +1,6 @@
 # GUI-06 structural editing
 
-The author accepted GUI-05. [GUI-06](../../../tasks/gui/06_STRUCTURE.md) is ready for review against [G04 and G05](../TESTING.md). See [Organize a book](../../../gui/README.md#organize-a-book) for controls.
+The author accepted GUI-05. [GUI-06](../../../tasks/gui/06_STRUCTURE.md) was accepted by the author against [G04 and G05](../TESTING.md). See [Organize a book](../../../gui/README.md#organize-a-book) for controls.
 
 ## Decisions
 
@@ -44,4 +44,4 @@ All six CTest targets passed three release repetitions and the sanitizer run. Th
 - Drove window dialogs for dirty scene save, folder rename, cursor and undo retention, chapter creation with a missing compiler, and canceled and confirmed deletion. Separate Xvfb pointer tests reordered one scene, reordered two selected siblings and moved both into another chapter in order.
 - A real CLI project failed the tree check with an empty active chapter and passed after scene creation. A disposable copy of the public novel passed the CLI tree check after a scene rename. Renaming it back preserved the scene bytes.
 
-Physical mixed-monitor and desktop file manager behavior remain unverified. The unchanged Rust suite and full publishing checks were outside this GUI milestone. Await author acceptance before [GUI-07](../../../tasks/gui/07_SEMANTIC_EDITOR.md).
+Physical mixed-monitor and desktop file manager behavior remain unverified. The unchanged Rust suite and full publishing checks were outside this GUI milestone. The author approved [GUI-07](../../../tasks/gui/07_SEMANTIC_EDITOR.md).

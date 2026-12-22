@@ -1,4 +1,5 @@
 #include "app/rawedit.h"
+#include <QAbstractTextDocumentLayout>
 #include <QContextMenuEvent>
 #include <QKeyEvent>
 #include <QMenu>
@@ -33,15 +34,28 @@ RawEdit::RawEdit() {
     setUndoRedoEnabled(false);
     setReadOnly(true);
     setAccessibleName("Raw source");
-    new Highlight(document());
+    highlight = new Highlight(document());
+    document()->documentLayout()->registerHandler(QTextFormat::UserObject + 1, new Marker(this));
+    connect(this, &QTextEdit::cursorPositionChanged, this, [this] {
+        if (formatted && !replacing) {
+            pending.clear();
+            continuation.clear();
+            store->separate();
+        }
+    });
     connect(document(), &QTextDocument::contentsChange, this, &RawEdit::change);
 }
 void RawEdit::remember() {
     if (!store)
         return;
     if (auto b = store->find(path)) {
-        b->cursor = textCursor().position();
-        b->anchor = textCursor().anchor();
+        auto raw = [&](int pos) {
+            if (!formatted || pos > map.cells.size())
+                return pos;
+            return b->position(map.offset(pos));
+        };
+        b->cursor = raw(textCursor().position());
+        b->anchor = raw(textCursor().anchor());
         b->scroll = verticalScrollBar()->value();
     }
     store->separate();
@@ -55,10 +69,42 @@ void RawEdit::bind(Documents *documents, const QString &name, bool locked) {
 void RawEdit::render() {
     QScopedValueRollback guard(replacing, true);
     auto b = store ? store->find(path) : nullptr;
+    pending.clear();
+    continuation.clear();
+    formatted = false;
+    map = {};
     if (!b) {
+        emit modeChanged({});
         clear();
         return;
     }
+    QString error;
+    if (b->manuscript && !b->raw) {
+        if (map.parse(b->bytes, b->registry)) {
+            formatted = true;
+            b->current = words(map.prose());
+            generation = b->revision;
+            highlight->setDocument(nullptr);
+            auto display = [&](int p) { return map.position(qMax(0, b->offset(p))); };
+            showProjection(display(b->anchor), display(b->cursor));
+            verticalScrollBar()->setValue(b->scroll);
+            setAccessibleName("Formatted prose");
+            emit modeChanged({});
+            return;
+        }
+        error = map.error;
+        b->current = -1;
+        map = {};
+        b->raw = true;
+    }
+    if (b->manuscript && b->raw && error.isEmpty()) {
+        Projection check;
+        if (!check.parse(b->bytes, b->registry))
+            error = check.error;
+    }
+    emit modeChanged(error);
+    setAccessibleName("Raw source");
+    highlight->setDocument(document());
     setPlainText(b->display());
     auto cursor = textCursor();
     auto safe = [&](int pos) {
@@ -78,6 +124,17 @@ void RawEdit::change(int pos, int removed, int added) {
     auto b = store->find(path);
     if (!b)
         return;
+    if (formatted) {
+        if (added || removed)
+            QTimer::singleShot(0, this, [this] {
+                if (formatted &&
+                    document()->toRawText().replace(QChar::ParagraphSeparator, '\n') != map.text) {
+                    render();
+                    refuse("Use a semantic command to edit this range.");
+                }
+            });
+        return;
+    }
     auto old = b->display();
     int end = document()->characterCount() - 1;
     auto c = QTextCursor(document());
@@ -123,6 +180,13 @@ void RawEdit::justify(bool enabled) {
     document()->setDefaultTextOption(option);
 }
 void RawEdit::goTo(int line) {
+    if (formatted) {
+        auto pos = map.location(buffer()->bytes, line);
+        select(pos, pos);
+        ensureCursorVisible();
+        setFocus();
+        return;
+    }
     auto block = document()->findBlockByNumber(line - 1);
     if (block.isValid()) {
         setTextCursor(QTextCursor(block));
@@ -131,6 +195,8 @@ void RawEdit::goTo(int line) {
     }
 }
 void RawEdit::mousePressEvent(QMouseEvent *e) {
+    pending.clear();
+    continuation.clear();
     if (store)
         store->separate();
     QTextEdit::mousePressEvent(e);
@@ -144,6 +210,8 @@ void RawEdit::keyPressEvent(QKeyEvent *e) {
         return history(false);
     if (e->matches(QKeySequence::Redo))
         return history(true);
+    if (formatted)
+        return semanticKey(e);
     bool ctrl = e->modifiers() & Qt::ControlModifier;
     QScopedValueRollback guard(typing,
                                !ctrl && !e->text().isEmpty() && e->text().front().unicode() >= 32);
@@ -168,6 +236,10 @@ bool RawEdit::canInsertFromMimeData(const QMimeData *mime) const { return mime &
 void RawEdit::insertFromMimeData(const QMimeData *mime) {
     if (!store || isReadOnly() || !canInsertFromMimeData(mime))
         return;
+    if (formatted) {
+        pasteData(*mime);
+        return;
+    }
     auto c = textCursor();
     auto text = mime->text();
     auto begin = c.selectionStart();
@@ -183,6 +255,8 @@ void RawEdit::insertFromMimeData(const QMimeData *mime) {
     emit edited();
 }
 QMimeData *RawEdit::createMimeDataFromSelection() const {
+    if (formatted)
+        return semanticCopy();
     auto data = new QMimeData;
     auto c = textCursor();
     if (auto b = store ? store->find(path) : nullptr) {
@@ -201,9 +275,9 @@ void RawEdit::contextMenuEvent(QContextMenuEvent *e) {
     menu.addAction("Redo", this, [this] { history(true); })
         ->setEnabled(!isReadOnly() && b && !b->redo.empty());
     menu.addSeparator();
-    menu.addAction("Cut", this, &QTextEdit::cut)
+    menu.addAction("Cut", this, &RawEdit::cut)
         ->setEnabled(!isReadOnly() && textCursor().hasSelection());
-    menu.addAction("Copy", this, &QTextEdit::copy)->setEnabled(textCursor().hasSelection());
+    menu.addAction("Copy", this, &RawEdit::copy)->setEnabled(textCursor().hasSelection());
     menu.addAction("Paste", this, &QTextEdit::paste)->setEnabled(!isReadOnly() && canPaste());
     menu.addAction("Select all", this, &QTextEdit::selectAll);
     menu.exec(e->globalPos());

@@ -1,5 +1,5 @@
 #pragma once
-#include "project/files.h"
+#include "project/projection.h"
 #include <QElapsedTimer>
 #include <map>
 #include <optional>
@@ -11,7 +11,7 @@ bool editableText(const QByteArray &bytes);
 int words(const QString &text);
 struct Change {
     quint64 order;
-    int offset, position;
+    int offset;
     QByteArray removed, inserted;
     int cost() const { return sizeof(Change) + removed.size() + inserted.size(); }
 };
@@ -26,7 +26,12 @@ struct Buffer {
     bool dirty() const { return bytes != saved.bytes; }
     int offset(int position) const;
     QString display() const;
-    mutable std::optional<int> delta;
+    bool raw = false;
+    int position(int byte) const;
+    Registry registry;
+    mutable std::optional<int> baseline, current;
+    mutable int knownDelta = 0;
+    int count() const;
     int contribution() const;
 };
 
@@ -45,18 +50,27 @@ class Documents {
     int steps = 10000;
     QElapsedTimer typing;
     QString typingPath;
+    int typingOffset = -1;
     void trim();
     void clear(QList<Change> &history);
     void reset(Buffer &b, const Source &source);
 
   public:
-    explicit Documents(const ProjectFiles &files) : files(files) {}
+    Registry registry;
+    explicit Documents(const ProjectFiles &files) : files(files) { refreshRegistry(); }
+    void refreshRegistry();
+    bool hasAsset(const QString &path) const;
+    bool pendingCount = false;
+    bool uncertain() const;
+    bool splice(const QString &path, quint64 revision, int start, int end, const QByteArray &bytes,
+                bool merge = false);
     Buffer *find(const QString &path);
     Buffer &load(const QString &path, const Source &source, bool manuscript);
     bool edit(const QString &path, int position, int removed, const QString &inserted,
               bool merge = false);
     bool undo(const QString &path, bool redo = false);
     void remap(const MutationResult &result);
+    void continueTyping(int byte) { typingOffset = byte; }
     void separate() { typing.invalidate(); }
     void limits(int count, qint64 bytes);
     QStringList dirty() const;

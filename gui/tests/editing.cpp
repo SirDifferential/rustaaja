@@ -222,6 +222,7 @@ class EditingTest : public QObject {
         };
         TestEditor e;
         e.bind(&docs, scene, false);
+        QVERIFY(e.mode(false));
         e.resize(230, 150);
         e.show();
         QVERIFY(QTest::qWaitForWindowExposed(&e));
@@ -355,6 +356,7 @@ class EditingTest : public QObject {
         auto &b = docs.load(scene, files.read(scene, 1000), true);
         RawEdit e;
         e.bind(&docs, scene, false);
+        QVERIFY(e.mode(false));
         auto check = [&] {
             return e.document()->toRawText().replace(QChar::ParagraphSeparator, '\n') ==
                    b.display();
@@ -428,6 +430,7 @@ class EditingTest : public QObject {
         RawEdit e;
         e.resize(180, 140);
         e.bind(&docs, scene, false);
+        QVERIFY(e.mode(false));
         e.show();
         QVERIFY(QTest::qWaitForWindowExposed(&e));
         QTest::keyClick(&e, Qt::Key_End);

@@ -180,7 +180,9 @@ MutationResult Structure::apply(const Mutation &m) const {
             paths.clear();
         else
             require(!paths.empty(), "Select an item first.");
+        Registry registry;
         if (op == Action::Remove) {
+            registry = Registry::read(files.read("markup.toml", 8388608).bytes);
             require(m.confirmed, "Deletion requires confirmation.");
             auto all = paths;
             paths.removeIf([&](auto &path) {
@@ -277,8 +279,14 @@ MutationResult Structure::apply(const Mutation &m) const {
                     for (auto &p : contents(path))
                         if (book.registered.value(p).scene) {
                             auto data = files.read(p, 8388608);
-                            if (data.error.isEmpty() && data.bytes.isValidUtf8())
-                                result.deletedWords += words(decode(data.bytes));
+                            if (data.error.isEmpty() && data.bytes.isValidUtf8()) {
+                                auto n = proseWords(data.bytes, registry);
+                                if (n < 0)
+                                    result.countUnknown = true;
+                                else
+                                    result.deletedWords += n;
+                            } else
+                                result.countUnknown = true;
                         }
                 }
                 plan.remove(path);

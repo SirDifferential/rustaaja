@@ -2,7 +2,9 @@
 #include <QBuffer>
 #include <QImageReader>
 #include <QLabel>
+#include <QMenu>
 #include <QPainter>
+#include <QPushButton>
 
 #include <QStackedWidget>
 #include <QVBoxLayout>
@@ -57,6 +59,52 @@ Preview::Preview() {
     message->setMargin(18);
     view->addWidget(message);
     source = new RawEdit;
+    bar->setSpacing(8);
+    auto style = new QPushButton;
+    style->setText("Style");
+    auto menu = new QMenu(style);
+    style->setMenu(menu);
+    auto mode = new QPushButton;
+    mode->setObjectName("editorMode");
+    bar->addWidget(style);
+    bar->addWidget(mode);
+    auto error = label();
+    error->setWordWrap(true);
+    error->setStyleSheet("color:#e4c347;padding:4px 14px");
+    layout->insertWidget(1, error);
+    error->hide();
+    style->hide();
+    mode->hide();
+    connect(mode, &QPushButton::clicked, this, [this] { source->mode(!source->isFormatted()); });
+    connect(source, &RawEdit::modeChanged, this, [=, this](const QString &reason) {
+        mode->setVisible(source->isProse());
+        mode->setText(source->isFormatted() ? "Show source" : "Show formatted");
+        style->setVisible(source->isFormatted() && !source->isReadOnly());
+        error->setVisible(!reason.isEmpty());
+        error->setText("Raw source · " + reason +
+                       " · Correct the source and retry Show formatted.");
+    });
+    connect(menu, &QMenu::aboutToShow, this, [this, menu] {
+        menu->clear();
+        auto tags = source->registry();
+        auto add = [this, menu](QString kind, const QSet<QString> &names) {
+            if (names.empty())
+                return;
+            menu->addSection(kind);
+            auto sorted = names.values();
+            sorted.sort();
+            for (auto name : sorted)
+                menu->addAction(name, this, [this, name] {
+                    source->toggle(name);
+                    source->setFocus();
+                });
+        };
+        add("Inline", tags.inlines);
+        add("Paragraph", tags.blocks);
+        menu->addSeparator();
+        menu->addAction("Insert page break", source, &RawEdit::pageBreak);
+        menu->addAction("Directive properties…", source, &RawEdit::directiveProperties);
+    });
     source->setFrameShape(QFrame::NoFrame);
     view->addWidget(source);
     picture = new Picture;

@@ -17,6 +17,9 @@ class Browser : public QWidget {
     QMap<QString, Registration> lastRegistered;
     QMap<QString, QStringList> lastOrder;
     QLabel *title, *warning;
+    QLabel *selectedWords;
+    QMap<QString, QPair<Entry, int>> cached;
+    bool counting = false;
     void populate(const Catalog &book, const QString &parent, QStandardItem *item);
     void open(const QModelIndex &index);
 
@@ -28,6 +31,7 @@ class Browser : public QWidget {
     bool locked = false;
     QStringList watchPaths() const;
     bool diskChanged() const;
+    void updateSelectionCount();
     void updateSizes();
     Browser(const QString &root, Preview *preview);
     QTreeView *view() const { return tree; }

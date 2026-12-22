@@ -1,0 +1,569 @@
+#include "app/browser.h"
+#include <QAccessible>
+#include <QClipboard>
+#include <QInputMethodEvent>
+#include <QLabel>
+#include <QMessageBox>
+#include <QMimeData>
+#include <QPushButton>
+#include <QtTest>
+using namespace rustaaja;
+namespace {
+const QString scene = "manuscript/p/c/one.txt", other = "manuscript/p/c/two.txt";
+const QByteArray tags = "[tags.voice]\nkind='inline'\n[tags.emphasis]\nkind='inline'\n[tags.verse]"
+                        "\nkind='block'\nwhitespace='preserve-lines'\n[tags.quote]\nkind='block'\n";
+const char *mime = "application/x-rustaaja-semantic+json";
+void put(QString path, QByteArray bytes) {
+    QVERIFY(QDir().mkpath(QFileInfo(path).path()));
+    QFile file(path);
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    QCOMPARE(file.write(bytes), bytes.size());
+}
+struct Editor : RawEdit {
+    using RawEdit::createMimeDataFromSelection;
+    void range(int a, int b) {
+        QTextCursor c(document());
+        c.setPosition(a);
+        c.setPosition(b, QTextCursor::KeepAnchor);
+        setTextCursor(c);
+    }
+};
+auto cancel = [](auto &, auto &) { return Decision::Cancel; };
+struct Fixture {
+    QTemporaryDir d;
+    ProjectFiles files{d.path()};
+    Documents docs{files};
+    Editor e;
+    Buffer *b;
+    Fixture(QByteArray text) {
+        put(d.filePath("markup.toml"), tags);
+        put(d.filePath(scene), text);
+        docs.refreshRegistry();
+        b = &docs.load(scene, files.read(scene, 8388608), true);
+        e.bind(&docs, scene, false);
+    }
+};
+} // namespace
+class SemanticTest : public QObject {
+    Q_OBJECT
+  private slots:
+    void composition() {
+        Fixture f("A");
+        auto &e = f.e;
+        e.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&e));
+        auto iface = QAccessible::queryAccessibleInterface(&e);
+        QVERIFY(iface && iface->textInterface());
+        e.moveCursor(QTextCursor::End);
+        QKeyEvent dead(QEvent::KeyPress, Qt::Key_Dead_Acute, Qt::NoModifier);
+        QApplication::sendEvent(&e, &dead);
+        QInputMethodEvent pre("kana", {});
+        QApplication::sendEvent(&e, &pre);
+        QVERIFY(!f.b->dirty());
+        QInputMethodEvent commit;
+        commit.setCommitString("仮名[🌊]");
+        QApplication::sendEvent(&e, &commit);
+        QCoreApplication::processEvents();
+        QCOMPARE(f.b->bytes, "A仮名\\[🌊\\]");
+        QCOMPARE(e.toPlainText(), e.view().text);
+        e.history(false);
+        QVERIFY(!f.b->dirty());
+        QInputMethodEvent replacement;
+        replacement.setCommitString("語", -1, 1);
+        e.moveCursor(QTextCursor::End);
+        QApplication::sendEvent(&e, &replacement);
+        QCOMPARE(f.b->bytes, "語");
+    }
+    void imagePaste() {
+        Fixture f("[image src=\"assets/images/x.png\" alt=\"hidden\" width=\"42.5%\" /]");
+        f.e.selectAll();
+        QScopedPointer<QMimeData> data(f.e.createMimeDataFromSelection());
+        Fixture target("");
+        QVERIFY(!target.e.pasteData(*data));
+        auto file = target.d.filePath("assets/images/x.png");
+        put(file, "invalid");
+        QVERIFY(!target.e.pasteData(*data));
+        QImage img(8, 8, QImage::Format_RGB32);
+        img.fill(Qt::blue);
+        QVERIFY(img.save(file));
+        QVERIFY(target.e.pasteData(*data));
+        QCOMPARE(target.b->bytes, f.b->bytes);
+        QCOMPARE(target.b->count(), 0);
+        target.e.history(false);
+        QVERIFY(!target.b->dirty());
+    }
+    void crossBlock() {
+        Fixture f("[quote]\nFirst\n[/quote]\n\nSecond");
+        auto &e = f.e;
+        e.range(1, 10);
+        QScopedPointer<QMimeData> data(e.createMimeDataFromSelection());
+        QVERIFY(data->hasFormat(mime));
+        Fixture target("");
+        QVERIFY(target.e.pasteData(*data));
+        QCOMPARE(target.e.view().cells[0].blocks, QStringList{"quote"});
+        QVERIFY(target.e.view().cells.last().blocks.isEmpty());
+        e.selectAll();
+        QVERIFY(e.toggle("voice"));
+        QCOMPARE(f.b->bytes, "[quote]\n[voice]First[/voice]\n[/quote]\n\n[voice]Second[/voice]");
+        e.history(false);
+        QVERIFY(!f.b->dirty());
+        e.range(0, 5);
+        QVERIFY(e.replace(""));
+        QCOMPARE(f.b->bytes, "\n\nSecond");
+    }
+    void structuralCount() {
+        Fixture f("[voice]One[/voice] two");
+        put(f.d.filePath("structure.toml"), "[[parts]]\ndirectory='p'\ntitle='P'\n[[parts.chapters]"
+                                            "]\ndirectory='c'\nscenes=['one.txt']");
+        put(f.d.filePath("book.toml"),
+            "schema_version=1\n[book]\ntitle='T'\nauthor='A'\nlanguage='en'");
+        auto apply = [&](Mutation m) {
+            auto r = Structure(f.files).apply(m);
+            QVERIFY2(r.committed, qPrintable(r.error));
+            f.docs.remap(r);
+        };
+        apply(Mutation(Action::Disable, {scene}));
+        QCOMPARE(f.docs.sessionWords(), 0);
+        f.e.moveCursor(QTextCursor::End);
+        QVERIFY(f.e.replace(" three"));
+        QVERIFY(f.docs.sync(true, cancel).ok());
+        QCOMPARE(f.docs.sessionWords(), 1);
+        Mutation m(Action::Move, {scene});
+        m.confirmed = true;
+        m.parent = "notes";
+        apply(m);
+        QCOMPARE(f.docs.sessionWords(), 1);
+        m.paths = {"notes/one.txt"};
+        m.parent = "manuscript/p/c";
+        apply(m);
+        QCOMPARE(f.docs.sessionWords(), 1);
+        Mutation erase(Action::Remove, {scene});
+        erase.confirmed = true;
+        apply(erase);
+        QCOMPARE(f.docs.sessionWords(), -2);
+        QCOMPARE(Documents(f.files).sessionWords(), 0);
+    }
+    void transitions() {
+        Fixture f("[voice]A🙂[emphasis]é[/emphasis][/voice] B");
+        auto &e = f.e;
+        auto original = f.b->bytes;
+        auto visible = e.view().text;
+        int tried = 0;
+        for (int a = 0; a <= visible.size(); ++a)
+            for (int b = a; b <= visible.size(); ++b) {
+                if (!e.view().boundary(a) || !e.view().boundary(b))
+                    continue;
+                e.range(a, b);
+                QVERIFY(e.replace("["));
+                QCOMPARE(e.view().text, QString(visible).replace(a, b - a, "["));
+                QVERIFY(e.isFormatted());
+                e.history(false);
+                QCOMPARE(f.b->bytes, original);
+                ++tried;
+            }
+        QVERIFY(tried > 16);
+        e.range(0, 0);
+        QVERIFY(e.toggle("voice"));
+        QTest::keyClicks(&e, "word");
+        QVERIFY(f.b->bytes.startsWith("[voice]word[/voice]"));
+        e.history(false);
+        QCOMPARE(f.b->bytes, original);
+        auto revision = f.b->revision;
+        QVERIFY(f.docs.edit(scene, 0, 0, "fresh "));
+        QVERIFY(!e.replace("stale"));
+        QVERIFY(!f.docs.splice(scene, revision, 0, 0, "stale"));
+        QCOMPARE(f.b->bytes, "fresh " + original);
+    }
+    void navigation() {
+        Fixture f(QByteArray("one two three ").repeated(40) + "\nend");
+        auto &e = f.e;
+        e.resize(180, 140);
+        e.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&e));
+        QTest::keyClick(&e, Qt::Key_End);
+        auto pos = e.textCursor().position();
+        QVERIFY(pos > 0 && pos < 560);
+        QTest::keyClick(&e, Qt::Key_Down);
+        QVERIFY(e.textCursor().position() > pos);
+        QTest::keyClick(&e, Qt::Key_Up);
+        QCOMPARE(e.textCursor().position(), pos);
+        QTest::keyClick(&e, Qt::Key_Home);
+        QCOMPARE(e.textCursor().position(), 0);
+        QTest::keyClick(&e, Qt::Key_Down, Qt::ControlModifier);
+        QCOMPARE(e.textCursor().blockNumber(), 1);
+        QTest::keyClick(&e, Qt::Key_Up, Qt::ControlModifier | Qt::ShiftModifier);
+        QVERIFY(e.textCursor().hasSelection());
+        e.resize(450, 200);
+        QVERIFY(!f.b->dirty());
+        e.goTo(1);
+        QTest::keyClick(&e, Qt::Key_Right, Qt::ControlModifier | Qt::ShiftModifier);
+        QVERIFY(e.textCursor().selectedText().contains("one"));
+        e.goTo(1);
+        QTest::keyClick(&e, Qt::Key_Delete, Qt::ControlModifier);
+        QVERIFY(f.b->bytes.startsWith("two"));
+        e.history(false);
+        QVERIFY(!f.b->dirty());
+        Fixture escaped("\\...é");
+        QTest::keyClick(&escaped.e, Qt::Key_Right);
+        QCOMPARE(escaped.e.textCursor().position(), 3);
+        QTest::keyClick(&escaped.e, Qt::Key_Backspace);
+        QCOMPARE(escaped.b->bytes, "é");
+    }
+    void longScene() {
+        auto bytes =
+            "[quote]\n" +
+            QByteArray("word word word word word word word word word word\n\n").repeated(1500) +
+            "end\n[/quote]";
+        Fixture f(bytes);
+        auto &e = f.e;
+        QVERIFY(e.isFormatted());
+        e.resize(600, 380);
+        e.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&e));
+        e.range(1, 1);
+        QElapsedTimer clock;
+        clock.start();
+        for (int i = 0; i < 40; ++i) {
+            QTest::keyClicks(&e, "x");
+            QApplication::processEvents();
+        }
+        qInfo() << "40 keys in 15k-word styled scene (ms)" << clock.elapsed();
+        QCOMPARE(f.b->count(), 15001);
+        Projection fresh;
+        QVERIFY(fresh.parse(f.b->bytes, f.docs.registry));
+        QCOMPARE(e.view().text, fresh.text);
+        QCOMPARE(e.view().spans.first().stop, fresh.spans.first().stop);
+        QCOMPARE(e.view().cells[3].blocks, QStringList{"quote"});
+        e.history(false);
+        QCOMPARE(f.b->bytes, bytes);
+    }
+    void registryAndHistory() {
+        Fixture f("[voice]one[/voice]");
+        auto &e = f.e;
+        put(f.d.filePath(other), "other");
+        f.docs.load(other, f.files.read(other, 100), true);
+        e.moveCursor(QTextCursor::End);
+        QVERIFY(e.replace(" two"));
+        e.remember();
+        e.bind(&f.docs, other, false);
+        QVERIFY(e.replace("more "));
+        QCOMPARE(f.docs.sessionWords(), 2);
+        e.bind(&f.docs, scene, false);
+        e.history(false);
+        QVERIFY(!f.b->dirty());
+        QCOMPARE(f.docs.sessionWords(), 1);
+        put(f.d.filePath("markup.toml"), "[tags]");
+        f.docs.refreshRegistry();
+        e.bind(&f.docs, scene, false);
+        QVERIFY(!e.isFormatted());
+        QCOMPARE(e.toPlainText(), "[voice]one[/voice]");
+        f.docs.load("notes/n", Source{"[voice]one[/voice]", {}}, false);
+        e.bind(&f.docs, "notes/n", false);
+        QVERIFY(!e.isFormatted());
+        QVERIFY(!e.mode(true));
+        QCOMPARE(e.toPlainText(), "[voice]one[/voice]");
+    }
+    void unicodeCli() {
+        QTemporaryDir d;
+        QProcess cli;
+        auto root = d.filePath("sample");
+        cli.start(REAL_CLI, {"init", root});
+        QVERIFY(cli.waitForFinished());
+        QCOMPARE(cli.exitCode(), 0);
+        ProjectFiles files(root);
+        auto first = Catalog(files).firstScene;
+        QByteArray bytes = "can't l’été café élan αβγ 12.34 ███ ... 👋 一二三 ⛄ "
+                           "\n\n[emphasis]te[/emphasis]st \\[literal\\]";
+        put(root + "/" + first, bytes);
+        cli.setWorkingDirectory(root);
+        cli.start(REAL_CLI, {"stats", "--by-scene", "--format", "ndjson"});
+        QVERIFY(cli.waitForFinished());
+        QCOMPARE(cli.exitCode(), 0);
+        for (auto line : cli.readAllStandardOutput().split('\n')) {
+            auto row = QJsonDocument::fromJson(line).object();
+            if (row["kind"] != "scene")
+                continue;
+            QCOMPARE(proseWords(bytes, Documents(files).registry), row["words"].toInt());
+            return;
+        }
+        QFAIL("No scene statistics");
+    }
+    void mapping() {
+        QByteArray original = "[verse]\r\nA🙂[voice]é[/voice] \\[literal\\]\r\nNext\r\n[/verse]";
+        Fixture f(original);
+        auto &e = f.e;
+        QVERIFY(e.isFormatted());
+        QCOMPARE(e.view().text, "A🙂é [literal]\nNext");
+        QCOMPARE(e.view().location(original, 2, 3), 3);
+        QCOMPARE(e.view().location(original, 2, 10), 3);
+        QVERIFY(!e.view().boundary(2));
+        QVERIFY(!e.view().boundary(4));
+        e.range(3, 5);
+        auto fmt = e.textCursor().charFormat();
+        QCOMPARE(fmt.toolTip(), "verse › voice");
+        QVERIFY(!fmt.fontItalic());
+        QVERIFY(fmt.underlineStyle() != QTextCharFormat::NoUnderline);
+        QVERIFY(e.mode(false));
+        QCOMPARE(e.selectedWords(), 1);
+        QVERIFY(e.mode(true));
+        QCOMPARE(e.textCursor().selectedText(), "é");
+        e.goTo(3);
+        QCOMPARE(e.textCursor().blockNumber(), 1);
+        e.resize(220, 190);
+        e.justify(true);
+        QVERIFY(!f.b->dirty());
+        QCOMPARE(f.b->bytes, original);
+        QVERIFY(f.docs.sync(true, cancel).saved.empty());
+    }
+    void malformed() {
+        for (QByteArray data :
+             {"[missing]text[/missing]", "[voice]", "[voice][/voice]", "[voice]a\n \nb[/voice]",
+              "x [pagebreak /]", "[image src=\"assets/images/../a\" alt=\"\" /]",
+              "[quote]\n[pagebreak /]\n[/quote]", "[voice][emphasis]x[/voice][/emphasis]", "bad\\z",
+              "[image src=\"assets/images/a\" alt=\"\" width=\"101%\" /]"}) {
+            Fixture f(data);
+            QVERIFY(!f.e.isFormatted());
+            QCOMPARE(f.e.toPlainText().toUtf8(), data);
+            QVERIFY(!f.e.mode(true));
+            QCOMPARE(f.b->count(), -1);
+            QCOMPARE(f.b->bytes, data);
+        }
+        Fixture f("text ]");
+        f.e.moveCursor(QTextCursor::End);
+        QTest::keyClick(&f.e, Qt::Key_Backspace);
+        QVERIFY(f.e.mode(true));
+        Projection p;
+        QVERIFY(!p.parse(QByteArray(1, char(0xff)), f.docs.registry));
+    }
+    void styles() {
+        Fixture f("[voice]green[/voice] lamp\n\nBlue");
+        auto &e = f.e;
+        e.range(0, 10);
+        QVERIFY(e.toggle("voice"));
+        QCOMPARE(f.b->bytes, "[voice]green lamp[/voice]\n\nBlue");
+        QCOMPARE(f.docs.sessionWords(), 0);
+        e.range(2, 4);
+        QVERIFY(e.toggle("voice"));
+        QCOMPARE(f.b->bytes, "[voice]gr[/voice]ee[voice]n lamp[/voice]\n\nBlue");
+        e.range(1, 8);
+        QVERIFY(e.toggle("emphasis"));
+        QCOMPARE(e.view().text, "green lamp\n\nBlue");
+        e.range(5, 6);
+        QVERIFY(!e.toggle("voice"));
+        e.selectAll();
+        QVERIFY(e.toggle("emphasis"));
+        QVERIFY(f.b->bytes.contains("\n\n[emphasis]Blue"));
+        QCOMPARE(f.docs.sessionWords(), 0);
+        while (!f.b->undo.empty())
+            e.history(false);
+        QVERIFY(!f.b->dirty());
+        e.range(0, 0);
+        QVERIFY(e.replace("!"));
+        QVERIFY(f.b->bytes.startsWith("![voice]"));
+        e.range(3, 3);
+        QVERIFY(e.replace("!"));
+        QVERIFY(f.b->bytes.startsWith("![voice]gr!"));
+        e.range(1, 7);
+        QVERIFY(e.replace(""));
+        QCOMPARE(f.b->bytes, "! lamp\n\nBlue");
+    }
+    void blocks() {
+        Fixture f("One\r\nline\r\n\r\nTwo");
+        auto &e = f.e;
+        e.range(2, 3);
+        QVERIFY(e.toggle("quote"));
+        QCOMPARE(f.b->bytes, "[quote]\r\nOne\r\nline\r\n[/quote]\r\n\r\nTwo");
+        e.range(1, 1);
+        QVERIFY(e.toggle("verse"));
+        QCOMPARE(e.view().cells[1].blocks, QStringList({"quote", "verse"}));
+        e.range(1, 1);
+        QVERIFY(e.toggle("verse"));
+        e.range(1, 1);
+        QVERIFY(e.toggle("quote"));
+        QVERIFY(!f.b->dirty());
+        Fixture split("[voice]ab[/voice]");
+        split.e.range(1, 1);
+        QTest::keyClick(&split.e, Qt::Key_Return);
+        QCOMPARE(split.e.view().text, "a\nb");
+        QTest::keyClick(&split.e, Qt::Key_Return);
+        QCOMPARE(split.b->bytes, "[voice]a[/voice]\n\n[voice]b[/voice]");
+    }
+    void typing() {
+        Fixture f("Start");
+        auto &e = f.e;
+        e.moveCursor(QTextCursor::End);
+        QTest::keyClicks(&e, " [tag]");
+        QCOMPARE(f.b->bytes, "Start \\[tag\\]");
+        QCOMPARE(f.b->undo.size(), 1);
+        e.history(false);
+        QVERIFY(!f.b->dirty());
+        e.history(true);
+        QInputMethodEvent ime;
+        ime.setCommitString("漢🙂");
+        QApplication::sendEvent(&e, &ime);
+        QCOMPARE(e.view().text, "Start [tag]漢🙂");
+        QTest::keyClick(&e, Qt::Key_Backspace);
+        QCOMPARE(e.view().text, "Start [tag]漢");
+        QVERIFY(e.toggle("voice"));
+        QVERIFY(!f.b->bytes.contains("[voice]"));
+        QTest::keyClicks(&e, "X");
+        QVERIFY(f.b->bytes.endsWith("[voice]X[/voice]"));
+        QVERIFY(f.docs.sync(true, cancel).ok());
+        QTest::keyClicks(&e, " word");
+        e.history(false);
+        QVERIFY(!f.b->dirty());
+    }
+    void clipboard() {
+        Fixture f("[voice]hi there[/voice]");
+        auto &e = f.e;
+        e.range(0, 2);
+        QScopedPointer<QMimeData> data(e.createMimeDataFromSelection());
+        QCOMPARE(data->text(), "hi");
+        QVERIFY(data->hasFormat(mime));
+        e.moveCursor(QTextCursor::End);
+        QVERIFY(e.pasteData(*data));
+        QCOMPARE(f.b->bytes, "[voice]hi there[/voice][voice]hi[/voice]");
+        QMimeData bad;
+        bad.setText("[voice]\\");
+        bad.setHtml("<i>extra</i>");
+        bad.setData(mime, "{}");
+        QVERIFY(e.pasteData(bad));
+        QVERIFY(f.b->bytes.endsWith("\\[voice\\]\\\\"));
+        bad.setData(mime, R"({"v":1,"source":"[unknown]a[/unknown]"})");
+        QTimer::singleShot(20, [] {
+            auto box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget());
+            if (box)
+                box->button(QMessageBox::Yes)->click();
+        });
+        QVERIFY(e.pasteData(bad));
+        QVERIFY(f.b->bytes.endsWith("\\[voice\\]\\\\"));
+        if (!qEnvironmentVariableIsSet("RUSTAAJA_TEST_NO_SEAT")) {
+            e.range(0, 2);
+            auto before = f.b->bytes;
+            e.cut();
+            QVERIFY(f.b->bytes != before);
+            QCOMPARE(QApplication::clipboard()->text(), "hi");
+            e.history(false);
+            QCOMPARE(f.b->bytes, before);
+        }
+    }
+    void markers() {
+        Fixture f("[image alt=\"hidden ] prose\"\n src=\"assets/images/x.png\" width=\"80%\" "
+                  "/]\n[pagebreak /]\nAfter");
+        auto &e = f.e;
+        QVERIFY(e.isFormatted());
+        QCOMPARE(f.b->count(), 1);
+        e.range(0, 1);
+        QScopedPointer<QMimeData> data(e.createMimeDataFromSelection());
+        QVERIFY(data->text().isEmpty());
+        QVERIFY(data->hasFormat(mime));
+        QVERIFY(!e.pasteData(*data));
+        QVERIFY(!f.b->dirty());
+        QVERIFY(e.replace({}));
+        QVERIFY(!f.b->bytes.contains("alt="));
+        e.history(false);
+        QVERIFY(!f.b->dirty());
+        e.moveCursor(QTextCursor::End);
+        e.pageBreak();
+        QVERIFY(f.b->bytes.endsWith("[pagebreak /]"));
+        QCOMPARE(f.docs.sessionWords(), 0);
+    }
+    void session() {
+        Fixture f("One [voice]tw[/voice]o");
+        auto &e = f.e;
+        QCOMPARE(f.b->count(), 2);
+        e.moveCursor(QTextCursor::End);
+        QVERIFY(e.replace(" three"));
+        QCOMPARE(f.docs.sessionWords(), 1);
+        QVERIFY(f.docs.sync(true, cancel).ok());
+        QCOMPARE(f.docs.sessionWords(), 1);
+        e.history(false);
+        QCOMPARE(f.docs.sessionWords(), 0);
+        e.history(true);
+        QCOMPARE(f.docs.sessionWords(), 1);
+        e.selectAll();
+        QVERIFY(e.replace("One"));
+        QCOMPARE(f.docs.sessionWords(), -1);
+        QVERIFY(e.mode(false));
+        e.moveCursor(QTextCursor::End);
+        QTest::keyClicks(&e, "[");
+        QCOMPARE(f.docs.sessionWords(), -1);
+        QVERIFY(f.docs.uncertain());
+        QVERIFY(f.docs.sync(true, cancel).ok());
+        QTest::keyClick(&e, Qt::Key_Backspace);
+        QTest::keyClicks(&e, " other");
+        QCOMPARE(f.docs.sessionWords(), 0);
+        QVERIFY(!f.docs.uncertain());
+        put(f.d.filePath(scene), "External changes to file");
+        QVERIFY(f.docs.sync(false, [](auto &, auto &) { return Decision::Discard; }).ok());
+        QCOMPARE(f.docs.sessionWords(), -1);
+    }
+    void tree() {
+        Fixture f("[voice]One[/voice] two");
+        put(f.d.filePath(other), "Another");
+        put(f.d.filePath("manuscript/p/c/excluded.txt"), "excluded");
+        put(f.d.filePath("structure.toml"),
+            "[[parts]]\ndirectory='p'\ntitle='P'\n[[parts.chapters]]\ndirectory='c'\nscenes=['one."
+            "txt','two.txt',{file='excluded.txt',enabled=false}]");
+        put(f.d.filePath("book.toml"),
+            "schema_version=1\n[book]\ntitle='T'\nauthor='A'\nlanguage='en'");
+        Preview preview;
+        Browser browser(f.d.path(), &preview);
+        auto tree = browser.view();
+        auto item = tree->currentIndex();
+        tree->selectionModel()->select(item.parent(), QItemSelectionModel::Select);
+        auto label = browser.findChild<QLabel *>("activeWords");
+        QVERIFY(label);
+        QTRY_COMPARE(label->text(), "3 active words");
+        QVERIFY(preview.source->replace("Extra "));
+        browser.updateSelectionCount();
+        QCOMPARE(label->text(), "4 active words");
+        put(f.d.filePath(other), "[missing]");
+        browser.reload();
+        browser.updateSelectionCount();
+        QTRY_VERIFY(label->text().contains("incomplete"));
+    }
+    void comparison() {
+        QDir root(EXAMPLES "/wanderers-journal-2");
+        ProjectFiles files(root.canonicalPath());
+        Documents docs(files);
+        QProcess cli;
+        cli.setWorkingDirectory(root.canonicalPath());
+        cli.start(REAL_CLI, {"stats", "--by-scene", "--format", "ndjson"});
+        QVERIFY(cli.waitForFinished());
+        QCOMPARE(cli.exitCode(), 0);
+        Editor e;
+        int seen = 0;
+        for (auto line : cli.readAllStandardOutput().split('\n')) {
+            auto row = QJsonDocument::fromJson(line).object();
+            if (row["kind"] != "scene")
+                continue;
+            auto path = row["path"].toString();
+            auto src = files.read(path, 8388608);
+            auto &b = docs.load(path, src, true);
+            e.bind(&docs, path, false);
+            QVERIFY2(e.isFormatted(), qPrintable(path));
+            QCOMPARE(b.count(), row["words"].toInt());
+            QVERIFY(e.mode(false));
+            QVERIFY(e.mode(true));
+            QCOMPARE(b.bytes, src.bytes);
+            ++seen;
+        }
+        QCOMPARE(seen, 60);
+    }
+};
+int main(int argc, char **argv) {
+    QTemporaryDir profile;
+    if (!profile.isValid())
+        return 2;
+    qputenv("XDG_CONFIG_HOME", profile.path().toUtf8());
+    if (!qEnvironmentVariableIsSet("QT_QPA_PLATFORM"))
+        qputenv("QT_QPA_PLATFORM", "offscreen");
+    QApplication app(argc, argv);
+    app.setOrganizationName("rustaaja");
+    app.setApplicationName("rustaaja");
+    app.setStyle("Fusion");
+    SemanticTest suite;
+    return QTest::qExec(&suite, argc, argv);
+}
+#include "semantic.moc"

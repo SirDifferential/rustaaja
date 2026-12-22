@@ -54,9 +54,8 @@ void Window::setupEditor(QMenu *file) {
     editMenu->addAction("&Go to line…", QKeySequence("Ctrl+G"), this, [this, editor] {
         auto e = editor();
         bool ok = false;
-        int line = QInputDialog::getInt(this, "Go to line", "Source line",
-                                        e->textCursor().blockNumber() + 1, 1,
-                                        e->document()->blockCount(), 1, &ok);
+        int line = QInputDialog::getInt(this, "Go to line", "Source line", e->sourceLine(), 1,
+                                        e->lineCount(), 1, &ok);
         if (ok)
             e->goTo(line);
     });
@@ -136,19 +135,27 @@ void Window::updateCounts() {
     editMenu->setEnabled(b != nullptr);
     QString text;
     if (b) {
-        int count = words(e->document()->toRawText());
-        auto cursor = e->textCursor();
-        text = cursor.hasSelection()
-                   ? QString("%1 of %2 words selected").arg(words(cursor.selectedText())).arg(count)
-                   : QString("%1 words").arg(count);
-        text = (e->isReadOnly() ? "Read only · " : "Raw · ") + text + "   ·   ";
+        auto n = b->count();
+        if (n < 0)
+            text = "Words unavailable";
+        else if (e->textCursor().hasSelection())
+            text = QString("%1 of %2 words selected").arg(e->selectedWords()).arg(n);
+        else
+            text = QString("%1 words").arg(n);
+        text = (e->isReadOnly()    ? "Read only · "
+                : e->isFormatted() ? "Formatted · "
+                                   : "Raw · ") +
+               text + "   ·   ";
         browser->updateSizes();
     }
+    browser->updateSelectionCount();
     auto delta = browser->documents.sessionWords();
-    counts->setText(text +
-                    QString("≈ %1%2 words this session").arg(delta > 0 ? "+" : "").arg(delta));
-    counts->setToolTip("Approximate raw counts include markup. Session changes count registered "
-                       "prose and dedication only.");
+    auto pending = browser->documents.uncertain();
+    counts->setText(text + QString("%1%2%3 words this session")
+                               .arg(pending ? "≈ " : "", delta > 0 ? "+" : "")
+                               .arg(delta));
+    counts->setToolTip("Registered scenes and dedication contribute to the session. Invalid markup "
+                       "keeps the last known change.");
 }
 void Window::updateTime() {
     if (browser->locked) {

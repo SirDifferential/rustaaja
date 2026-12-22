@@ -29,6 +29,7 @@ struct MutationResult {
     QString error;
     QStringList selected;
     QMap<QString, QString> moved;
+    bool countUnknown = false;
     bool manifestChanged = false, committed = false, unsafe = false;
     qint64 deletedWords = 0;
 };

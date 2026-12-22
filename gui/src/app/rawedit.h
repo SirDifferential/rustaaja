@@ -1,12 +1,41 @@
 #pragma once
 #include "project/documents.h"
 #include <QTextEdit>
+#include <QTextObjectInterface>
+class QSyntaxHighlighter;
 namespace rustaaja {
+class Marker final : public QObject, public QTextObjectInterface {
+    Q_OBJECT
+    Q_INTERFACES(QTextObjectInterface)
+  public:
+    using QObject::QObject;
+    QSizeF intrinsicSize(QTextDocument *, int, const QTextFormat &) override;
+    void drawObject(QPainter *, const QRectF &, QTextDocument *, int, const QTextFormat &) override;
+};
+
 class RawEdit : public QTextEdit {
     Q_OBJECT
     Documents *store = nullptr;
     QString path;
     bool replacing = false, typing = false;
+    QSyntaxHighlighter *highlight;
+    Projection map;
+    quint64 generation = 0;
+    bool formatted = false;
+    QString pending, continuation;
+    Buffer *buffer() const { return store ? store->find(path) : nullptr; }
+    void decorate(int from, int to);
+    void showProjection(int anchor, int cursor);
+    void select(int from, int to);
+    bool safeSelection(int a, int b);
+    bool refuse(QString why);
+    bool commit(int at, int end, const QByteArray &bytes, int cursor, const QString &expected,
+                bool group = false);
+    bool edit(const Projection &insert, const QByteArray &bytes, bool typing);
+    bool blockStyle(const QString &tag);
+    QMimeData *semanticCopy() const;
+    void semanticKey(QKeyEvent *event);
+    void inputMethodEvent(QInputMethodEvent *event) override;
     void change(int pos, int removed, int added);
     void render();
     void keyPressEvent(QKeyEvent *event) override;
@@ -21,12 +50,29 @@ class RawEdit : public QTextEdit {
   public:
     RawEdit();
     void remember();
+    bool isProse() const { return buffer() && buffer()->manuscript; }
+    Registry registry() const { return buffer() ? buffer()->registry : Registry{}; }
+    void pageBreak();
+    void directiveProperties();
+    bool isFormatted() const { return formatted; }
+    bool mode(bool useFormatted);
+    bool replace(QString value, bool typing = false);
+    bool toggle(const QString &tag);
+    void cut();
+    void copy();
+    void copyVisible(bool cut = false);
+    bool pasteData(const QMimeData &data);
+    int selectedWords() const;
+    int lineCount() const;
+    int sourceLine() const;
+    const Projection &view() const { return map; }
     void bind(Documents *documents, const QString &name, bool locked);
     void history(bool redo);
     void goTo(int line);
     void justify(bool enabled);
     QString filename() const { return path; }
   signals:
+    void modeChanged(QString reason);
     void edited();
     void saveRequested();
     void refused(QString reason);

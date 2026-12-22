@@ -1,10 +1,10 @@
 # rustaaja GUI
 
-The Linux desktop executable `rustaaja` opens each book in its own process. You can create a project, organize chapters and scenes, edit raw UTF-8 scenes, notes and configuration, and view artwork. **Changes save automatically**, including when you close the window. Use a copy of the example book if you want to experiment. The [editor experiment](#try-the-editor-experiment) runs separately.
+The Linux desktop executable `rustaaja` opens each book in its own process. You can create a project, organize chapters and scenes, write in formatted or raw mode, edit notes and configuration, and view artwork. **Changes save automatically**, including when you close the window. Use a copy of the example book if you want to experiment. The [editor experiment](#try-the-editor-experiment) runs separately.
 
 ## Build and run
 
-Install the [CLI build dependencies](../README.md#build-and-run-on-linux), a C++20 compiler, CMake 3.22+, Ninja, Qt 6.4+ Widgets, Network and Test, and toml++ 3.4+. On Debian the additional development packages are `g++ cmake ninja-build qt6-base-dev libtomlplusplus-dev`. Use `qt6-wayland` for native Wayland sessions.
+Install the [CLI build dependencies](../README.md#build-and-run-on-linux), a C++20 compiler, CMake 3.22+, Ninja, Qt 6.4+ Widgets, Network, Concurrent and Test, toml++ 3.4+ and GNU libunistring headers. On Debian the additional development packages are `g++ cmake ninja-build qt6-base-dev libtomlplusplus-dev libunistring-dev`. Use `qt6-wayland` for native Wayland sessions.
 
 From the repository root run
 
@@ -32,7 +32,7 @@ The tree shows published headings above real folder names. Hover for the project
 
 Click a file or press Enter to view it. Use Ctrl+click to select individual items or Shift+click for a range without switching the file on display. The window remembers the open file, selection and expanded folders locally. The window watches for external changes. **Check again** retries the disk and compiler checks.
 
-Text opens as literal source, including markup. Assets stay read-only. PNG and JPEG images fit the available area. Unsupported files show their path, size and an explanation. If a configuration file is broken, open it in the tree to inspect the raw source. A missing compiler or failed check still allows local browsing. See the [GUI-04 report](../docs/gui/implementation/04-browser.md) for safety limits and verification.
+Assets stay read-only. PNG and JPEG images fit the available area. Unsupported files show their path, size and an explanation. If a configuration file is broken, open it in the tree to inspect the raw source. A missing compiler or failed check still allows local browsing. See the [GUI-04 report](../docs/gui/implementation/04-browser.md) for safety limits and verification.
 
 ## Organize a book
 
@@ -51,13 +51,21 @@ Keep backups. Multi-file changes can be interrupted by a crash. If rollback or d
 
 ## Edit and save
 
-Click in the text to edit. Use **Ctrl+G** to jump to a source line. Home and End follow wrapped lines. Ctrl+Up and Ctrl+Down move between source lines. Paste inserts plain text, including any markup you paste. The editor accepts temporarily invalid markup and TOML, so check the saved project with the compiler before publishing.
+Registered scenes and the dedication open in **formatted mode**. The colours show the project’s semantic styles. Hover over a highlight to see its enclosing styles. The editor keeps the same writing font throughout. Export profiles control the published appearance.
+
+- Choose **Style** to apply a named style. Inline styles work on selected text or the next typing at the cursor. Paragraph styles expand to whole paragraphs. Applying the same style to fully styled text removes it. **Ctrl+I** and **Ctrl+B** use `emphasis` and `strong` if defined as inline styles.
+- **Show source** reveals the exact markup. **Show formatted** returns to the prose view. If the editor cannot safely interpret a scene, it opens the source with a reason. Correct the source and retry. Notes, configuration and unregistered files stay in source mode.
+- In formatted mode, typing or pasting `[voice]` produces literal brackets. Copying formatted text within rustaaja also carries its style information. If a destination lacks a style or referenced image, you can paste the available plain text instead. Images are never copied between projects automatically. In raw mode you can type or paste actual markup.
+- Images and page breaks appear as labelled markers. Select a marker and press Delete to remove it, or use **Style → Directive properties** to edit the single directive. **Style → Insert page break** adds a break. Use raw mode for changes across incompatible block boundaries.
+- **Ctrl+G** jumps to a source line. A hidden delimiter maps to nearby visible prose. Home and End follow wrapped lines. Ctrl+Up and Ctrl+Down move between actual lines. Hold Shift to extend the selection.
 
 **Ctrl+S** saves all changed files in the window. The title ends in an asterisk while any file has unsaved edits. Each file keeps its own cursor, scroll position and undo history as you switch between scenes. The defaults are 120 seconds between autosaves, 10,000 undo steps per file and approximately 256 MiB of undo data per project.
 
 External changes reload clean files. For an unsaved file, choose whether to overwrite the changed file, reload from disk or cancel and keep editing. If the file disappeared, you can recreate it at the original path or discard the edits. Successful saves of other files remain in place. If a save fails during close, **Cancel** returns to the editor. **Close anyway** discards every remaining unsaved change. There is no crash recovery.
 
-The status bar shows an approximate raw word count, the session change in registered prose and the project's total open time. Markup can affect these preliminary counts. The timer includes idle and minimized time. It writes `.rustaaja-gui/stats.toml` every two minutes and on normal close, even if you only read the book. Add `.rustaaja-gui/` to your project's ignore file to keep these statistics local. The application leaves ignore rules alone.
+The status bar counts visible prose and any text selection. Selecting folders and scenes in the tree counts each active scene once. The tree indicates pending or incomplete counts. The signed session change includes writing in disabled scenes and the dedication. Styling, moving files, external reloads and editing notes have no effect. Deleting a registered scene subtracts its words. Invalid markup can leave counts unavailable or approximate until repaired. See the [semantic editor report](../docs/gui/implementation/07-semantic.md).
+
+The timer includes idle and minimized time. It writes `.rustaaja-gui/stats.toml` every two minutes and on normal close, even if you only read the book. Add `.rustaaja-gui/` to your project's ignore file to keep these statistics local. The application leaves ignore rules alone.
 
 See the [GUI-05 report](../docs/gui/implementation/05-editing.md) for safety limits and verification.
 

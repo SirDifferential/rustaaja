@@ -3,6 +3,7 @@
 #include <QCryptographicHash>
 #include <QDrag>
 #include <QDropEvent>
+#include <QFutureWatcher>
 #include <QHeaderView>
 #include <QLabel>
 #include <QMimeData>
@@ -10,6 +11,7 @@
 #include <QSettings>
 #include <QTimer>
 #include <QVBoxLayout>
+#include <QtConcurrentRun>
 
 namespace rustaaja {
 namespace {
@@ -120,6 +122,12 @@ Browser::Browser(const QString &root, Preview *viewer)
                         "QTreeView::item:hover:!selected {background:#26362e;}");
     tree->setAccessibleName("Project files");
     layout->addWidget(tree, 1);
+    selectedWords = new QLabel;
+    selectedWords->setObjectName("activeWords");
+    selectedWords->hide();
+    layout->addWidget(selectedWords);
+    connect(tree->selectionModel(), &QItemSelectionModel::selectionChanged, this,
+            [this] { QTimer::singleShot(0, this, &Browser::updateSelectionCount); });
     connect(tree, &QTreeView::clicked, this, [this](const QModelIndex &index) {
         if (!(QApplication::keyboardModifiers() & (Qt::ControlModifier | Qt::ShiftModifier)))
             open(index);
@@ -193,6 +201,12 @@ void Browser::open(const QModelIndex &index) {
     auto pending = documents.find(path);
     if (entry.type == Entry::Directory && !(pending && pending->dirty()))
         return;
+    if (current == "markup.toml") {
+        auto prior = documents.registry;
+        documents.refreshRegistry();
+        if (prior != documents.registry)
+            cached.clear();
+    }
     current = path;
     bool scene = (known && lastRegistered.value(path).scene) || path == "dedication.txt";
     bool allowed = path == "book.toml" || path == "structure.toml" || path == "markup.toml" ||
@@ -218,6 +232,10 @@ void Browser::save() const {
     store.setValue("scroll", tree->verticalScrollBar()->value());
 }
 void Browser::reload() {
+    auto prior = documents.registry;
+    documents.refreshRegistry();
+    if (prior != documents.registry)
+        cached.clear();
     if (!items.isEmpty())
         save();
     Catalog book(files);
@@ -345,5 +363,84 @@ void Browser::refreshStructure(const MutationResult &result, bool created) {
     reload();
     if (tree->currentIndex().isValid())
         tree->scrollTo(tree->currentIndex());
+}
+} // namespace rustaaja
+namespace rustaaja {
+void Browser::updateSelectionCount() {
+    auto paths = selection();
+    if (paths.empty() || (paths.size() == 1 && paths.first() == current)) {
+        selectedWords->hide();
+        return;
+    }
+    selectedWords->show();
+    if (!known || !documents.registry.error.isEmpty()) {
+        selectedWords->setText("Active words unavailable");
+        return;
+    }
+    QSet<QString> selected(paths.begin(), paths.end());
+    QStringList missing;
+    qint64 total = 0;
+    bool unknown = false;
+    // Count each active leaf once, even if several ancestors were selected.
+    for (auto i = lastRegistered.cbegin(); i != lastRegistered.cend(); ++i) {
+        if (!i->active || !i->scene)
+            continue;
+        auto path = i.key();
+        auto parent = parentPath(path);
+        if (!selected.contains(path) && !selected.contains(parent) &&
+            !selected.contains(parentPath(parent)) && !selected.contains(path.section('/', 0, 0)))
+            continue;
+        auto b = documents.find(path);
+        auto entry = inventory.entries.value(path);
+        int n = -1;
+        if (b && b->manuscript && (b->dirty() || b->saved.stamp == entry.stamp))
+            n = b->count();
+        else if (entry.type == Entry::File) {
+            if (!cached.contains(path) || cached[path].first != entry) {
+                missing << path;
+                continue;
+            }
+            n = cached[path].second;
+        }
+        if (n < 0)
+            unknown = true;
+        else
+            total += n;
+    }
+    selectedWords->setText(QString("%1 active words%2")
+                               .arg(total)
+                               .arg(!missing.empty() ? " · counting…"
+                                    : unknown        ? " · incomplete"
+                                                     : ""));
+    if (missing.empty() || counting)
+        return;
+    counting = true;
+    auto task = new QFutureWatcher<QMap<QString, int>>(this);
+    auto registry = documents.registry;
+    auto entries = inventory.entries;
+    connect(task, &QFutureWatcherBase::finished, this, [this, task, entries, registry] {
+        counting = false;
+        if (registry == documents.registry) {
+            auto result = task->result();
+            for (auto i = result.cbegin(); i != result.cend(); ++i)
+                if (entries.value(i.key()) == inventory.entries.value(i.key()))
+                    cached[i.key()] = {entries.value(i.key()), i.value()};
+        }
+        task->deleteLater();
+        updateSelectionCount();
+    });
+    task->setFuture(
+        QtConcurrent::run([root = files.path(), entries, registry, paths = missing.mid(0, 16)] {
+            ProjectFiles disk(root);
+            QMap<QString, int> result;
+            for (auto &path : paths) {
+                auto src = disk.read(path, 8388608);
+                result[path] =
+                    src.error.isEmpty() && !src.missing && src.stamp == entries.value(path).stamp
+                        ? proseWords(src.bytes, registry)
+                        : -1;
+            }
+            return result;
+        }));
 }
 } // namespace rustaaja
