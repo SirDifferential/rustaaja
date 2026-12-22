@@ -49,7 +49,12 @@ fn run(t: &Temp, args: &[&str], code: i32) -> Vec<Value> {
         match e["event"].as_str().unwrap() {
             "operation_started" => {
                 assert_eq!(i, 0);
-                assert_eq!(e["target"], json!(args.get(1)));
+                let target = if args[0] == "build" {
+                    args.get(1)
+                } else {
+                    None
+                };
+                assert_eq!(e["target"], json!(target));
             }
             "phase_started" => assert!(phase.replace(&e["phase"]).is_none()),
             "phase_finished" => {
@@ -70,6 +75,10 @@ fn run(t: &Temp, args: &[&str], code: i32) -> Vec<Value> {
                         && e.get("span").is_some()
                 );
             }
+            "tree_node" => {
+                assert!(e["enabled"].is_boolean() && e["effective_enabled"].is_boolean())
+            }
+            "stats_row" => assert!(e["words"].is_u64()),
             "artifact" => {
                 assert!(e["partial"].is_boolean() && e["export_profile"].is_string());
                 assert!(t.0.join(e["path"].as_str().unwrap()).is_file());
@@ -351,4 +360,68 @@ fn same_source_uses_only_the_chosen_physical_image_in_each_format() {
         && e["file"] == "assets/images/ebook.jpg"
         && e["message"].as_str().unwrap().contains(original)));
     assert_eq!(snapshot(&t.0.join("build")), good);
+}
+
+// These are real producer snapshots for replay by the future GUI client.
+// Compare JSON values so object key order is immaterial.
+#[test]
+fn cli_v1_replay_streams() {
+    let t = Temp::starter("First scene.");
+    let first = "manuscript/part-one/chapter-one/scene-one.txt";
+    let second = "manuscript/part-one/chapter-one/café two.txt";
+    fs::create_dir(t.0.join("manuscript/part-one/draft")).unwrap();
+    t.write("manuscript/part-one/draft/draft.txt", "[unknown]");
+    t.write("manuscript/part-one/chapter-one/extra.txt", "[unknown]");
+    t.write(second, "Second scene.");
+    t.write(
+        "structure.toml",
+        r#"[[parts]]
+directory="part-one"
+title="Harbor"
+[[parts.chapters]]
+directory="chapter-one"
+scenes=["scene-one.txt","café two.txt"]
+[[parts.chapters]]
+directory="draft"
+enabled=false
+scenes=["draft.txt"]
+"#,
+    );
+    let check = |args: &[&str], code, capture: &str| {
+        assert!(capture.ends_with('\n'));
+        let expected: Vec<Value> = capture
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect();
+        assert_eq!(run(&t, args, code), expected, "{args:?}");
+    };
+    check(&["tree"], 0, include_str!("fixtures/cli-v1/tree.ndjson"));
+    check(
+        &["stats", "--by-scene"],
+        0,
+        include_str!("fixtures/cli-v1/stats.ndjson"),
+    );
+    check(
+        &["build", "odt", "--export-profile", "odt", "--strict"],
+        0,
+        include_str!("fixtures/cli-v1/full.ndjson"),
+    );
+    let excerpt = ["build", "odt", "--scene", second];
+    check(&excerpt, 0, include_str!("fixtures/cli-v1/partial.ndjson"));
+    let profile = ["validate", "--export-profile", "odt", "--strict"];
+    run(&t, &profile, 0);
+    t.write(first, "é🦀[emphasis] [/emphasis]end");
+    check(&profile, 1, include_str!("fixtures/cli-v1/strict.ndjson"));
+    // The tree is still valid, but the prior validation no longer applies.
+    check(&["tree"], 0, include_str!("fixtures/cli-v1/tree.ndjson"));
+    let before = snapshot(&t.0.join("build"));
+    t.write(first, "[unknown]");
+    let failed = run(&t, &excerpt, 1);
+    assert!(
+        failed
+            .iter()
+            .any(|e| e["file"] == first && e["code"] == "E0202")
+    );
+    assert!(!failed.iter().any(|e| e["event"] == "artifact"));
+    assert_eq!(snapshot(&t.0.join("build")), before);
 }

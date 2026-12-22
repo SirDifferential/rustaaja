@@ -1,0 +1,18 @@
+{"command":"build","event":"operation_started","project":".","seq":1,"target":"odt","v":1}
+{"command":"build","event":"phase_started","phase":"load","seq":2,"v":1}
+{"command":"build","event":"phase_finished","phase":"load","seq":3,"success":true,"v":1}
+{"command":"build","event":"phase_started","phase":"parse","seq":4,"v":1}
+{"code":"I0102","command":"build","event":"diagnostic","file":"manuscript/part-one/draft","message":"disabled chapter","seq":5,"severity":"info","span":null,"v":1}
+{"command":"build","event":"excluded","kind":"scene","path":"manuscript/part-one/chapter-one/extra.txt","seq":6,"v":1}
+{"code":"I0101","command":"build","event":"diagnostic","file":"manuscript/part-one/chapter-one/extra.txt","message":"excluded scene","seq":7,"severity":"info","span":null,"v":1}
+{"command":"build","event":"phase_finished","phase":"parse","seq":8,"success":true,"v":1}
+{"command":"build","event":"phase_started","phase":"resolve","seq":9,"v":1}
+{"command":"build","event":"phase_finished","phase":"resolve","seq":10,"success":true,"v":1}
+{"command":"build","event":"phase_started","phase":"export_odt","seq":11,"v":1}
+{"command":"build","event":"phase_finished","phase":"export_odt","seq":12,"success":true,"v":1}
+{"command":"build","event":"phase_started","phase":"verify","seq":13,"v":1}
+{"command":"build","event":"phase_finished","phase":"verify","seq":14,"success":true,"v":1}
+{"command":"build","event":"phase_started","phase":"publish","seq":15,"v":1}
+{"command":"build","event":"phase_finished","phase":"publish","seq":16,"success":true,"v":1}
+{"command":"build","event":"artifact","export_profile":"odt","partial":false,"path":"build/odt.odt","seq":17,"target":"odt","v":1}
+{"command":"build","errors":0,"event":"operation_finished","exit_code":0,"infos":2,"seq":18,"success":true,"v":1,"warnings":0}

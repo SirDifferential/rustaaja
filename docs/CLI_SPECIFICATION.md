@@ -27,7 +27,7 @@ With `--strict`, warnings fail validation and block publication. For example, `[
 
 ## Selecting content
 
-Use one selection kind per build. Repeat a path option to combine selections. Paths must match active narrative paths exactly. A disabled path fails the entire request with `E0401`, even alongside a valid path. The compiler removes duplicates and keeps book order.
+Use one selection kind per build. Repeat a path option to combine selections. Paths must match active narrative paths exactly. A disabled path fails the entire request with `E0401`, even alongside a valid path. The compiler removes duplicates and keeps book order. For very long lists, deduplicate before launch. The OS may reject oversized argument lists before the compiler starts. Use complete chapters or parts when they select exactly the same scenes. See [process limits](NDJSON_PROTOCOL.md#process-and-publication).
 
 ```sh
 rustaaja-cli build odt --chapters 1-2

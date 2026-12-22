@@ -18,6 +18,12 @@
 !/tests/**/*.rs
 
 !/tests/fixtures/proof.png
+# Synthetic protocol captures only. Keep author operation logs private.
+!/tests/fixtures/cli-v1/tree.ndjson
+!/tests/fixtures/cli-v1/stats.ndjson
+!/tests/fixtures/cli-v1/strict.ndjson
+!/tests/fixtures/cli-v1/full.ndjson
+!/tests/fixtures/cli-v1/partial.ndjson
 
 # User documentation and engineering decisions
 !/docs/

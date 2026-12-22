@@ -1,0 +1,15 @@
+{"command":"tree","event":"operation_started","project":".","seq":1,"target":null,"v":1}
+{"command":"tree","event":"phase_started","phase":"load","seq":2,"v":1}
+{"command":"tree","event":"phase_finished","phase":"load","seq":3,"success":true,"v":1}
+{"command":"tree","event":"phase_started","phase":"validate","seq":4,"v":1}
+{"command":"tree","effective_enabled":true,"enabled":true,"event":"tree_node","kind":"part","label":"Harbor","number":null,"parent":null,"path":"manuscript/part-one","seq":5,"v":1}
+{"command":"tree","effective_enabled":true,"enabled":true,"event":"tree_node","kind":"chapter","label":"Chapter 1","number":1,"parent":"manuscript/part-one","path":"manuscript/part-one/chapter-one","seq":6,"v":1}
+{"command":"tree","effective_enabled":true,"enabled":true,"event":"tree_node","kind":"scene","label":"scene-one.txt","number":null,"parent":"manuscript/part-one/chapter-one","path":"manuscript/part-one/chapter-one/scene-one.txt","seq":7,"v":1}
+{"command":"tree","effective_enabled":true,"enabled":true,"event":"tree_node","kind":"scene","label":"café two.txt","number":null,"parent":"manuscript/part-one/chapter-one","path":"manuscript/part-one/chapter-one/café two.txt","seq":8,"v":1}
+{"command":"tree","effective_enabled":false,"enabled":false,"event":"tree_node","kind":"chapter","label":"draft","number":null,"parent":"manuscript/part-one","path":"manuscript/part-one/draft","seq":9,"v":1}
+{"command":"tree","effective_enabled":false,"enabled":true,"event":"tree_node","kind":"scene","label":"draft.txt","number":null,"parent":"manuscript/part-one/draft","path":"manuscript/part-one/draft/draft.txt","seq":10,"v":1}
+{"code":"I0102","command":"tree","event":"diagnostic","file":"manuscript/part-one/draft","message":"disabled chapter","seq":11,"severity":"info","span":null,"v":1}
+{"command":"tree","event":"excluded","kind":"scene","path":"manuscript/part-one/chapter-one/extra.txt","seq":12,"v":1}
+{"code":"I0101","command":"tree","event":"diagnostic","file":"manuscript/part-one/chapter-one/extra.txt","message":"excluded scene","seq":13,"severity":"info","span":null,"v":1}
+{"backmatter":0,"chapters":2,"command":"tree","event":"phase_finished","excluded":1,"parts":1,"phase":"validate","profiles":0,"scenes":3,"scope":"structure","seq":14,"success":true,"v":1}
+{"command":"tree","errors":0,"event":"operation_finished","exit_code":0,"infos":2,"seq":15,"success":true,"v":1,"warnings":0}

@@ -1,0 +1,12 @@
+{"command":"validate","event":"operation_started","project":".","seq":1,"target":null,"v":1}
+{"command":"validate","event":"phase_started","phase":"load","seq":2,"v":1}
+{"command":"validate","event":"phase_finished","phase":"load","seq":3,"success":true,"v":1}
+{"command":"validate","event":"phase_started","phase":"parse","seq":4,"v":1}
+{"code":"W0202","command":"validate","event":"diagnostic","file":"manuscript/part-one/chapter-one/scene-one.txt","message":"[emphasis] contains only whitespace","seq":5,"severity":"warning","span":{"end_byte":16,"end_column":13,"end_line":1,"start_byte":6,"start_column":3,"start_line":1},"v":1}
+{"command":"validate","event":"phase_finished","phase":"parse","seq":6,"success":false,"v":1}
+{"command":"validate","event":"phase_started","phase":"validate","seq":7,"v":1}
+{"code":"I0102","command":"validate","event":"diagnostic","file":"manuscript/part-one/draft","message":"disabled chapter","seq":8,"severity":"info","span":null,"v":1}
+{"command":"validate","event":"excluded","kind":"scene","path":"manuscript/part-one/chapter-one/extra.txt","seq":9,"v":1}
+{"code":"I0101","command":"validate","event":"diagnostic","file":"manuscript/part-one/chapter-one/extra.txt","message":"excluded scene","seq":10,"severity":"info","span":null,"v":1}
+{"backmatter":0,"chapters":2,"command":"validate","event":"phase_finished","excluded":1,"parts":1,"phase":"validate","profiles":1,"scenes":3,"scope":"structure","seq":11,"success":false,"v":1}
+{"command":"validate","errors":0,"event":"operation_finished","exit_code":1,"infos":2,"seq":12,"success":false,"v":1,"warnings":1}

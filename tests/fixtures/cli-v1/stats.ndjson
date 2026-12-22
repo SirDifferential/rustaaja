@@ -1,0 +1,17 @@
+{"command":"stats","event":"operation_started","project":".","seq":1,"target":null,"v":1}
+{"command":"stats","event":"phase_started","phase":"load","seq":2,"v":1}
+{"command":"stats","event":"phase_finished","phase":"load","seq":3,"success":true,"v":1}
+{"command":"stats","event":"phase_started","phase":"parse","seq":4,"v":1}
+{"command":"stats","event":"phase_finished","phase":"parse","seq":5,"success":true,"v":1}
+{"command":"stats","event":"phase_started","phase":"validate","seq":6,"v":1}
+{"code":"I0102","command":"stats","event":"diagnostic","file":"manuscript/part-one/draft","message":"disabled chapter","seq":7,"severity":"info","span":null,"v":1}
+{"command":"stats","event":"excluded","kind":"scene","path":"manuscript/part-one/chapter-one/extra.txt","seq":8,"v":1}
+{"code":"I0101","command":"stats","event":"diagnostic","file":"manuscript/part-one/chapter-one/extra.txt","message":"excluded scene","seq":9,"severity":"info","span":null,"v":1}
+{"backmatter":0,"chapters":2,"command":"stats","event":"phase_finished","excluded":1,"parts":1,"phase":"validate","profiles":0,"scenes":3,"scope":"structure","seq":10,"success":true,"v":1}
+{"command":"stats","event":"stats_row","kind":"scene","path":"manuscript/part-one/chapter-one/scene-one.txt","seq":11,"v":1,"words":2}
+{"command":"stats","event":"stats_row","kind":"scene","path":"manuscript/part-one/chapter-one/café two.txt","seq":12,"v":1,"words":2}
+{"command":"stats","event":"stats_row","kind":"manuscript","path":null,"seq":13,"v":1,"words":4}
+{"command":"stats","event":"stats_row","kind":"dedication","path":null,"seq":14,"v":1,"words":0}
+{"command":"stats","event":"stats_row","kind":"backmatter","path":null,"seq":15,"v":1,"words":0}
+{"command":"stats","event":"stats_row","kind":"total","path":null,"seq":16,"v":1,"words":4}
+{"command":"stats","errors":0,"event":"operation_finished","exit_code":0,"infos":2,"seq":17,"success":true,"v":1,"warnings":0}

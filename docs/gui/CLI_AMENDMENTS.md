@@ -1,6 +1,6 @@
 # CLI follow-up contracts
 
-The [compatibility audit](implementation/00-audit.md) records the original CLI baseline. [CLI-01](implementation/cli-01-enabled.md) implements enabled flags. [CLI-02](implementation/cli-02-image-overrides.md) implements profile image overrides. [CLI-03](implementation/cli-03-whitespace.md) implements W0202. Subsequent amendments require separate approval. Preserve existing full and partial export behavior unless explicitly amended.
+The [compatibility audit](implementation/00-audit.md) records the original CLI baseline. [CLI-01](implementation/cli-01-enabled.md) implements enabled flags. [CLI-02](implementation/cli-02-image-overrides.md) implements profile image overrides. [CLI-03](implementation/cli-03-whitespace.md) implements W0202. [CLI-04](implementation/cli-04-protocol.md) retains protocol v1 and the existing commands. Preserve existing full and partial export behavior unless explicitly amended.
 
 ## CLI-GUI-01 enabled flags
 
@@ -25,4 +25,4 @@ The CLI emits `W0202` once per [whitespace-only inline style](../MARKUP_LANGUAGE
 
 ## CLI-GUI-04 audit NDJSON and process behavior
 
-Check HEAD tree/stats/validate/build flags and actual event formats (including version, start/terminal, exit code, diagnostics source spans, artifact paths, excluded paths). Capture bounded synthetic fixtures. If validation success per scene unavailable, allow conservative whole-validation green only on successful full check; add explicit per-scene event if useful with path, revision context (GUI generation stored client side), severity/completion and profile/phase; agree exact naming/schema with existing implementation. Do not claim green for scenes not visited on errors. Verify cancellation child cleanup, external source change handling, CLI lock and artifact ownership, long arbitrary list selection limits; add narrowly scoped missing feature only if approved. GUI remains usable with malformed metadata using local repair browse. No duplicate compiler/project parser service or socket. Update CLI docs, small regression tests, preserve stable codes and old compatible clients.
+Use the [client contract](CLI_CLIENT.md) and [v1 replay fixtures](../NDJSON_PROTOCOL.md#synthetic-replay-streams). The audit found the existing commands sufficient. Whole validation at the current saved revision is the only basis for green status. The GUI owns revision tracking, stream checks, Linux process group cancellation and argument-size handling.

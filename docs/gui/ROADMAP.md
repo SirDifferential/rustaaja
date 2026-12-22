@@ -8,7 +8,7 @@ Start only task 00; each gate requires acceptance before next stage. Additive GU
 | [CLI-01](../../tasks/gui/CLI_01_ENABLED.md) | Persistent flags | 00 approval |
 | [CLI-02](../../tasks/gui/CLI_02_IMAGE_OVERRIDES.md) | [Profile image resolution](implementation/cli-02-image-overrides.md) | 00 approval |
 | [CLI-03](../../tasks/gui/CLI_03_WHITESPACE.md) | [Whitespace-only diagnostic](implementation/cli-03-whitespace.md) | 00 approval |
-| [CLI-04](../../tasks/gui/CLI_04_PROTOCOL.md) | NDJSON issues only as needed | 00 and CLI-01–03 |
+| [CLI-04](../../tasks/gui/CLI_04_PROTOCOL.md) | [NDJSON and process audit](implementation/cli-04-protocol.md) | 00 and CLI-01–03 |
 | [01](../../tasks/gui/01_EDITOR_FEASIBILITY.md) | Editor feasibility choice | 00; grammar approved |
 | [02](../../tasks/gui/02_FOUNDATION.md) | CMake/app/CLI process client | 01, CLI-04 |
 | [03](../../tasks/gui/03_WINDOWS_THEME.md) | Native project windows/preferences | 02 |
