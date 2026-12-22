@@ -8,6 +8,8 @@ The [desktop client](../gui/README.md) isolates Qt process control, Linux proces
 
 User interfaces run `rustaaja-cli --project PATH --format ndjson COMMAND` as a child process. The [CLI](../docs/CLI_SPECIFICATION.md) and [NDJSON protocol](../docs/NDJSON_PROTOCOL.md) define the integration boundary. No Rust ABI or persistent server is required.
 
+The [desktop shell](../docs/gui/implementation/03-windows.md) uses a Linux abstract Unix socket through Qt Network for exclusive local project ownership. The socket also delivers activation requests without publishing manuscript paths or storing lock files in a project. Ownership ends automatically when the last descriptor closes. This is separate from compiler output locking. Each process writes changed preferences through QSettings. A recent-list update requires a fresh read inside a short lock, so it uses a separate atomic QSaveFile alongside the settings.
+
 A client edits project files directly, saves changes atomically and reruns the relevant command. Use `tree` for structure, `validate` for diagnostics and `stats` for counts. Keep stdout separate from stderr. A missing terminal event or a failed process means the operation did not complete successfully. Paths identify nodes, so renaming a file changes its identity. Source positions refer to the original UTF-8 bytes and Unicode scalar columns. Editors using UTF-16 must translate those offsets.
 
 The product and desktop executable use `rustaaja`. Cargo exposes one compiler binary, `rustaaja-cli`. The internal Rust crate name and existing output ownership file remain unchanged so the executable rename preserves library users and cleanup of earlier builds.

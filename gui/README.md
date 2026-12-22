@@ -1,10 +1,10 @@
 # rustaaja GUI
 
-The Linux desktop executable `rustaaja` currently checks a project folder with `rustaaja-cli tree` and shows how many registered scenes are enabled. It leaves project files untouched. The [editor experiment](#try-the-editor-experiment) runs separately.
+The Linux desktop executable `rustaaja` opens each book in its own process. You can create a project, check its structure and preview editor preferences. Existing projects open read-only. The [editor experiment](#try-the-editor-experiment) runs separately.
 
 ## Build and run
 
-Install the [CLI build dependencies](../README.md#build-and-run-on-linux), a C++20 compiler, CMake 3.22+, Ninja, Qt 6.4+ Widgets and Test, and toml++ 3.4+. On Debian the additional development packages are `g++ cmake ninja-build qt6-base-dev libtomlplusplus-dev`. Use `qt6-wayland` for native Wayland sessions.
+Install the [CLI build dependencies](../README.md#build-and-run-on-linux), a C++20 compiler, CMake 3.22+, Ninja, Qt 6.4+ Widgets, Network and Test, and toml++ 3.4+. On Debian the additional development packages are `g++ cmake ninja-build qt6-base-dev libtomlplusplus-dev`. Use `qt6-wayland` for native Wayland sessions.
 
 From the repository root run
 
@@ -15,7 +15,16 @@ cmake --build target/gui -j 3
 ./target/gui/rustaaja --cli "$PWD/target/debug/rustaaja-cli" examples/wanderers-journal-2
 ```
 
-Omit the project argument to choose a folder in the window. Without `--cli`, the application looks for `rustaaja-cli` beside its own executable and then on PATH. Use an absolute path for an explicit override.
+Omit the project argument to choose a folder in the window. The optional `--cli` absolute path overrides the compiler location in **File → Options** for this session. With neither set, rustaaja looks beside its own executable and then on PATH.
+
+## Use the desktop preview
+
+- **New project** (`Ctrl+N`) initializes an empty folder using the CLI. You can also pass `--new DIRECTORY` at startup to create a folder in an existing parent.
+- **Open project** (`Ctrl+O`) accepts a folder containing `book.toml` and `structure.toml`. Double-click a recent book or choose it from **File → Recent projects**. Clearing the list leaves your books in place.
+- Opening a second book starts a separate window and process. If the same book is already open, rustaaja requests activation. Your compositor may require you to switch windows yourself. **Quit** closes only the current window.
+- **Options** (`Ctrl+,`) lets you preview green or amber prose on black, choose a typeface and adjust size, margins, wrapping and justification. Sitka Text is preferred if installed. Autosave and undo settings are stored for the future editor. Display preferences never change export profiles.
+
+See the [GUI-03 report](../docs/gui/implementation/03-windows.md) for settings storage and desktop checks.
 
 ## Test
 

@@ -1,6 +1,6 @@
 # GUI-02 application foundation and CLI client
 
-GUI-01 and CLI-04 accepted. [GUI-02](../../../tasks/gui/02_FOUNDATION.md) is ready for review against G14. The [desktop preview](../../../gui/README.md) performs a read-only tree check. It counts enabled scenes including back matter. The editor experiment remains separate.
+GUI-01 and CLI-04 accepted. [GUI-02](../../../tasks/gui/02_FOUNDATION.md) was accepted by the author. The [desktop preview](../../../gui/README.md) performs a read-only tree check. It counts enabled scenes including back matter. The editor experiment remains separate.
 
 ## Build decisions
 
@@ -42,4 +42,4 @@ Both CTest targets passed in all five release runs and under AddressSanitizer an
 - The real CLI initialized a temporary Unicode path, read the tree, counted scenes, validated strictly, built a partial ODT with schema validation, cleaned output and rejected invalid UTF-8. No Rust amendments, so the Rust regression suite was outside this run.
 - Launched the preview on the public example under headless Weston with PATH discovery and under Xvfb with an explicit compiler path. Inspected the X11 window showing 60 of 60 registered scenes enabled. Real desktop interaction and mixed-DPI acceptance remain untested in the container.
 
-Await author acceptance before [GUI-03](../../../tasks/gui/03_WINDOWS_THEME.md).
+The author approved [GUI-03](../../../tasks/gui/03_WINDOWS_THEME.md).

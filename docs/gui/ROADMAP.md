@@ -11,7 +11,7 @@ Start only task 00; each gate requires acceptance before next stage. Additive GU
 | [CLI-04](../../tasks/gui/CLI_04_PROTOCOL.md) | [NDJSON and process audit](implementation/cli-04-protocol.md) | 00 and CLI-01–03 |
 | [01](../../tasks/gui/01_EDITOR_FEASIBILITY.md) | [Editor feasibility experiment](implementation/01-editor.md) | 00; grammar approved |
 | [02](../../tasks/gui/02_FOUNDATION.md) | [CMake foundation and CLI client](implementation/02-foundation.md) | 01, CLI-04 |
-| [03](../../tasks/gui/03_WINDOWS_THEME.md) | Native project windows/preferences | 02 |
+| [03](../../tasks/gui/03_WINDOWS_THEME.md) | [Native windows and preferences](implementation/03-windows.md) | 02 |
 | [04](../../tasks/gui/04_PROJECT_TREE.md) | Read-only tree/asset viewing | 03 |
 | [05](../../tasks/gui/05_DOCUMENT_BUFFERS.md) | Raw editor/save/undo/statistics foundation | 04 |
 | [06](../../tasks/gui/06_STRUCTURE.md) | Mutations/flags | 05 |
