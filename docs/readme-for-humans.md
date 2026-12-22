@@ -232,7 +232,7 @@ scenes = [
 ]
 ```
 
-While I designed this so it *can* be written by hand, it's designed to be used by a tool.
+While I designed this so it *can* be written by hand, it's intended to be used by a tool.
 
 Let's look at some of the scene files:
 
@@ -242,7 +242,7 @@ Let's look at some of the scene files:
 [image src="assets/images/plate-04.jpg" layout="fullpage" alt="The Undercity revealed" crop="center" /]
 ```
 
-In the exported book, this will be result in either a full page image that extends into the page's bleed area, or an image centered on the page for EPUB. It makes little sense to me to mix a full page image with a scene's prose, as structurally it's easier to separate the two for easier exporting.
+In the exported book, this will result in either a full page image that extends into the page's bleed area, or an image centered on the page for EPUB. It makes little sense to me to mix a full page image with a scene's prose, as structurally it's better to separate the two for easier exporting.
 
 [chapter-06/scene-03.txt](/examples/wanderers-journal-2/manuscript/part-one/chapter-06/scene-03.txt) is a bread & butter chapter with no bells or whistles.
 
