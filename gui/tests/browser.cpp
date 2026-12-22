@@ -1,0 +1,347 @@
+#include "app/browser.h"
+#include "app/window.h"
+#include <QLabel>
+#include <QPlainTextEdit>
+#include <QSettings>
+#include <QSplitter>
+#include <QStackedWidget>
+#include <QTabWidget>
+#include <QtTest>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
+using namespace rustaaja;
+namespace {
+const QString chapter = "manuscript/z/ch/";
+const QByteArray manifest = R"(
+[[parts]]
+directory="z"
+title="First"
+[[parts.chapters]]
+directory="ch"
+title="A Beginning"
+numbered=true
+scenes=["z.txt",{file="é.txt",enabled=false},"b.txt"]
+[[parts.chapters]]
+directory="named"
+title="Bridge"
+scenes=["intro.txt"]
+[[parts]]
+directory="a"
+title="Second"
+enabled=false
+[[parts.chapters]]
+directory="late"
+scenes=["off.txt"]
+[[backmatter]]
+directory="end"
+title="Credits"
+scenes=["thanks.txt"]
+)";
+void put(QString path, QByteArray bytes) {
+    QVERIFY(QDir().mkpath(QFileInfo(path).path()));
+    QFile file(path);
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    QCOMPARE(file.write(bytes), bytes.size());
+}
+void populate(const QTemporaryDir &d) {
+    put(d.filePath("book.toml"),
+        "schema_version=1\n[book]\ntitle='Example'\nauthor='Writer'\nlanguage='en'");
+    put(d.filePath("markup.toml"), "[tags]");
+    put(d.filePath("structure.toml"), manifest);
+    put(d.filePath("dedication.txt"), "For you");
+    put(d.filePath(chapter + "z.txt"), "One [emphasis]🙂[/emphasis]\r\nTwo");
+    put(d.filePath(chapter + "é.txt"), "Hidden");
+    put(d.filePath(chapter + "b.txt"), "Third");
+    put(d.filePath(chapter + "extra.txt"), "Extra");
+    put(d.filePath("manuscript/z/named/intro.txt"), "Intro");
+    put(d.filePath("manuscript/a/late/off.txt"), "Disabled");
+    put(d.filePath("backmatter/end/thanks.txt"), "Thanks");
+    put(d.filePath("assets/deep/z"), "text");
+    put(d.filePath("assets/deep/a"), "text");
+    put(d.filePath("notes/refs/test.md"), "<b>plain</b>");
+    put(d.filePath("export-profiles/print.toml"), "target='pdf'");
+    for (auto dir : {"build", ".git", ".rustaaja-gui"})
+        put(d.filePath(QString(dir) + "/hidden"), "hidden");
+}
+QModelIndex findPath(QTreeView *tree, QString path) {
+    auto model = tree->model();
+    return model
+        ->match(model->index(0, 0), Browser::Path, path, 1, Qt::MatchExactly | Qt::MatchRecursive)
+        .value(0);
+}
+void click(QTreeView *tree, const QString &path, Qt::KeyboardModifiers mods = Qt::NoModifier) {
+    auto index = findPath(tree, path);
+    QVERIFY(index.isValid());
+    tree->scrollTo(index);
+    auto point = tree->visualRect(index).center();
+    point.setX(qMin(point.x(), tree->viewport()->width() - 8));
+    QCOMPARE(tree->indexAt(point), index);
+    QTest::mouseClick(tree->viewport(), Qt::LeftButton, mods, point);
+}
+} // namespace
+class BrowserTest : public QObject {
+    Q_OBJECT
+  private slots:
+    void examples() {
+        CliClient cli(REAL_CLI);
+        for (auto path : {EXAMPLES "/example-novel", EXAMPLES "/wanderers-journal-2"}) {
+            auto root = QDir(path).canonicalPath();
+            QVERIFY(!root.isEmpty());
+            ProjectFiles files(root);
+            Catalog book(files);
+            QVERIFY2(book.errors.isEmpty(), qPrintable(book.errors.values().join(" ")));
+            QSignalSpy spy(&cli, &CliClient::finished);
+            QVERIFY(cli.start({root, {"tree"}}));
+            QVERIFY(spy.wait(10000));
+            auto result = spy.first().first().value<Result>();
+            QCOMPARE(result.outcome, Outcome::Success);
+            QStringList local, reported;
+            std::function<void(QString)> visit = [&](QString parent) {
+                for (auto child : book.disk.children.value(parent)) {
+                    if (!book.registered.contains(child))
+                        continue;
+                    local << child;
+                    visit(child);
+                }
+            };
+            visit("manuscript");
+            visit("backmatter");
+            for (auto event : result.events) {
+                if (event["event"] != "tree_node")
+                    continue;
+                auto name = event["path"].toString();
+                reported << name;
+                auto item = book.registered.value(name);
+                QCOMPARE(item.enabled, event["enabled"].toBool());
+                QCOMPARE(item.active, event["effective_enabled"].toBool());
+                if (!item.scene)
+                    QCOMPARE(item.heading, event["label"].toString());
+            }
+            QCOMPARE(local, reported);
+        }
+    }
+    void inventory() {
+        QTemporaryDir d;
+        populate(d);
+        ProjectFiles files(d.path());
+        Catalog c(files);
+        QVERIFY2(c.errors.isEmpty(), qPrintable(c.errors.values().join(" ")));
+        QCOMPARE(c.title, "Example");
+        QCOMPARE(c.disk.children["manuscript"], QStringList({"manuscript/z", "manuscript/a"}));
+        QCOMPARE(c.disk.children["manuscript/z/ch"],
+                 QStringList({chapter + "z.txt", chapter + "é.txt", chapter + "b.txt",
+                              chapter + "extra.txt"}));
+        QCOMPARE(c.disk.children["assets/deep"], QStringList({"assets/deep/a", "assets/deep/z"}));
+        QCOMPARE(c.registered["manuscript/z/ch"].heading, "Chapter 1 — A Beginning");
+        QCOMPARE(c.registered["manuscript/z/named"].heading, "Bridge");
+        QCOMPARE(c.registered["backmatter/end"].heading, "Credits");
+        QCOMPARE(c.firstScene, chapter + "z.txt");
+        QVERIFY(!c.registered[chapter + "é.txt"].enabled);
+        auto off = c.registered["manuscript/a/late/off.txt"];
+        QVERIFY(off.enabled && !off.active);
+        QVERIFY(!c.registered.contains(chapter + "extra.txt"));
+        QVERIFY(c.disk.entries.contains("dedication.txt"));
+        QVERIFY(!c.disk.entries.contains("build"));
+        QVERIFY(!c.disk.entries.contains(".git"));
+        QVERIFY(!c.disk.entries.contains(".rustaaja-gui"));
+        QCOMPARE(Catalog(files).disk.entries.size(), c.disk.entries.size());
+    }
+    void confinement() {
+        QTemporaryDir d, outside;
+        populate(d);
+        auto secret = outside.filePath("secret");
+        put(secret, "private");
+        QVERIFY(QFile::link(outside.path(), d.filePath("notes/link")));
+        QVERIFY(QFile::link(secret, d.filePath("notes/soft")));
+        QCOMPARE(::link(QFile::encodeName(secret), QFile::encodeName(d.filePath("notes/hard"))), 0);
+        QCOMPARE(::mkfifo(QFile::encodeName(d.filePath("notes/pipe")), 0600), 0);
+        auto invalid = QFile::encodeName(d.filePath("notes/")) + char(0xff);
+        int fd = ::open(invalid, O_CREAT | O_WRONLY, 0600);
+        QVERIFY(fd >= 0);
+        ::close(fd);
+        ProjectFiles files(d.path());
+        auto scan = files.scan();
+        QVERIFY(::unlink(invalid) == 0);
+        QVERIFY(!scan.warnings.isEmpty());
+        QVERIFY(!scan.entries.contains("notes/link/secret"));
+        for (auto path : {"notes/soft", "notes/hard", "notes/link", "notes/pipe"})
+            QCOMPARE(scan.entries[path].type, Entry::Blocked);
+        for (auto path :
+             {"notes/link/secret", "notes/soft", "notes/hard", "notes/pipe", "../secret",
+              "/book.toml", "notes//refs/test.md", "./book.toml", "notes\\refs"})
+            QVERIFY2(!files.read(path, 1024).error.isEmpty(), path);
+        QVERIFY(!files.read("book.toml", 2).error.isEmpty());
+        QVERIFY(QDir(d.path()).rename("notes/refs", "notes/before"));
+        QVERIFY(QFile::link(outside.path(), d.filePath("notes/refs")));
+        QVERIFY(!files.read("notes/refs/secret", 1024).error.isEmpty());
+        for (auto name : {"../secret", "a/b", "/root", ".."}) {
+            auto bad = manifest;
+            bad.replace("z.txt", name);
+            put(d.filePath("structure.toml"), bad);
+            Catalog c(files);
+            QVERIFY(!c.hasStructure && c.registered.isEmpty());
+        }
+    }
+    void browsing() {
+        QTemporaryDir d;
+        populate(d);
+        {
+            Window w(d.filePath("absent"));
+            QVERIFY(w.openProject(d.path()));
+            w.show();
+            QVERIFY(QTest::qWaitForWindowExposed(&w));
+            auto tree = w.findChild<QTreeView *>();
+            auto text = w.findChild<QPlainTextEdit *>();
+            QVERIFY(tree && text && text->isVisible() && text->isReadOnly());
+            QCOMPARE(w.findChildren<QPlainTextEdit *>().size(), 1);
+            QVERIFY(!w.findChild<QTabWidget *>());
+            QCOMPARE(text->toPlainText(), "One [emphasis]🙂[/emphasis]\nTwo");
+            QCOMPARE(findPath(tree, chapter + "é.txt").data(Browser::Status).toString(),
+                     "Disabled");
+            QCOMPARE(findPath(tree, "manuscript/a/late/off.txt").data(Browser::Status).toString(),
+                     "Inherited disabled");
+            QCOMPARE(findPath(tree, chapter + "extra.txt").data(Browser::Status).toString(),
+                     "Unregistered");
+            tree->expandAll();
+            click(tree, "notes/refs/test.md");
+            QCOMPARE(text->toPlainText(), "<b>plain</b>");
+            click(tree, chapter + "é.txt");
+            QCOMPARE(text->toPlainText(), "Hidden");
+            click(tree, chapter + "z.txt", Qt::ControlModifier);
+            QCOMPARE(tree->selectionModel()->selectedRows().size(), 2);
+            QCOMPARE(text->toPlainText(), "Hidden");
+            click(tree, chapter + "z.txt");
+            click(tree, chapter + "b.txt", Qt::ShiftModifier);
+            QCOMPARE(tree->selectionModel()->selectedRows().size(), 3);
+            QCOMPARE(text->toPlainText(), "One [emphasis]🙂[/emphasis]\nTwo");
+            tree->collapse(findPath(tree, "assets"));
+            w.close();
+        }
+        Window restored(d.filePath("absent"));
+        QVERIFY(restored.openProject(d.path()));
+        auto tree = restored.findChild<QTreeView *>();
+        QCOMPARE(tree->selectionModel()->selectedRows().size(), 3);
+        QVERIFY(!tree->isExpanded(findPath(tree, "assets")));
+        QVERIFY(tree->isExpanded(findPath(tree, "notes")));
+        QCOMPARE(restored.findChild<QLabel *>("filePath")->text(), chapter + "z.txt");
+        ProjectFiles files(d.path());
+        QCOMPARE(files.read("structure.toml", 8192).bytes, manifest);
+        QCOMPARE(files.read(chapter + "z.txt", 1024).bytes, "One [emphasis]🙂[/emphasis]\r\nTwo");
+    }
+    void refresh() {
+        QTemporaryDir d;
+        populate(d);
+        Preview viewer;
+        Browser browser(d.path(), &viewer);
+        auto tree = browser.findChild<QTreeView *>();
+        auto text = viewer.findChild<QPlainTextEdit *>();
+        auto index = findPath(tree, chapter + "z.txt");
+        QVERIFY(index.isValid());
+        tree->setCurrentIndex(index);
+        tree->expand(findPath(tree, "notes"));
+        put(d.filePath(chapter + "z.txt"), "Changed");
+        put(d.filePath("structure.toml"), "parts = [");
+        put(d.filePath("notes/new.txt"), "New note");
+        browser.reload();
+        QCOMPARE(text->toPlainText(), "Changed");
+        QVERIFY(tree->isExpanded(findPath(tree, "notes")));
+        QCOMPARE(tree->selectionModel()->selectedRows().first().data(Browser::Path).toString(),
+                 chapter + "z.txt");
+        QCOMPARE(findPath(tree, "manuscript/z/ch").data(Browser::Heading).toString(),
+                 "Chapter 1 — A Beginning");
+        QCOMPARE(findPath(tree, chapter + "z.txt").data(Browser::Status).toString(), "Unverified");
+        QCOMPARE(findPath(tree, chapter + "z.txt").row(), 0);
+        QVERIFY(findPath(tree, "notes/new.txt").isValid());
+        put(d.filePath("structure.toml"), manifest);
+        QVERIFY(QFile::remove(d.filePath(chapter + "z.txt")));
+        browser.reload();
+        QCOMPARE(findPath(tree, chapter + "z.txt").data(Browser::Status).toString(), "Missing");
+        QVERIFY(text->toPlainText().isEmpty());
+    }
+    void repairs() {
+        QTemporaryDir d;
+        populate(d);
+        put(d.filePath("structure.toml"), "[[broken");
+        put(d.filePath("export-profiles/print.toml"), "bad = [");
+        put(d.filePath("book.toml"), "schema_version=99");
+        ProjectFiles files(d.path());
+        Catalog c(files);
+        QCOMPARE(c.errors.size(), 3);
+        QVERIFY(!c.hasStructure);
+        Window w(REAL_CLI);
+        QVERIFY(w.openProject(d.path()));
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        auto tree = w.findChild<QTreeView *>();
+        auto text = w.findChild<QPlainTextEdit *>();
+        tree->expandAll();
+        QCOMPARE(findPath(tree, chapter + "z.txt").data(Browser::Status).toString(), "Unverified");
+        click(tree, "structure.toml");
+        QCOMPARE(text->toPlainText(), "[[broken");
+        click(tree, "export-profiles/print.toml");
+        QCOMPARE(text->toPlainText(), "bad = [");
+        click(tree, chapter + "extra.txt");
+        QCOMPARE(text->toPlainText(), "Extra");
+        auto cli = w.findChild<CliClient *>();
+        QTRY_VERIFY(!cli->busy());
+        QVERIFY(text->isReadOnly());
+        QCOMPARE(text->toPlainText(), "Extra");
+    }
+    void previews() {
+        QTemporaryDir d;
+        ProjectFiles files(d.path());
+        Preview viewer;
+        viewer.resize(640, 420);
+        viewer.show();
+        auto stack = viewer.findChild<QStackedWidget *>();
+        auto show = [&](QString path) {
+            viewer.showFile(files, path, files.scan().entries.value(path));
+        };
+        for (auto ext : {"png", "jpg"}) {
+            QImage image(1000, 250, QImage::Format_RGB32);
+            image.fill(Qt::green);
+            auto path = QString("assets/plate.") + ext;
+            QVERIFY(QDir().mkpath(d.filePath("assets")));
+            QVERIFY(image.save(d.filePath(path)));
+            auto bytes = files.read(path, 1024 * 1024).bytes;
+            show(path);
+            QCOMPARE(stack->currentIndex(), 2);
+            QVERIFY(!viewer.grab().isNull());
+            QCOMPARE(files.read(path, 1024 * 1024).bytes, bytes);
+        }
+        put(d.filePath("assets/bad.png"), "\x89PNG\r\n\x1a\n");
+        QFile huge(d.filePath("assets/large.jpg"));
+        QVERIFY(huge.open(QIODevice::WriteOnly));
+        QVERIFY(huge.resize(65 * 1024 * 1024));
+        huge.close();
+        put(d.filePath("assets/font.ttf"), QByteArray(2048, 0));
+        put(d.filePath("assets/file.svg"), "<svg/>");
+        put(d.filePath("notes/data.bin"), QByteArray(10, 0));
+        put(d.filePath("notes/bad.txt"), QByteArray(1, char(0xff)));
+        for (auto path : {"assets/large.jpg", "assets/bad.png", "assets/font.ttf",
+                          "assets/file.svg", "notes/data.bin", "notes/bad.txt"}) {
+            show(path);
+            QCOMPARE(stack->currentIndex(), 0);
+            QCOMPARE(viewer.findChild<QLabel *>("filePath")->text(), path);
+            QVERIFY(viewer.findChild<QPlainTextEdit *>()->toPlainText().isEmpty());
+            if (QString(path).endsWith("ttf"))
+                QVERIFY(viewer.findChild<QLabel *>("muted")->text().contains("KiB"));
+        }
+    }
+};
+int main(int argc, char **argv) {
+    QTemporaryDir profile;
+    if (!profile.isValid())
+        return 2;
+    qputenv("XDG_CONFIG_HOME", profile.path().toUtf8());
+    if (!qEnvironmentVariableIsSet("QT_QPA_PLATFORM"))
+        qputenv("QT_QPA_PLATFORM", "offscreen");
+    QApplication app(argc, argv);
+    app.setOrganizationName("rustaaja");
+    app.setApplicationName("rustaaja");
+    app.setStyle("Fusion");
+    BrowserTest suite;
+    return QTest::qExec(&suite, argc, argv);
+}
+#include "browser.moc"

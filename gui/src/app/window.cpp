@@ -1,4 +1,5 @@
 #include "app/window.h"
+#include "app/browser.h"
 #include "version.h"
 #include <QApplication>
 #include <QCloseEvent>
@@ -152,14 +153,17 @@ Window::Window(QString cli) : overrideCli(cli) {
     connect(check, &QPushButton::clicked, this, [this] {
         if (client && client->busy())
             client->cancel();
-        else
+        else {
+            if (browser)
+                browser->reload();
             run(false);
+        }
     });
     right->addWidget(check, 0, Qt::AlignHCenter);
     right->addStretch();
     split->addWidget(page);
     split->setStretchFactor(1, 1);
-    split->setSizes({235, 685});
+    split->setSizes({268, 652});
     resize(920, 580);
     QSettings store;
     if (store.contains("window/geometry") &&
@@ -190,6 +194,8 @@ void Window::notice(QString text) {
 }
 void Window::apply() {
     settings.theme().apply();
+    if (browser)
+        browser->preview->apply(settings);
     setWindowIcon(bookIcon(settings.theme().ink));
     emblem->setPixmap(windowIcon().pixmap(QSize(56, 56), devicePixelRatioF()));
     auto font = settings.font();
@@ -272,8 +278,19 @@ bool Window::openProject(QString path, bool create) {
 void Window::enter(QString path) {
     root = path;
     setDirty(false);
-    heading->setText(QFileInfo(root).fileName());
-    folder->setText(root);
+    auto preview = new Preview;
+    preview->apply(settings);
+    browser = new Browser(root, preview);
+    for (auto old : {split->replaceWidget(0, browser), split->replaceWidget(1, preview)}) {
+        old->hide();
+        old->setParent(this);
+    }
+    detail->setAlignment(Qt::AlignLeft);
+    detail->setMaximumHeight(detail->fontMetrics().height() * 4);
+    browser->layout()->addWidget(detail);
+    browser->layout()->addWidget(check);
+    browser->show();
+    preview->show();
     if (!Settings::remember(root))
         notice(
             "Could not update recent projects. Check permissions or clear the list to reset it.");
@@ -335,6 +352,7 @@ void Window::finished(const Result &result) {
         detail->setText(QString("%1 of %2 registered scenes enabled").arg(enabled).arg(count));
     } else
         detail->setText(message);
+    detail->setToolTip(detail->text().toHtmlEscaped());
 }
 void Window::closeEvent(QCloseEvent *event) {
     if (!pending.isEmpty()) {
@@ -343,6 +361,8 @@ void Window::closeEvent(QCloseEvent *event) {
         return;
     }
     QSettings store;
+    if (browser)
+        browser->save();
     store.setValue("window/geometry", saveGeometry());
     store.setValue("window/split", split->saveState());
     store.sync();

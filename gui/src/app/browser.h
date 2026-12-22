@@ -1,0 +1,28 @@
+#pragma once
+#include "app/preview.h"
+#include "project/catalog.h"
+#include <QStandardItemModel>
+#include <QTreeView>
+namespace rustaaja {
+class Browser : public QWidget {
+    ProjectFiles files;
+    QString key;
+    QTreeView *tree;
+    QStandardItemModel model;
+    QMap<QString, QStandardItem *> items;
+    QString current;
+    Inventory inventory;
+    QMap<QString, Registration> lastRegistered;
+    QMap<QString, QStringList> lastOrder;
+    QLabel *title, *warning;
+    void populate(const Catalog &book, const QString &parent, QStandardItem *item);
+    void open(const QModelIndex &index);
+
+  public:
+    enum Role { Path = Qt::UserRole + 1, Status, Heading, Kind };
+    Preview *preview;
+    Browser(const QString &root, Preview *preview);
+    void reload();
+    void save() const;
+};
+} // namespace rustaaja

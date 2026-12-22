@@ -1,6 +1,6 @@
 # rustaaja GUI
 
-The Linux desktop executable `rustaaja` opens each book in its own process. You can create a project, check its structure and preview editor preferences. Existing projects open read-only. The [editor experiment](#try-the-editor-experiment) runs separately.
+The Linux desktop executable `rustaaja` opens each book in its own process. You can create a project, browse scenes and notes, inspect configuration and view artwork. Existing projects open read-only. The [editor experiment](#try-the-editor-experiment) runs separately.
 
 ## Build and run
 
@@ -25,6 +25,14 @@ Omit the project argument to choose a folder in the window. The optional `--cli`
 - **Options** (`Ctrl+,`) lets you preview green or amber prose on black, choose a typeface and adjust size, margins, wrapping and justification. Sitka Text is preferred if installed. Autosave and undo settings are stored for the future editor. Display preferences never change export profiles.
 
 See the [GUI-03 report](../docs/gui/implementation/03-windows.md) for settings storage and desktop checks.
+
+## Browse a book
+
+The tree shows published headings above real folder names. Hover for the project-relative path and status. Enabled chapters use the CLI’s profile-independent numbering. Disabled and unregistered items stay visible. Additional files follow the registered ones in each manuscript folder.
+
+Click a file or press Enter to view it. Use Ctrl+click to select individual items or Shift+click for a range without switching the file on display. The window remembers the open file, selection and expanded folders locally. **Check again** rereads the project from disk and reruns the compiler check.
+
+Text opens as read-only source, including literal markup. PNG and JPEG images fit the available area. Unsupported files show their path, size and an explanation. If a configuration file is broken, open it in the tree to inspect the raw source. A missing compiler or failed check still allows local browsing. See the [GUI-04 report](../docs/gui/implementation/04-browser.md) for safety limits and verification.
 
 ## Test
 

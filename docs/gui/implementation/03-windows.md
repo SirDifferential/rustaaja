@@ -1,6 +1,6 @@
 # GUI-03 native windows and local preferences
 
-The author accepted GUI-02. [GUI-03](../../../tasks/gui/03_WINDOWS_THEME.md) is ready for G01 and G02 review. See the [build and usage instructions](../../../gui/README.md).
+The author accepted GUI-02. [GUI-03](../../../tasks/gui/03_WINDOWS_THEME.md) was accepted by the author. See the [build and usage instructions](../../../gui/README.md).
 
 ## Window and ownership
 
@@ -46,4 +46,4 @@ UBSAN_OPTIONS=halt_on_error=1 ctest --test-dir target/gui03/san --output-on-fail
 - Inspected the project and Options windows under Xvfb. Simulated mouse input opened the other public example from the recent list. Its process survived termination of the first window and refused another launch. The Options shortcut worked offscreen. With no keyboard focus the dialog test invokes the menu action directly.
 - Sitka Text was absent. The preview used DejaVu Serif. Real desktop focus policy, native chooser appearance, installed Sitka and dragging between mixed-DPI monitors remain unverified. Separate scale factors were tested. The compiler did not change, so the Rust regression suite was outside this run.
 
-Await author acceptance before [GUI-04](../../../tasks/gui/04_PROJECT_TREE.md).
+The author approved [GUI-04](../../../tasks/gui/04_PROJECT_TREE.md).
