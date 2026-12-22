@@ -17,7 +17,7 @@ const PREFIX: &str = "";
 const INDEX: &str = "build/.novel-outputs.json";
 
 fn run(t: &Temp, args: &[&str], code: i32) -> Vec<Value> {
-    let out = Command::new(env!("CARGO_BIN_EXE_novel"))
+    let out = Command::new(env!("CARGO_BIN_EXE_rustaaja-cli"))
         .current_dir(&t.0)
         .env(
             "PATH",
@@ -249,4 +249,32 @@ exec /usr/bin/xmllint "$@""#,
             .any(|e| e["phase"] == "verify" && e["success"] == false)
     );
     assert_eq!(before, snapshot(&build));
+}
+
+#[test]
+fn enabled_defaults_and_disabled_draft_preserve_all_outputs() {
+    let t = print_fixture();
+    let full = ["build", "all", "--strict"];
+    run(&t, &full, 0);
+    let build = t.0.join("build");
+    let expected = snapshot(&build);
+    let manifest = fs::read_to_string(t.0.join("structure.toml")).unwrap();
+    let amended = manifest
+        .replace("[[parts]]", "[[parts]]\nenabled = true")
+        .replace("[[parts.chapters]]", "[[parts.chapters]]\nenabled = true")
+        .replace("[[backmatter]]", "[[backmatter]]\nenabled = true")
+        .replace(
+            "\"opening.txt\",",
+            r#"{file = "opening.txt", enabled = true}, {file = "draft.txt", enabled = false},"#,
+        );
+    t.write("structure.toml", &amended);
+    t.write(
+        "manuscript/part-one/arrival/draft.txt",
+        r#"[image src="assets/images/missing.png" /]"#,
+    );
+    let before = snapshot(&t.0);
+    let events = run(&t, &full, 0);
+    assert_eq!(events.iter().filter(|e| e["code"] == "I0102").count(), 1);
+    assert_eq!(snapshot(&build), expected);
+    assert_eq!(snapshot(&t.0), before);
 }

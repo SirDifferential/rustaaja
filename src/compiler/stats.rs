@@ -74,7 +74,7 @@ fn count(blocks: &[Block]) -> usize {
 pub fn rows<'a>(inv: &'a Inventory, book: &'a Manuscript, detail: Detail) -> Vec<Row<'a>> {
     let mut rows: Vec<Row> = vec![];
     let (mut manuscript, mut backmatter) = (0, 0);
-    for node in &inv.nodes {
+    for node in inv.active_nodes() {
         match node.kind {
             "chapter" | "backmatter" if detail == Detail::Chapter => rows.push(Row {
                 kind: "chapter",

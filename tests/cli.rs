@@ -1,15 +1,15 @@
 use serde_json::Value;
 use std::process::{Command, Output};
 
-fn novel(args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_novel"))
+fn cli(args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_rustaaja-cli"))
         .args(args)
         .output()
         .unwrap()
 }
 
 fn records(args: &[&str], status: i32) -> Vec<Value> {
-    let output = novel(args);
+    let output = cli(args);
     assert_eq!(output.status.code(), Some(status), "{args:?}: {output:?}");
     assert!(output.stderr.is_empty());
     assert!(output.stdout.ends_with(b"\n"));
@@ -55,7 +55,7 @@ fn missing_and_unknown_commands_have_explicit_null_commands() {
 
 #[test]
 fn clean_outside_a_project_in_human_mode() {
-    let output = novel(&["--project", "target/no-such-directory", "clean"]);
+    let output = cli(&["--project", "target/no-such-directory", "clean"]);
     assert_eq!(output.status.code(), Some(1));
     assert!(output.stdout.is_empty());
     assert!(String::from_utf8_lossy(&output.stderr).contains("E0103:"));
@@ -94,13 +94,17 @@ fn rejects_bad_arguments() {
 #[test]
 fn human_and_help_streams() {
     for args in [&["stats"][..], &["build", "bad"], &["--invalid"]] {
-        let o = novel(args);
+        let o = cli(args);
         assert!(!o.status.success() && o.stdout.is_empty() && !o.stderr.is_empty());
         assert!(!o.stderr.contains(&27));
     }
     for flag in ["--help", "--version"] {
-        let o = novel(&["--format", "ndjson", flag]);
+        let o = cli(&["--format", "ndjson", flag]);
         assert!(o.status.success() && o.stderr.is_empty());
-        assert!(String::from_utf8(o.stdout).unwrap().contains("novel"));
+        assert!(
+            String::from_utf8(o.stdout)
+                .unwrap()
+                .contains("rustaaja-cli")
+        );
     }
 }

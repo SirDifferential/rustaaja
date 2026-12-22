@@ -46,52 +46,52 @@ cargo test --locked --offline
 RUSTFLAGS="--remap-path-prefix=$PWD=." cargo install --path . --locked --offline --root "$PWD/target/verification"
 git diff --check
 export PATH="$PWD/target/verification/bin:$PATH"
-novel --version
-novel --help
-for cmd in init validate tree stats build clean; do novel "$cmd" --help; done
+rustaaja-cli --version
+rustaaja-cli --help
+for cmd in init validate tree stats build clean; do rustaaja-cli "$cmd" --help; done
 ```
 
-All 75 tests passed. The installed binary was exercised with `--format ndjson` on disposable projects. Each operation was checked for contiguous sequence numbers, matching phases, diagnostic counts, terminal status and reported files. From an empty working directory after adding the installed CLI to PATH, reproduce with the following commands. The two marked validation failures are expected.
+All 75 tests passed in the original candidate. See the [CLI-01 report](../docs/gui/implementation/cli-01-enabled.md) for updated coverage. The commands below use the current executable name. The installed binary was exercised with `--format ndjson` on disposable projects. Each operation was checked for contiguous sequence numbers, matching phases, diagnostic counts, terminal status and reported files. From an empty working directory after adding the installed CLI to PATH, reproduce with the following commands. The two marked validation failures are expected.
 
 ```sh
-novel --format ndjson init new
+rustaaja-cli --format ndjson init new
 cd new
-novel --format ndjson validate --strict  # empty scene, exit 1
+rustaaja-cli --format ndjson validate --strict  # empty scene, exit 1
 printf 'A single sentence.\\n' > manuscript/part-one/chapter-one/scene-one.txt
-novel --format ndjson validate --export-profile epub --strict
-novel --format ndjson validate --all-export-profiles  # incomplete paperback, exit 1
-novel --format ndjson build epub --strict
-novel --format ndjson build odt --strict
-novel --format ndjson clean
+rustaaja-cli --format ndjson validate --export-profile epub --strict
+rustaaja-cli --format ndjson validate --all-export-profiles  # incomplete paperback, exit 1
+rustaaja-cli --format ndjson build epub --strict
+rustaaja-cli --format ndjson build odt --strict
+rustaaja-cli --format ndjson clean
 ```
 
 From separate disposable copies of both example directories without build outputs, run the common commands first.
 
 ```sh
-novel --format ndjson validate --all-export-profiles --strict
-novel --format ndjson tree
-novel --format ndjson stats --by-chapter
+rustaaja-cli --format ndjson validate --all-export-profiles --strict
+rustaaja-cli --format ndjson tree
+rustaaja-cli --format ndjson stats --by-chapter
 ```
 
 Small fixture only, 149 words and an intentional exclusion.
 
 ```sh
 for fmt in epub odt; do
-  novel --format ndjson build "$fmt" --strict
-  novel --format ndjson build "$fmt" --chapters 1-2
+  rustaaja-cli --format ndjson build "$fmt" --strict
+  rustaaja-cli --format ndjson build "$fmt" --chapters 1-2
 done
-novel --format ndjson build pdf  # low-resolution fixture, exit 1
-novel --format ndjson clean
+rustaaja-cli --format ndjson build pdf  # low-resolution fixture, exit 1
+rustaaja-cli --format ndjson clean
 ```
 
 Full novel only, 113,523 words including dedication and back matter.
 
 ```sh
-novel --format ndjson build all
-novel --format ndjson build all
-novel --format ndjson build odt --chapters 1-2
-novel --format ndjson build all --chapters 1-3
-novel --format ndjson clean
+rustaaja-cli --format ndjson build all
+rustaaja-cli --format ndjson build all
+rustaaja-cli --format ndjson build odt --chapters 1-2
+rustaaja-cli --format ndjson build all --chapters 1-3
+rustaaja-cli --format ndjson clean
 ```
 
 The two full runs matched byte for byte including the ownership manifest. Each produced EPUB, ODT and a 273-page PDF with one W0503 font warning and six W0504 image warnings. Both selections passed. Source hashes matched after cleanup. The earlier [opening comparison](print.md#page-openings) used the same layout.

@@ -4,15 +4,21 @@ The project directory is the source of truth. A CLI invocation reads it into mem
 
 ## Client boundary
 
-User interfaces run `novel --project PATH --format ndjson COMMAND` as a child process. The [CLI](../docs/CLI_SPECIFICATION.md) and [NDJSON protocol](../docs/NDJSON_PROTOCOL.md) define the integration boundary. No Rust ABI or persistent server is required.
+User interfaces run `rustaaja-cli --project PATH --format ndjson COMMAND` as a child process. The [CLI](../docs/CLI_SPECIFICATION.md) and [NDJSON protocol](../docs/NDJSON_PROTOCOL.md) define the integration boundary. No Rust ABI or persistent server is required.
 
 A client edits project files directly, saves changes atomically and reruns the relevant command. Use `tree` for structure, `validate` for diagnostics and `stats` for counts. Keep stdout separate from stderr. A missing terminal event or a failed process means the operation did not complete successfully. Paths identify nodes, so renaming a file changes its identity. Source positions refer to the original UTF-8 bytes and Unicode scalar columns. Editors using UTF-16 must translate those offsets.
+
+The product and desktop executable use `rustaaja`. Cargo exposes one compiler binary, `rustaaja-cli`. The internal Rust crate name and existing output ownership file remain unchanged so the executable rename preserves library users and cleanup of earlier builds.
+
+## Registry and active content
+
+The inventory retains both the stored and inherited state of every node. This lets a client restore a branch without overwriting choices below it. Registration checks every path before content processing. The inventory assigns numbers only to active numbered chapters so tree labels, ranges and exports agree. Disabled scenes never enter the parser or interrupt scene adjacency. Selection happens later, after profile validation of all active content. Schema 1 and NDJSON 1 remain in development. Clients should check for both tree fields before enabling writes.
 
 ## Compilation
 
 1. [Project loading](../src/project/mod.rs) resolves the root and decodes typed TOML. Directory-relative Linux filesystem operations reject links and traversal. The manifest determines order. Excluded files are listed without parsing their contents.
 2. [Markup parsing](../src/markup/parser.rs) reads each active scene independently. Explicit stacks track nested styles and preserve byte and scalar positions. A limit of 256 simultaneous styles bounds recursive processing. Parse errors retain their source locations.
-3. [Compilation](../src/compiler/mod.rs) assigns global numbers and validates active content before filtering. Selected profiles check every active style and referenced resource. Only selected assets enter each output.
+3. [Compilation](../src/compiler/mod.rs) uses global numbers and validates active content before filtering. Selected profiles check every active style and referenced resource. Only selected assets enter each output.
 4. The resolved document holds ordered sections, heading anchors, page boundaries, separators, images and text runs. Immutable style contexts retain their parent for relative sizes and nested resets. Each backend receives the same semantic representation.
 5. [Staging](../src/stage.rs) isolates each exporter, validates all requested artifacts and then publishes them. External tools receive argument arrays and generated paths. Manuscript text is always data.
 

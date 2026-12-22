@@ -14,7 +14,7 @@ The `command` key is always present. Use `"command": null` on every record only 
 | phase_started / phase_finished | phase: string; finished also success: bool |
 | diagnostic | severity: info/warning/error; code, message: strings; file: string or null; span: object or null; optional related array of {file,span,message} |
 | excluded | path: string, kind: scene/chapter/part/file |
-| tree_node | path: string, parent: string or null, kind: part/chapter/scene/backmatter, label: string, number: integer or null |
+| tree_node | path: string, parent: string or null, kind: part/chapter/scene/backmatter, label: string, number: integer or null, enabled: boolean, effective_enabled: boolean |
 | stats_row | path: string or null, kind: manuscript/dedication/backmatter/total/chapter/scene, words: nonnegative integer |
 | artifact | target: epub/odt/pdf, export_profile: string, path: string, partial: bool (only after successful publication) |
 | removed | path: string |
@@ -25,11 +25,15 @@ A span contains zero-based `start_byte` and exclusive `end_byte` offsets into th
 
 Phases include `load`, `parse`, `validate`, `resolve`, `export_epub`, `export_odt`, `export_pdf`, `verify`, `publish` and `clean`. Only applicable phases appear. Pair start and finish events by phase name. Phase counts do not estimate percentage complete.
 
+The tree retains every registered node in manifest order. `enabled` reports its own setting (default true). `effective_enabled` also requires every ancestor to be enabled. Only active numbered chapters receive a number. Structure counts include disabled entries. To count active entries, filter the tree by `effective_enabled`. Older v1 binaries lack both fields and reject the new TOML key. Check for both fields before writing it.
+
+When reporting inventory, the CLI emits one `I0102` informational diagnostic for each explicit false setting, including one beneath a disabled ancestor. Inherited disabling alone produces no diagnostic. Each diagnostic increments `infos` once. Only unregistered paths generate `excluded` events.
+
 Strict mode preserves warning severity and counts even when the outcome is failure. Each exclusion emits both an `I0101` diagnostic and an `excluded` event. Only the diagnostic increments `infos`. An `artifact` event identifies a published file. A later publication failure can still make the overall operation fail.
 
 ## Example
 
-Run `novel --format ndjson --project examples/wanderers-journal-2 validate` from the repository root.
+Run `rustaaja-cli --format ndjson --project examples/wanderers-journal-2 validate` from the repository root.
 
 ```jsonl
 {"command":"validate","event":"operation_started","project":"examples/wanderers-journal-2","seq":1,"target":null,"v":1}

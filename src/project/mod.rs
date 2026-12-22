@@ -38,6 +38,8 @@ pub struct Structure {
 #[serde(deny_unknown_fields)]
 pub struct Part {
     pub directory: String,
+    #[serde(default = "default_enabled")]
+    pub enabled: bool,
     pub title: String,
     #[serde(default)]
     pub chapters: Vec<Chapter>,
@@ -47,6 +49,8 @@ pub struct Part {
 #[serde(deny_unknown_fields)]
 pub struct Chapter {
     pub directory: String,
+    #[serde(default = "default_enabled")]
+    pub enabled: bool,
     pub title: Option<String>,
     pub numbered: Option<bool>,
     #[serde(default)]
@@ -59,6 +63,8 @@ pub enum Scene {
     File(String),
     Detailed {
         file: String,
+        #[serde(default = "default_enabled")]
+        enabled: bool,
         #[serde(default)]
         separator_after: Separator,
     },
@@ -75,13 +81,25 @@ pub enum Separator {
     Image,
 }
 
+fn default_enabled() -> bool {
+    true
+}
+
 impl Scene {
+    pub fn enabled(&self) -> bool {
+        match self {
+            Self::File(_) => true,
+            Self::Detailed { enabled, .. } => *enabled,
+        }
+    }
+
     pub fn fields(&self) -> (&str, Separator) {
         match self {
             Self::File(name) => (name, Separator::Default),
             Self::Detailed {
                 file,
                 separator_after,
+                ..
             } => (file, *separator_after),
         }
     }
@@ -89,6 +107,8 @@ impl Scene {
 
 #[derive(Debug, Serialize)]
 pub struct Node {
+    pub enabled: bool,
+    pub effective_enabled: bool,
     pub path: String,
     pub parent: Option<String>,
     pub kind: &'static str,
@@ -138,6 +158,10 @@ impl From<bool> for Inspection {
 }
 
 impl Inventory {
+    pub(crate) fn active_nodes(&self) -> impl Iterator<Item = &Node> {
+        self.nodes.iter().filter(|n| n.effective_enabled)
+    }
+
     fn register(&mut self, parent: &str, name: &str) -> Result<String> {
         if !component(name) {
             return Err(issue(
@@ -153,7 +177,14 @@ impl Inventory {
         Ok(path)
     }
 
-    fn chapter(&mut self, root: &Dir, parent: &str, ch: &Chapter, mode: Inspection) -> Result<()> {
+    fn chapter(
+        &mut self,
+        root: &Dir,
+        parent: &str,
+        ch: &Chapter,
+        parent_enabled: bool,
+        mode: Inspection,
+    ) -> Result<()> {
         let back = parent == "backmatter";
         let numbered = ch.numbered.unwrap_or(ch.title.is_none());
         let title = ch.title.as_deref();
@@ -168,28 +199,35 @@ impl Inventory {
             ));
         }
         let path = self.register(parent, &ch.directory)?;
-        required(!ch.scenes.is_empty(), &format!("scenes in {path}"))?;
+        let active = parent_enabled && ch.enabled;
+        required(
+            !active || ch.scenes.iter().any(Scene::enabled),
+            &format!("enabled scenes in {path}"),
+        )?;
         root.folder(&path)?;
-        let number = numbered.then(|| {
+        let number = (active && numbered).then(|| {
             self.number += 1;
             self.number
         });
         let label = match (number, title) {
             (Some(n), Some(t)) => format!("Chapter {n} — {t}"),
             (Some(n), None) => format!("Chapter {n}"),
-            (None, t) => t.unwrap_or_default().into(),
+            (None, t) => t.unwrap_or(&ch.directory).into(),
         };
         self.nodes.push(Node {
             path: path.clone(),
+            enabled: ch.enabled,
+            effective_enabled: active,
             parent: (!back).then(|| parent.to_owned()),
             kind: if back { "backmatter" } else { "chapter" },
             label,
             number,
         });
-        let mut empty = mode == Inspection::Text;
+        let mut empty = active && mode == Inspection::Text;
         for scene in &ch.scenes {
             let (file, separator) = scene.fields();
-            self.needs_separator_image |= separator == Separator::Image;
+            let effective_enabled = active && scene.enabled();
+            self.needs_separator_image |= effective_enabled && separator == Separator::Image;
             let scene_path = self.register(&path, file)?;
             if !file.ends_with(".txt") {
                 return Err(issue(
@@ -198,17 +236,19 @@ impl Inventory {
                     "scene filename must end in .txt",
                 ));
             }
-            if mode == Inspection::Text {
+            if effective_enabled && mode == Inspection::Text {
                 if root.text(&scene_path)?.trim().is_empty() {
                     self.warn("W0101", &scene_path, "empty scene");
                 } else {
                     empty = false;
                 }
-            } else if mode == Inspection::Tree {
+            } else if !effective_enabled || mode == Inspection::Tree {
                 root.open(&scene_path)?;
             }
             self.nodes.push(Node {
                 path: scene_path,
+                enabled: scene.enabled(),
+                effective_enabled,
                 parent: Some(path.clone()),
                 kind: "scene",
                 label: file.into(),
@@ -277,21 +317,26 @@ fn inventory(root: &Dir, structure: &Structure, mode: Inspection) -> Result<Inve
     for part in &structure.parts {
         required(!part.title.trim().is_empty(), "part title")?;
         let path = inv.register("manuscript", &part.directory)?;
-        required(!part.chapters.is_empty(), &format!("chapters in {path}"))?;
+        required(
+            !part.enabled || part.chapters.iter().any(|c| c.enabled),
+            &format!("enabled chapters in {path}"),
+        )?;
         root.folder(&path)?;
         inv.nodes.push(Node {
             path: path.clone(),
             parent: None,
             kind: "part",
+            enabled: part.enabled,
+            effective_enabled: part.enabled,
             label: part.title.clone(),
             number: None,
         });
         for ch in &part.chapters {
-            inv.chapter(root, &path, ch, mode)?;
+            inv.chapter(root, &path, ch, part.enabled, mode)?;
         }
     }
     for ch in &structure.backmatter {
-        inv.chapter(root, "backmatter", ch, mode)?;
+        inv.chapter(root, "backmatter", ch, true, mode)?;
     }
     inv.scan(root)?;
     Ok(inv)
@@ -300,7 +345,7 @@ fn inventory(root: &Dir, structure: &Structure, mode: Inspection) -> Result<Inve
 impl Structure {
     /// The structural tree always retains parts, even when the sole heading is suppressed.
     pub fn show_part_headings(&self) -> bool {
-        self.parts.len() > 1
+        self.parts.iter().filter(|p| p.enabled).count() > 1
     }
 
     /// Check a decoded manifest against a project without following links.

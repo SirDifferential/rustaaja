@@ -11,13 +11,13 @@ The [manifest](structure.toml) starts with a synopsis of *To Rob a God*. The two
 From this directory with the compiler on PATH, run
 
 ```sh
-novel validate --all-export-profiles --strict
-novel stats --by-chapter
-novel build pdf
-novel build all
-novel build odt
-novel build odt --chapters 1-2
-novel build epub --chapters 1-3 --strict
+rustaaja-cli validate --all-export-profiles --strict
+rustaaja-cli stats --by-chapter
+rustaaja-cli build pdf
+rustaaja-cli build all
+rustaaja-cli build odt
+rustaaja-cli build odt --chapters 1-2
+rustaaja-cli build epub --chapters 1-3 --strict
 ```
 
 See the [export dependencies](../../README.md#export-dependencies). The paperback embeds the bundled EB Garamond fonts. Install them locally for Writer. The ODT references the family by name, which produces `W0503`. Omit `--strict` when building this ODT. All outputs live under `build/`.

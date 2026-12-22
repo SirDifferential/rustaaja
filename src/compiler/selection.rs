@@ -44,8 +44,7 @@ impl Selection {
         let (kind, paths) = match self {
             Self::Full => {
                 return Ok(inv
-                    .nodes
-                    .iter()
+                    .active_nodes()
                     .filter(|n| n.kind == "scene")
                     .map(|n| n.path.as_str())
                     .collect());
@@ -55,8 +54,7 @@ impl Selection {
             Self::Scenes(v) => ("scene", v),
             Self::Numbers(ranges) => {
                 let indices: HashMap<_, _> = inv
-                    .nodes
-                    .iter()
+                    .active_nodes()
                     .enumerate()
                     .filter_map(|(i, n)| n.number.map(|num| (num, i)))
                     .collect();
@@ -77,7 +75,7 @@ impl Selection {
                 let mut end = None;
                 let mut include = false;
                 let mut scenes = HashSet::new();
-                for (i, node) in inv.nodes.iter().enumerate() {
+                for (i, node) in inv.active_nodes().enumerate() {
                     while ranges.peek().is_some_and(|&(a, _)| a == i) {
                         end = end.max(Some(ranges.next().unwrap().1));
                     }
@@ -93,13 +91,19 @@ impl Selection {
             }
         };
         let valid: HashSet<_> = inv
-            .nodes
-            .iter()
+            .active_nodes()
             .filter(|n| n.kind == kind && n.path.starts_with("manuscript/"))
             .map(|n| n.path.as_str())
             .collect();
         for path in paths {
             if !valid.contains(path.as_str()) {
+                if inv
+                    .nodes
+                    .iter()
+                    .any(|n| n.path == *path && !n.effective_enabled)
+                {
+                    return Err(bad(format!("disabled {kind} path {path:?}")));
+                }
                 return Err(bad(format!("unknown narrative {kind} path {path:?}")));
             }
         }
@@ -108,8 +112,7 @@ impl Selection {
         }
         let wanted: HashSet<_> = paths.iter().map(String::as_str).collect();
         Ok(inv
-            .nodes
-            .iter()
+            .active_nodes()
             .filter(|n| {
                 if n.kind != "scene" {
                     return false;

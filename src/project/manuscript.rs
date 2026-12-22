@@ -29,7 +29,7 @@ impl Project {
             diagnostics: vec![],
         };
         let mut empty_chapter = None;
-        for node in &inventory.nodes {
+        for node in inventory.active_nodes() {
             if node.kind == "scene" {
                 match reader.read(&node.path) {
                     Some(scene) => {

@@ -167,7 +167,7 @@ fn scenes(
     let mut scenes: Vec<Scene> = vec![];
     let mut previous = Separator::Default;
     let settings = &resolver.profile.scene_separator;
-    for source in &ch.scenes {
+    for source in ch.scenes.iter().filter(|s| s.enabled()) {
         let (file, after) = source.fields();
         let path = format!("{path}/{file}");
         if !selected.contains(path.as_str()) {
@@ -275,7 +275,7 @@ impl<'a> Source<'a> {
         for node in &self.inventory.nodes {
             let path = &node.path;
             match node.kind {
-                "part" if show_parts => sections.push(Section {
+                "part" if show_parts && node.effective_enabled => sections.push(Section {
                     kind: Kind::Part,
                     path: path.clone(),
                     number: None,
@@ -288,7 +288,11 @@ impl<'a> Source<'a> {
                     scenes: vec![],
                 }),
                 "chapter" | "backmatter" => {
+                    // Advance in registered order even for omitted chapters.
                     let ch = chapters.next().unwrap();
+                    if !node.effective_enabled {
+                        continue;
+                    }
                     let scenes = scenes(ch, path, &self.manuscript, &selected, &mut resolver);
                     if scenes.is_empty() && partial {
                         continue;
@@ -315,7 +319,10 @@ impl<'a> Source<'a> {
                 _ => {}
             }
         }
-        if !sections.iter().any(|s| !s.scenes.is_empty()) {
+        if !sections
+            .iter()
+            .any(|s| s.kind == Kind::Chapter && !s.scenes.is_empty())
+        {
             return Err(vec![*issue(
                 "E0305",
                 "",

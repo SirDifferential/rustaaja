@@ -1,6 +1,6 @@
 # Reflowable EPUB 3
 
-Run `novel build epub` to create `build/epub.epub`. To export only a chapter range, use `novel build epub --chapters 1-3`. Full and partial builds require [EPUBCheck](../README.md#epubcheck-for-epub).
+Run `rustaaja-cli build epub` to create `build/epub.epub`. To export only a chapter range, use `rustaaja-cli build epub --chapters 1-3`. Full and partial builds require [EPUBCheck](../README.md#epubcheck-for-epub).
 
 ## Reading order
 

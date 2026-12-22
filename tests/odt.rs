@@ -248,7 +248,7 @@ fn separator_variants_and_missing_schema_preserve_output() {
     let file = t.build(&[]);
     assert!(read(&file, "styles.xml").contains("fo:line-height=\"18pt\""));
     let before = fs::read(&file).unwrap();
-    let out = Command::new(env!("CARGO_BIN_EXE_novel"))
+    let out = Command::new(env!("CARGO_BIN_EXE_rustaaja-cli"))
         .current_dir(&t.0)
         .env("ODF_SCHEMA_DIR", t.0.join("missing"))
         .args(["build", "odt"])

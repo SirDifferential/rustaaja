@@ -1,6 +1,6 @@
-# Novel compiler
+# rustaaja
 
-`novel` turns plain-text scenes into EPUB 3, editable ODT and paperback PDF books.
+`rustaaja-cli` turns plain-text scenes into EPUB 3, editable ODT and paperback PDF books.
 
 [Documentation](docs/README.md) · [Example novel](examples/wanderers-journal-2/README.md) · [Export dependencies](#export-dependencies)
 
@@ -17,22 +17,22 @@ From the repository root, build the CLI and try it on the example novel. This wo
 
 ```bash
 cargo build --release --locked
-./target/release/novel --project examples/wanderers-journal-2 stats
+./target/release/rustaaja-cli --project examples/wanderers-journal-2 stats
 ```
 
-To run `novel` from any directory, install the binary for your user account. Add the PATH line to `~/.profile` for future sessions.
+To run `rustaaja-cli` from any directory, install the binary for your user account. Add the PATH line to `~/.profile` for future sessions.
 
 ```bash
-install -Dm755 target/release/novel "$HOME/.local/bin/novel"
+install -Dm755 target/release/rustaaja-cli "$HOME/.local/bin/rustaaja-cli"
 export PATH="$HOME/.local/bin:$PATH"
-novel --version
+rustaaja-cli --version
 ```
 
 You can also build and install in one step with `cargo install --locked --path . --root "$HOME/.local"`. Add `--offline` to either Cargo command if the locked dependencies are cached.
 
 ## Export dependencies
 
-For `novel build all`, install the [Debian packages](#debian-packages-for-all-formats), [Typst](#typst-for-print), [EPUBCheck](#epubcheck-for-epub) and [ODT schemas](#odt-schemas). The commands target **Debian 13 on x86-64** and use tool versions tested on Ubuntu 24.04 x86-64. Other architectures need a matching Typst archive and checksum.
+For `rustaaja-cli build all`, install the [Debian packages](#debian-packages-for-all-formats), [Typst](#typst-for-print), [EPUBCheck](#epubcheck-for-epub) and [ODT schemas](#odt-schemas). The commands target **Debian 13 on x86-64** and use tool versions tested on Ubuntu 24.04 x86-64. Other architectures need a matching Typst archive and checksum.
 
 | Build | Required tools and files |
 | --- | --- |
@@ -143,7 +143,7 @@ xmllint --nonet --noout "$ODF_SCHEMA_DIR/document.rng" "$ODF_SCHEMA_DIR/manifest
 From the repository root, build all three formats of the illustrated example.
 
 ```bash
-novel --project examples/wanderers-journal-2 build all
+rustaaja-cli --project examples/wanderers-journal-2 build all
 ```
 
 The example writes `paperback.pdf`, `epub.epub` and `odt.odt` under `examples/wanderers-journal-2/build/`. Expect six `W0504` warnings for compact illustrations and one `W0503` for the ODT font. Leave off `--strict` for this demonstration. For a production print run, use an assigned ISBN, restore the 300 ppi minimum and supply high-resolution grayscale artwork.

@@ -1,0 +1,2 @@
+# CLI-GUI-03 — Whitespace-only inline style warning
+Prerequisite GUI-00. Inspect diagnostic namespace, allocate unused stable warning code. Warn on nonempty inline style with only Unicode whitespace, correct span, nested tags, disabled ignored, strict fails. Retain existing empty-tag error. Test meaningful mixed text, combining/Unicode whitespace and escaped literals. Update CLI docs, run existing Rust tests, report acceptance G19. No GUI code.

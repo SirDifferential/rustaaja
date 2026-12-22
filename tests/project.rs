@@ -55,7 +55,7 @@ fn init_refuses_overwrite_and_links() {
     let t = Temp::new();
     let dest = t.0.join("fresh");
     let run = || {
-        Command::new(env!("CARGO_BIN_EXE_novel"))
+        Command::new(env!("CARGO_BIN_EXE_rustaaja-cli"))
             .args(["--format", "ndjson", "init"])
             .arg(&dest)
             .output()
@@ -172,7 +172,7 @@ fn directory_symlinks_are_rejected() {
 }
 
 fn run_at(dir: &Path, args: &[&str], status: i32) -> Vec<Value> {
-    let out = Command::new(env!("CARGO_BIN_EXE_novel"))
+    let out = Command::new(env!("CARGO_BIN_EXE_rustaaja-cli"))
         .current_dir(dir)
         .env("PATH", "")
         .args(["--format", "ndjson"])
@@ -831,4 +831,241 @@ image="assets/images/separator.png"
         )
         .unwrap();
     assert!(single.assets.is_empty());
+}
+
+const FLAGS: &str = r#"
+[[parts]]
+directory="draft"
+title="Draft"
+enabled=false
+[[parts.chapters]]
+directory="early"
+scenes=["start.txt",{file="later.txt", enabled=false}]
+[[parts]]
+directory="part-one"
+title="One"
+[[parts.chapters]]
+directory="z"
+scenes=[{file="body.txt",separator_after="none"}, {file="skip.txt",enabled=false,separator_after="image"}, "last.txt"]
+[[parts.chapters]]
+directory="a"
+enabled=false
+scenes=["body.txt"]
+[[parts.chapters]]
+directory="b"
+scenes=["body.txt"]
+[[backmatter]]
+directory="end"
+title="End"
+enabled=false
+scenes=["body.txt"]
+"#;
+
+fn flags() -> Temp {
+    let (t, _) = fixture();
+    let draft = t.0.join("manuscript/draft/early");
+    fs::create_dir_all(&draft).unwrap();
+    fs::write(draft.join("start.txt"), "First").unwrap();
+    fs::write(draft.join("later.txt"), "[unknown]").unwrap();
+    let part = t.0.join("manuscript/part-one");
+    fs::write(part.join("z/skip.txt"), [0xff]).unwrap();
+    fs::write(part.join("z/last.txt"), "Last scene").unwrap();
+    fs::write(part.join("a/body.txt"), "[unknown]").unwrap();
+    fs::write(t.0.join("backmatter/end/body.txt"), "").unwrap();
+    fs::write(t.0.join("structure.toml"), FLAGS).unwrap();
+    t
+}
+
+#[test]
+fn enabled_tree_stats_and_parent_toggle() {
+    let t = flags();
+    for active in [false, true] {
+        let manifest = FLAGS.replacen("enabled=false", &format!("enabled={active}"), 1);
+        let path = t.0.join("structure.toml");
+        fs::write(&path, &manifest).unwrap();
+        let tree = run_at(&t.0, &["tree"], 0);
+        let nodes: Vec<_> = tree.iter().filter(|e| e["event"] == "tree_node").collect();
+        assert!(
+            nodes
+                .iter()
+                .all(|n| n["enabled"].is_boolean() && n["effective_enabled"].is_boolean())
+        );
+        assert_eq!(nodes[0]["enabled"], active);
+        assert_eq!(nodes[1]["enabled"], true);
+        assert_eq!(nodes[2]["effective_enabled"], active);
+        assert_eq!(nodes[3]["enabled"], false);
+        assert_eq!(nodes[3]["effective_enabled"], false);
+        let numbers: Vec<_> = nodes
+            .iter()
+            .filter(|e| e["kind"] == "chapter")
+            .map(|e| &e["number"])
+            .collect();
+        assert_eq!(
+            json!(numbers),
+            if active {
+                json!([1, 2, null, 3])
+            } else {
+                json!([null, 1, null, 2])
+            }
+        );
+        let summary = tree
+            .iter()
+            .find(|e| e["event"] == "phase_finished" && e["phase"] == "validate")
+            .unwrap();
+        assert_eq!(summary["scenes"], 8);
+        assert_eq!(summary["excluded"], 2);
+        let excluded: Vec<_> = tree
+            .iter()
+            .filter(|e| e["event"] == "excluded")
+            .map(|e| &e["path"])
+            .collect();
+        assert_eq!(
+            json!(excluded),
+            json!([
+                "manuscript/part-one/chapter-one",
+                "manuscript/part-one/chapter-one/scene-one.txt"
+            ])
+        );
+        for events in [
+            tree,
+            run_at(
+                &t.0,
+                &["validate", "--strict", "--export-profile", "epub"],
+                0,
+            ),
+        ] {
+            let count = if active { 4 } else { 5 };
+            assert_eq!(
+                events
+                    .iter()
+                    .filter(|e| e["code"] == "I0102" && e["severity"] == "info")
+                    .count(),
+                count
+            );
+            assert_eq!(events.iter().filter(|e| e["code"] == "I0101").count(), 2);
+            assert_eq!(events.last().unwrap()["infos"], count + 2);
+            assert_eq!(events.last().unwrap()["warnings"], 0);
+        }
+        let stats = run_at(&t.0, &["stats", "--by-scene"], 0);
+        assert_eq!(
+            stats
+                .iter()
+                .filter(|e| e["kind"] == "scene" && e["event"] == "stats_row")
+                .count(),
+            if active { 4 } else { 3 }
+        );
+        assert!(
+            stats
+                .iter()
+                .any(|e| e["kind"] == "total" && e["words"] == if active { 5 } else { 4 })
+        );
+        assert_eq!(fs::read_to_string(path).unwrap(), manifest);
+        assert_eq!(
+            fs::read(t.0.join("manuscript/part-one/z/skip.txt")).unwrap(),
+            [0xff]
+        );
+    }
+}
+
+#[test]
+fn effective_navigation_separators_and_selection() {
+    use novel::compiler::{Selection, Source};
+    let t = flags();
+    let p = novel::project::Project::load(&t.0).unwrap();
+    let src = Source::read(&p).unwrap();
+    for choice in [
+        Selection::Full,
+        Selection::Numbers("1-2".parse().unwrap()),
+        Selection::Parts(vec!["manuscript/part-one".into()]),
+    ] {
+        let doc = src.compile("epub", &choice).unwrap();
+        assert_eq!(doc.toc.len(), 2);
+        assert!(doc.toc.iter().all(|e| e.depth == 0));
+        assert_eq!(doc.sections[0].scenes.len(), 2);
+        assert_eq!(doc.sections[0].scenes[0].separator_after, None);
+        assert_eq!(doc.sections[1].path, "manuscript/part-one/b");
+    }
+    for args in [
+        vec!["--part", "manuscript/draft"],
+        vec!["--chapter", "manuscript/draft/early"],
+        vec!["--chapter", "manuscript/part-one/a"],
+        vec![
+            "--scene",
+            "manuscript/part-one/z/body.txt",
+            "--scene",
+            "manuscript/part-one/z/skip.txt",
+        ],
+        vec!["--chapters", "3"],
+    ] {
+        let mut cmd = vec!["build", "epub"];
+        cmd.extend(args);
+        assert!(run_at(&t.0, &cmd, 2).iter().any(|e| e["code"] == "E0401"));
+    }
+    fs::write(
+        t.0.join("structure.toml"),
+        FLAGS.replace(
+            "enabled=false,separator_after",
+            "enabled=true,separator_after",
+        ),
+    )
+    .unwrap();
+    let events = run_at(&t.0, &["build", "epub", "--chapters", "2"], 1);
+    assert!(events.iter().any(|e| e["code"] == "E0201"));
+}
+
+#[test]
+fn inactive_paths_and_schema_still_checked() {
+    let t = flags();
+    for (input, code) in [
+        (FLAGS.replacen("enabled=false", "enabled=1", 1), "E0101"),
+        (FLAGS.replace("later.txt", "start.txt"), "E0104"),
+        (FLAGS.replace("later.txt", "../later.txt"), "E0106"),
+        (FLAGS.replace("later.txt", "missing.txt"), "E0103"),
+        (FLAGS.replace("skip.txt", "skip.md"), "E0103"),
+        (FLAGS.replace("later.txt", "alias.txt"), "E0106"),
+    ] {
+        fs::write(t.0.join("structure.toml"), &input).unwrap();
+        if input.contains("alias.txt") {
+            symlink("start.txt", t.0.join("manuscript/draft/early/alias.txt")).unwrap();
+        }
+        assert!(
+            run_at(&t.0, &["validate"], 1)
+                .iter()
+                .any(|e| e["code"] == code)
+        );
+    }
+}
+
+#[test]
+fn empty_containers_and_backmatter_only_export() {
+    let t = flags();
+    let path = t.0.join("structure.toml");
+    let empty = "[[parts]]\ndirectory='draft'\ntitle='Draft'\n";
+    for child in [
+        "",
+        "[[parts.chapters]]\ndirectory='early'\n",
+        "[[parts.chapters]]\ndirectory='early'\nenabled=false\n",
+        "[[parts.chapters]]\ndirectory='early'\nscenes=[{file='start.txt', enabled=false}]\n",
+    ] {
+        fs::write(&path, format!("{empty}enabled=false\n{child}")).unwrap();
+        run_at(&t.0, &["validate", "--strict"], 0);
+        fs::write(&path, format!("{empty}{child}")).unwrap();
+        assert!(
+            run_at(&t.0, &["validate"], 1)
+                .iter()
+                .any(|e| e["code"] == "E0105")
+        );
+    }
+    fs::write(t.0.join("backmatter/end/body.txt"), "Afterword").unwrap();
+    fs::write(path,format!("{empty}enabled=false\n[[backmatter]]\ndirectory='end'\ntitle='End'\nscenes=['body.txt']")).unwrap();
+    assert!(
+        run_at(&t.0, &["stats"], 0)
+            .iter()
+            .any(|e| e["kind"] == "manuscript" && e["words"] == 0)
+    );
+    assert!(
+        run_at(&t.0, &["build", "epub"], 1)
+            .iter()
+            .any(|e| e["code"] == "E0305")
+    );
 }

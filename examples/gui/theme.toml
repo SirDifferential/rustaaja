@@ -1,0 +1,19 @@
+version = 1
+[editor]
+font_family = "Sitka Text"
+font_size = 14
+background = "#000000"
+foreground = "#90C890"
+selection_background = "#304963"
+selection_foreground = "#B9DDB8"
+justify = false
+[editor.styles]
+emphasis = "#304963"
+strong = "#59452D"
+epigraph = "#233B29"
+quotation = "#39334D"
+[diagnostics]
+error = "#E35D6A"
+warning = "#E4C347"
+success = "#62B879"
+stale = "#808080"

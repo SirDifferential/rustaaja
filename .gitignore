@@ -25,8 +25,23 @@
 !/architecture/
 !/architecture/*.md
 
+# GUI specifications, compatibility evidence and illustrative settings
+!/gui/
+!/gui/*.md
+!/docs/gui/
+!/docs/gui/*.md
+!/docs/gui/implementation/
+!/docs/gui/implementation/*.md
+!/tasks/
+!/tasks/gui/
+!/tasks/gui/*.md
+
 # Only the two authorized public examples, never arbitrary book directories
 !/examples/
+!/examples/gui/
+!/examples/gui/README.md
+!/examples/gui/theme.toml
+!/examples/gui/stats.toml
 !/examples/example-novel/
 !/examples/example-novel/**/
 !/examples/example-novel/.gitignore

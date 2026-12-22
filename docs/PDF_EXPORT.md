@@ -1,6 +1,6 @@
 # Paperback PDF
 
-Run `novel build pdf` to write `build/paperback.pdf`. Supply an ISBN-13 and the font files named in `export-profiles/paperback.toml`. Install the [PDF tools](../README.md#export-dependencies) first. The output is a PDF 1.7 interior with embedded font subsets, without a cover, annotations or document metadata.
+Run `rustaaja-cli build pdf` to write `build/paperback.pdf`. Supply an ISBN-13 and the font files named in `export-profiles/paperback.toml`. Install the [PDF tools](../README.md#export-dependencies) first. The output is a PDF 1.7 interior with embedded font subsets, without a cover, annotations or document metadata.
 
 The starter profile uses black ink on white paper, facing pages, 6.14in × 9.21in trim and 0.125in bleed on top, bottom and outside only. Set trim-relative margins to 0.76in inner, 0.40in outer and 0.75in vertical. Recheck the gutter against final page count. Use author-supplied EB Garamond at 11pt with 1.2em line height, 1em paragraph indent, justification and hyphenation. Require explicit glyph coverage for block characters. The synthetic example retains its licensed fixture fonts.
 

@@ -1,0 +1,25 @@
+# Incremental GUI plan
+
+Start only task 00; each gate requires acceptance before next stage. Additive GUI package not root AGENTS replacement. CLI follow-ups may be individually implemented after GUI-00 author approval using tasks in this folder; verify real repo first. GUI-01 proof of concept blocking editor choice. Gate references are explicit dependencies, not agent delegation.
+
+| Task | Deliverable | Prerequisite |
+|---|---|---|
+| [00](../../tasks/gui/00_COMPATIBILITY.md) | [Compatibility audit](implementation/00-audit.md) and approved CLI change plan | none |
+| [CLI-01](../../tasks/gui/CLI_01_ENABLED.md) | Persistent flags | 00 approval |
+| [CLI-02](../../tasks/gui/CLI_02_IMAGE_OVERRIDES.md) | Profile image resolution | 00 approval |
+| [CLI-03](../../tasks/gui/CLI_03_WHITESPACE.md) | Whitespace-only diagnostic | 00 approval |
+| [CLI-04](../../tasks/gui/CLI_04_PROTOCOL.md) | NDJSON issues only as needed | 00 and CLI-01–03 |
+| [01](../../tasks/gui/01_EDITOR_FEASIBILITY.md) | Editor feasibility choice | 00; grammar approved |
+| [02](../../tasks/gui/02_FOUNDATION.md) | CMake/app/CLI process client | 01, CLI-04 |
+| [03](../../tasks/gui/03_WINDOWS_THEME.md) | Native project windows/preferences | 02 |
+| [04](../../tasks/gui/04_PROJECT_TREE.md) | Read-only tree/asset viewing | 03 |
+| [05](../../tasks/gui/05_DOCUMENT_BUFFERS.md) | Raw editor/save/undo/statistics foundation | 04 |
+| [06](../../tasks/gui/06_STRUCTURE.md) | Mutations/flags | 05 |
+| [07](../../tasks/gui/07_SEMANTIC_EDITOR.md) | Hidden tag edits | 01, 06 |
+| [08](../../tasks/gui/08_SEARCH.md) | Search/replace | 07 |
+| [09](../../tasks/gui/09_STYLES_PREVIEW.md) | Style wizard/image insertion/preview | 08 |
+| [10](../../tasks/gui/10_BUILD.md) | Build and diagnostics | 09, CLI amendments |
+| [11](../../tasks/gui/11_INTEGRATION.md) | Stats/real CLI/safety/Wayland performance | 10 |
+| [12](../../tasks/gui/12_RELEASE.md) | Linux release and acceptance | 11 |
+
+All docs are specifications; no product code. Update docs against accepted actual CLI before coding; no schema bump without author decision. Keep private real manuscript outside public source unless independently authorized by owner; do not assume public example grants rights to other documents.

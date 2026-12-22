@@ -112,11 +112,22 @@ impl<W: Write, E: Write> Sink<W, E> {
                         "scene" => "  ",
                         _ => "",
                     };
-                    writeln!(self.output, "{indent}{}  [{}]", node.label, node.path)?;
+                    let state = if !node.enabled {
+                        " (disabled)"
+                    } else if !node.effective_enabled {
+                        " (disabled by ancestor)"
+                    } else {
+                        ""
+                    };
+                    writeln!(
+                        self.output,
+                        "{indent}{}{state}  [{}]",
+                        node.label, node.path
+                    )?;
                 }
             }
         }
-        self.exclusions(&inv)?;
+        self.inventory_info(&inv)?;
         let names = if all {
             match project.profile_names() {
                 Ok(names) => names,
@@ -169,7 +180,17 @@ impl<W: Write, E: Write> Sink<W, E> {
         self.finish(status, strict)
     }
 
-    fn exclusions(&mut self, inv: &novel::project::Inventory) -> io::Result<()> {
+    fn inventory_info(&mut self, inv: &novel::project::Inventory) -> io::Result<()> {
+        for node in inv.nodes.iter().filter(|n| !n.enabled) {
+            self.report(&Diagnostic {
+                severity: novel::Severity::Info,
+                code: "I0102",
+                file: Some(node.path.clone()),
+                span: None,
+                message: format!("disabled {}", node.kind),
+                related: vec![],
+            })?;
+        }
         for item in &inv.excluded {
             self.emit("excluded", serde_json::to_value(item)?)?;
             self.report(&Diagnostic {
@@ -205,7 +226,7 @@ impl<W: Write, E: Write> Sink<W, E> {
         for d in &source.warnings {
             self.report(d)?;
         }
-        self.exclusions(source.inventory())?;
+        self.inventory_info(source.inventory())?;
         self.emit("phase_finished", json!({"phase":"parse","success":true}))?;
         let targets = &[
             ("epub", Profile::Epub),

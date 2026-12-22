@@ -58,7 +58,7 @@ impl Temp {
         // Serialize only the EPUB CLI tests, keeping production tools unchanged.
         static JVM: std::sync::Mutex<()> = std::sync::Mutex::new(());
         let _slot = (TARGET == "epub").then(|| JVM.lock().unwrap_or_else(|e| e.into_inner()));
-        let out = Command::new(env!("CARGO_BIN_EXE_novel"))
+        let out = Command::new(env!("CARGO_BIN_EXE_rustaaja-cli"))
             .current_dir(&self.0)
             .env(
                 "PATH",
