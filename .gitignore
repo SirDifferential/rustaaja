@@ -34,10 +34,15 @@
 # GUI specifications, compatibility evidence and illustrative settings
 !/gui/
 !/gui/*.md
+!/gui/prototype/
+!/gui/prototype/CMakeLists.txt
+!/gui/prototype/*.cpp
+!/gui/prototype/*.h
 !/docs/gui/
 !/docs/gui/*.md
 !/docs/gui/implementation/
 !/docs/gui/implementation/*.md
+!/docs/gui/implementation/01-editor.png
 !/tasks/
 !/tasks/gui/
 !/tasks/gui/*.md

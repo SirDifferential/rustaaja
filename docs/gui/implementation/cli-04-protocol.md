@@ -1,6 +1,6 @@
 # CLI-04 protocol suitability
 
-**Decision pending author review.** Keep NDJSON v1 and the current flags. The GUI can use whole-validation status, client-side revision tracking and a private Linux process group. No per-scene event, cancellation command, selector file, socket or compiler change is needed for the planned client.
+**Decision accepted.** Keep NDJSON v1 and the current flags. The GUI can use whole-validation status, client-side revision tracking and a private Linux process group. No per-scene event, cancellation command, selector file, socket or compiler change is needed for the planned client.
 
 The author accepted [CLI-03](cli-03-whitespace.md) and approved this [audit](../../../tasks/gui/CLI_04_PROTOCOL.md). The tested compiler was `rustaaja-cli 0.1.0` at `6f2cf32d8a00df5568613a8eb88fa60a0af7a9b9`. See the [client contract](../CLI_CLIENT.md) and [protocol samples](../../NDJSON_PROTOCOL.md#synthetic-replay-streams).
 
@@ -59,4 +59,4 @@ cargo test --locked --offline
 git diff --check
 ```
 
-The next milestone is [GUI-01 editor feasibility](../../../tasks/gui/01_EDITOR_FEASIBILITY.md), subject to acceptance.
+The next milestone is [GUI-01 editor feasibility](01-editor.md).
