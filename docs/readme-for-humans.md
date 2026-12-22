@@ -176,21 +176,21 @@ I don't have Windows, so if you need a Windows build, please contribute.
 
 ### Mac
 
-I don't have a Mac, so if you need a Windows build, please contribute.
+I don't have a Mac, so if you need a Mac build, please contribute.
 
 ## Usage
 
-The simplest way to make a novel with Rustaaja is to use the GUI tool that automates all the busywork. If you want to do things manually, or want to understand how the data looks, this section is for you. Make sure to look at the [example projects](examples/) while reading.
+The simplest way to make a novel with Rustaaja is to use the GUI tool that automates all the busywork. If you want to do things manually, or want to understand how the data looks, this section is for you. Make sure to look at the [example projects](/examples/) while reading.
 
 The central building block in a novel are these files:
 
-* [book.toml](examples/wanderers-journal-2/book.toml), which is a minimal file for the high level details. You rarely need to work with this file once it exists.
-* [markup.toml](examples/wanderers-journal-2/markup.toml), which defines what custom styles exist in the novel, but does not specify what they are yet.
+* [book.toml](/examples/wanderers-journal-2/book.toml), which is a minimal file for the high level details. You rarely need to work with this file once it exists.
+* [markup.toml](/examples/wanderers-journal-2/markup.toml), which defines what custom styles exist in the novel, but does not specify what they are yet.
 * Export profiles, which contain the sausage making of exporting to every possible format. This is what defines what the book actually ends up looking like.
-    * [epub.toml](examples/wanderers-journal-2/export-profiles/epub.toml)
-    * [odt.toml](examples/wanderers-journal-2/export-profiles/odt.toml)
-    * [paperback.toml](examples/wanderers-journal-2/export-profiles/paperback.toml)
-* [structure.toml](examples/wanderers-journal-2/structure.toml), which specifies the novel's tree structure.
+    * [epub.toml](/examples/wanderers-journal-2/export-profiles/epub.toml)
+    * [odt.toml](/examples/wanderers-journal-2/export-profiles/odt.toml)
+    * [paperback.toml](/examples/wanderers-journal-2/export-profiles/paperback.toml)
+* [structure.toml](/examples/wanderers-journal-2/structure.toml), which specifies the novel's tree structure.
 
 The book's structure works with a reasonably minimal syntax:
 
@@ -236,7 +236,7 @@ While I designed this so it *can* be written by hand, it's designed to be used b
 
 Let's look at some of the scene files:
 
-[part-one/chapter-06/scene-01.txt](examples/wanderers-journal-2/manuscript/part-one/chapter-06/scene-01.txt) is a scene containing only a single image.
+[part-one/chapter-06/scene-01.txt](/examples/wanderers-journal-2/manuscript/part-one/chapter-06/scene-01.txt) is a scene containing only a single image.
 
 ```
 [image src="assets/images/plate-04.jpg" layout="fullpage" alt="The Undercity revealed" crop="center" /]
@@ -244,7 +244,7 @@ Let's look at some of the scene files:
 
 In the exported book, this will be result in either a full page image that extends into the page's bleed area, or an image centered on the page for EPUB. It makes little sense to me to mix a full page image with a scene's prose, as structurally it's easier to separate the two for easier exporting.
 
-[chapter-06/scene-03.txt](examples/wanderers-journal-2/manuscript/part-one/chapter-06/scene-03.txt) is a bread & butter chapter with no bells or whistles.
+[chapter-06/scene-03.txt](/examples/wanderers-journal-2/manuscript/part-one/chapter-06/scene-03.txt) is a bread & butter chapter with no bells or whistles.
 
 ```
 [epigraph]
