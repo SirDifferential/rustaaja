@@ -1,6 +1,6 @@
 # GUI-05 raw editor, saves and project time
 
-GUI-04 was accepted. [GUI-05](../../../tasks/gui/05_DOCUMENT_BUFFERS.md) is ready for review against the raw portions of G08–10 and the project timer in G18. See [editing and saving](../../../gui/README.md#edit-and-save) for usage.
+GUI-04 was accepted. [GUI-05](../../../tasks/gui/05_DOCUMENT_BUFFERS.md) was accepted by the author for the raw portions of G08–10 and the project timer in G18. See [editing and saving](../../../gui/README.md#edit-and-save) for usage.
 
 ## Source and history
 
@@ -51,4 +51,4 @@ All five CTest targets passed three release repetitions and the sanitizer run. T
 - In Xvfb, simulated keyboard and mouse input edited a disposable copy of the licensed novel. Ctrl+S saved a one-byte insertion. Undo and Quit restored all 14,069 original scene bytes and wrote the timer checkpoint. Repository examples were not edited.
 - The Rust compiler was unchanged, so its full regression suite was outside this run.
 
-Await author acceptance before [GUI-06](../../../tasks/gui/06_STRUCTURE.md).
+The author approved [GUI-06](../../../tasks/gui/06_STRUCTURE.md).

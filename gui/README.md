@@ -1,6 +1,6 @@
 # rustaaja GUI
 
-The Linux desktop executable `rustaaja` opens each book in its own process. You can create a project, edit raw UTF-8 scenes, notes and configuration, and view artwork. **Changes save automatically**, including when you close the window. Use a copy of the example book if you want to experiment. The [editor experiment](#try-the-editor-experiment) runs separately.
+The Linux desktop executable `rustaaja` opens each book in its own process. You can create a project, organize chapters and scenes, edit raw UTF-8 scenes, notes and configuration, and view artwork. **Changes save automatically**, including when you close the window. Use a copy of the example book if you want to experiment. The [editor experiment](#try-the-editor-experiment) runs separately.
 
 ## Build and run
 
@@ -33,6 +33,21 @@ The tree shows published headings above real folder names. Hover for the project
 Click a file or press Enter to view it. Use Ctrl+click to select individual items or Shift+click for a range without switching the file on display. The window remembers the open file, selection and expanded folders locally. The window watches for external changes. **Check again** retries the disk and compiler checks.
 
 Text opens as literal source, including markup. Assets stay read-only. PNG and JPEG images fit the available area. Unsupported files show their path, size and an explanation. If a configuration file is broken, open it in the tree to inspect the raw source. A missing compiler or failed check still allows local browsing. See the [GUI-04 report](../docs/gui/implementation/04-browser.md) for safety limits and verification.
+
+## Organize a book
+
+Select items in the tree and open **Project** or right-click. Changes save immediately. The editor saves pending text edits first. Resolve any conflicts before continuing.
+
+- **New part** adds a folder under `manuscript/`. Select a part to add a chapter, then a chapter to add a scene. Scene names must end in `.txt`. New items appear last. The CLI reports empty active chapters until you add a scene. **New back matter chapter** creates a named, unnumbered chapter.
+- **Rename** (F2) changes the name on disk. **Properties** changes published titles, chapter numbering or the separator after a scene.
+- Drag items between siblings to reorder them or onto a compatible folder to move them. A group must share one parent and item type. Reordering leaves filenames alone. **Move or register** also lets you choose a destination from a list.
+- **Remove from build** keeps files and settings in place. **Restore to build** changes only the selected items. A disabled ancestor still excludes its children.
+- **New note** and **New notes folder** use the selected notes folder or create items under `notes/`. **Move to notes** physically moves the selection and removes its registration and published settings. To register a note or an excluded item, choose **Move or register** and the intended manuscript folder. Registering a folder leaves its contents unregistered.
+- **Reveal in file manager** opens the folder. Update asset references before moving, renaming or deleting artwork or fonts.
+
+**Delete from disk** (Delete with the tree focused) permanently removes the confirmed local files and folders, including descendants. Review the list before confirming. There is no trash or structural undo. Text undo follows moved scenes. Changes to the manifest through the tree clear the raw manifest's undo history.
+
+Keep backups. Multi-file changes can be interrupted by a crash. If rollback or deletion cleanup fails, the window locks structural actions. Inspect the reported paths and reconcile files with `structure.toml` before reopening. See the [GUI-06 report](../docs/gui/implementation/06-structure.md).
 
 ## Edit and save
 

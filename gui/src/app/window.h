@@ -10,6 +10,7 @@ class QLabel;
 class QListWidget;
 class QPushButton;
 namespace rustaaja {
+struct Mutation;
 class Browser;
 class Window : public QMainWindow {
     Session session;
@@ -30,6 +31,11 @@ class Window : public QMainWindow {
     QFileSystemWatcher watcher;
     bool syncing = false, recheck = false;
     QString timeError;
+    QMenu *projectMenu;
+    bool unsafeStructure = false;
+    void setupStructure();
+    void attachStructure();
+    void mutate(Mutation request);
     void setupEditor(QMenu *file);
     void configureEditor();
     void startEditor();

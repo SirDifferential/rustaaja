@@ -82,6 +82,7 @@ Window::Window(QString cli) : overrideCli(cli) {
     history = file->addMenu("&Recent projects");
     file->addSeparator();
     setupEditor(file);
+    setupStructure();
     preferences = file->addAction("O&ptions…", QKeySequence("Ctrl+,"), this, [this] {
         if (options(this, settings))
             apply();
@@ -294,6 +295,7 @@ void Window::enter(QString path) {
     browser->layout()->addWidget(detail);
     browser->layout()->addWidget(check);
     startEditor();
+    attachStructure();
     browser->show();
     preview->show();
     if (!Settings::remember(root))

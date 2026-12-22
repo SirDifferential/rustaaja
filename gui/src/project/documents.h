@@ -5,6 +5,7 @@
 #include <optional>
 
 namespace rustaaja {
+struct MutationResult;
 QString decode(const QByteArray &bytes);
 bool editableText(const QByteArray &bytes);
 int words(const QString &text);
@@ -55,6 +56,7 @@ class Documents {
     bool edit(const QString &path, int position, int removed, const QString &inserted,
               bool merge = false);
     bool undo(const QString &path, bool redo = false);
+    void remap(const MutationResult &result);
     void separate() { typing.invalidate(); }
     void limits(int count, qint64 bytes);
     QStringList dirty() const;

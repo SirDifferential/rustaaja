@@ -1,4 +1,5 @@
 #include "project/documents.h"
+#include "project/structure.h"
 #include <QStringDecoder>
 #include <QTextBoundaryFinder>
 #include <algorithm>
@@ -235,5 +236,22 @@ Report Documents::sync(bool saving, const Resolve &resolve) {
         report.saved << path;
     }
     return report;
+}
+} // namespace rustaaja
+
+namespace rustaaja {
+void Documents::remap(const MutationResult &result) {
+    separate();
+    committed -= result.deletedWords;
+    auto old = std::move(buffers);
+    buffers.clear();
+    for (auto &[path, b] : old) {
+        auto dest = mapped(path, result.moved);
+        if (dest.isEmpty() || (path == "structure.toml" && result.manifestChanged)) {
+            clear(b.undo);
+            clear(b.redo);
+        } else
+            buffers.emplace(dest, std::move(b));
+    }
 }
 } // namespace rustaaja

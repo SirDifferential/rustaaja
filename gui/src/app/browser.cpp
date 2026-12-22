@@ -1,14 +1,76 @@
 #include "app/browser.h"
 #include <QApplication>
 #include <QCryptographicHash>
+#include <QDrag>
+#include <QDropEvent>
 #include <QHeaderView>
 #include <QLabel>
+#include <QMimeData>
 #include <QScrollBar>
 #include <QSettings>
+#include <QTimer>
 #include <QVBoxLayout>
 
 namespace rustaaja {
 namespace {
+class ProjectTree final : public QTreeView {
+    Browser &browser;
+    QStringList dragged;
+
+  public:
+    explicit ProjectTree(Browser &owner) : browser(owner) {
+        setDragDropMode(InternalMove);
+        setDefaultDropAction(Qt::MoveAction);
+        setDropIndicatorShown(true);
+    }
+
+  protected:
+    void startDrag(Qt::DropActions) override {
+        dragged = browser.selection();
+        auto drag = new QDrag(this);
+        drag->setMimeData(model()->mimeData(selectionModel()->selectedRows()));
+        drag->exec(Qt::MoveAction);
+        dragged.clear();
+    }
+    void reset() override {
+        dragged.clear();
+        QTreeView::reset();
+    }
+    void dropEvent(QDropEvent *event) override {
+        auto target = indexAt(event->position().toPoint());
+        if (event->source() != this || !target.isValid() || dragged.isEmpty()) {
+            event->ignore();
+            return;
+        }
+        Mutation request(Action::Move, dragged);
+        auto position = dropIndicatorPosition();
+        if (position == OnItem && target.data(Browser::Kind).toInt() == Entry::Directory)
+            request.parent = target.data(Browser::Path).toString();
+        else {
+            request.parent = target.parent().data(Browser::Path).toString();
+            if (request.parent.isEmpty()) {
+                event->ignore();
+                return;
+            }
+            for (int i = target.row() + (position == BelowItem);
+                 i < model()->rowCount(target.parent()); ++i) {
+                auto row = model()->index(i, 0, target.parent());
+                auto name = row.data(Browser::Path).toString();
+                if (!dragged.contains(name) &&
+                    row.data(Browser::Status).toString() != "Unregistered") {
+                    request.before = name;
+                    break;
+                }
+            }
+        }
+        event->setDropAction(Qt::MoveAction);
+        event->accept();
+        QTimer::singleShot(0, this, [this, request] {
+            if (browser.onMove)
+                browser.onMove(request);
+        });
+    }
+};
 QString rootLabel(const QString &path) {
     static const QMap<QString, QString> names = {{"manuscript", "Manuscript"},
                                                  {"backmatter", "Back matter"},
@@ -44,7 +106,7 @@ Browser::Browser(const QString &root, Preview *viewer)
     warning->setStyleSheet("color:#e4c347;");
     warning->setMaximumHeight(warning->fontMetrics().height() * 4);
     layout->addWidget(warning);
-    tree = new QTreeView;
+    tree = new ProjectTree(*this);
     tree->setObjectName("projectTree");
     tree->setModel(&model);
     tree->setHeaderHidden(true);
@@ -249,5 +311,39 @@ void Browser::updateSizes() {
     if (auto b = documents.find(name)) {
         preview->updateSize(b->bytes.size());
     }
+}
+} // namespace rustaaja
+
+namespace rustaaja {
+QStringList Browser::selection() const {
+    QStringList paths;
+    for (auto index : tree->selectionModel()->selectedRows())
+        paths << index.data(Path).toString();
+    return paths;
+}
+void Browser::refreshStructure(const MutationResult &result, bool created) {
+    preview->source->remember();
+    preview->source->bind(nullptr, {}, true);
+    save();
+    documents.remap(result);
+    QSettings store;
+    store.beginGroup(key);
+    QStringList expanded;
+    for (auto name : store.value("expanded").toStringList()) {
+        auto dest = mapped(name, result.moved);
+        if (!dest.isEmpty())
+            expanded << dest;
+    }
+    auto first = result.selected.value(0);
+    for (auto parent = parentPath(first); !parent.isEmpty(); parent = parentPath(parent))
+        expanded << parent;
+    store.setValue("expanded", expanded);
+    store.setValue("selected", result.selected);
+    store.setValue("cursor", first);
+    store.setValue("file", created ? first : mapped(current, result.moved));
+    items.clear();
+    reload();
+    if (tree->currentIndex().isValid())
+        tree->scrollTo(tree->currentIndex());
 }
 } // namespace rustaaja

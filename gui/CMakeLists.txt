@@ -35,10 +35,12 @@ add_library(rustaaja_client STATIC
 target_include_directories(rustaaja_client PUBLIC src)
 target_link_libraries(rustaaja_client PUBLIC Qt6::Core)
 add_library(rustaaja_shell STATIC
+    src/project/structure.h src/project/structure.cpp src/project/manifest.h src/project/manifest.cpp src/project/plan.h src/project/plan.cpp
     src/project/documents.h src/project/documents.cpp src/project/time.cpp
     src/app/rawedit.h src/app/rawedit.cpp
     src/project/files.h src/project/files.cpp src/project/catalog.h src/project/catalog.cpp
     src/app/browser.h src/app/browser.cpp src/app/preview.h src/app/preview.cpp
+    src/app/actions.cpp
     src/app/settings.h src/app/settings.cpp src/app/options.cpp
     src/app/session.h src/app/session.cpp src/app/window.h src/app/window.cpp src/app/workspace.cpp)
 target_include_directories(rustaaja_shell PUBLIC "${CMAKE_CURRENT_BINARY_DIR}/generated")
@@ -77,6 +79,11 @@ if(BUILD_TESTING)
     target_link_libraries(editing-test PRIVATE rustaaja_shell Qt6::Test)
     add_test(NAME editing COMMAND editing-test)
     set_tests_properties(editing PROPERTIES TIMEOUT 60)
+    add_executable(structure-test tests/structure.cpp)
+    target_link_libraries(structure-test PRIVATE rustaaja_shell Qt6::Test)
+    target_compile_definitions(structure-test PRIVATE REAL_CLI="${RUSTAAJA_CLI}" EXAMPLES="${CMAKE_CURRENT_SOURCE_DIR}/../examples")
+    add_test(NAME structure COMMAND structure-test)
+    set_tests_properties(structure PROPERTIES TIMEOUT 60)
     add_test(NAME version COMMAND rustaaja --version)
     set_tests_properties(version PROPERTIES PASS_REGULAR_EXPRESSION "rustaaja ${PROJECT_VERSION} .${RUSTAAJA_REVISION}." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()

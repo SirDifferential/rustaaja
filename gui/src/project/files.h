@@ -13,12 +13,13 @@ struct Entry {
     enum Type { File, Directory, Blocked, Missing } type = Missing;
     qint64 size = 0;
     Stamp stamp{};
+    qint64 changed = 0, changedNs = 0;
     bool operator==(const Entry &) const = default;
 };
 struct Inventory {
     QMap<QString, Entry> entries;
     QMap<QString, QStringList> children;
-    QStringList warnings;
+    QStringList warnings, protectedPaths;
 };
 struct Source {
     QByteArray bytes;
@@ -31,6 +32,7 @@ class ProjectFiles {
     int root = -1;
     QString absolute;
     std::function<QString(QString)> beforeCommit;
+    friend class FilePlan;
     int parentOf(const QString &path) const;
 
   public:

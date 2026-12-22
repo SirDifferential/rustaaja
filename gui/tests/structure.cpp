@@ -1,0 +1,469 @@
+#include "project/structure.h"
+#include "app/browser.h"
+#include "app/window.h"
+#include <QLineEdit>
+#include <QMessageBox>
+#include <QPushButton>
+#include <QtTest>
+#include <unistd.h>
+using namespace rustaaja;
+namespace {
+const QString p = "manuscript/p", ch = p + "/ch", next = "manuscript/q/end", one = ch + "/1.txt",
+              two = ch + "/2.txt";
+const QByteArray manifest = R"(# keep me
+[[parts]]
+directory = "p"
+title = "Prólogo" # part comment
+
+[[parts.chapters]]
+directory = "ch"
+title = "Arrival"
+scenes = [
+  "1.txt", # opening
+  { file="2.txt", separator_after="rule", enabled=false },
+  "3.txt",
+]
+
+[[parts]]
+directory='q'
+title='Other'
+
+[[parts.chapters]]
+directory='end'
+scenes=['4.txt']
+)";
+void put(QString path, QByteArray bytes) {
+    QVERIFY(QDir().mkpath(QFileInfo(path).path()));
+    QFile f(path);
+    QVERIFY(f.open(QIODevice::WriteOnly));
+    QCOMPARE(f.write(bytes), bytes.size());
+}
+void project(const QTemporaryDir &d) {
+    put(d.filePath("book.toml"),
+        "schema_version=1\n[book]\ntitle='Test'\nauthor='Writer'\nlanguage='en'");
+    put(d.filePath("structure.toml"), manifest);
+    put(d.filePath("markup.toml"), "[tags]");
+    for (auto path : {one, two, ch + "/3.txt", next + "/4.txt"})
+        put(d.filePath(path), "Some words.");
+}
+QByteArray read(QString path) {
+    QFile f(path);
+    return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray{};
+}
+MutationResult run(const ProjectFiles &files, Mutation request) {
+    auto r = Structure(files).apply(request);
+    if (!r.committed || !r.error.isEmpty())
+        QTest::qFail(qPrintable(r.error), __FILE__, __LINE__);
+    return r;
+}
+} // namespace
+class StructureTest : public QObject {
+    Q_OBJECT
+  private slots:
+    void publicNovel() {
+        QTemporaryDir d;
+        ProjectFiles example(QDir(EXAMPLES "/wanderers-journal-2").canonicalPath());
+        auto inventory = example.scan();
+        QVERIFY(inventory.warnings.isEmpty());
+        for (auto i = inventory.entries.cbegin(); i != inventory.entries.cend(); ++i) {
+            if (i->type == Entry::Directory)
+                QVERIFY(QDir().mkpath(d.filePath(i.key())));
+            else if (i->type == Entry::File)
+                QVERIFY(QFile::copy(example.path() + "/" + i.key(), d.filePath(i.key())));
+        }
+        ProjectFiles f(d.path());
+        auto path = Catalog(f).firstScene;
+        QVERIFY(!path.isEmpty());
+        auto source = read(d.filePath(path));
+        Mutation m(Action::Rename, {path});
+        m.name = "revised.txt";
+        auto dest = run(f, m).selected.first();
+        QCOMPARE(read(d.filePath(dest)), source);
+        QProcess cli;
+        cli.setWorkingDirectory(d.path());
+        cli.start(REAL_CLI, {"tree"});
+        QVERIFY(cli.waitForFinished());
+        QCOMPARE(cli.exitCode(), 0);
+        m.paths = {dest};
+        m.name = path.section('/', -1);
+        run(f, m);
+        QCOMPARE(read(d.filePath(path)), source);
+        QCOMPARE(Catalog(f).firstScene, path);
+        QCOMPARE(example.scan().entries, inventory.entries);
+    }
+    void interruptedCleanup() {
+        QTemporaryDir d;
+        project(d);
+        ProjectFiles f(d.path(), [&](auto) {
+            auto staging =
+                QDir(d.filePath(p)).entryList({".rustaaja-delete-*"}, QDir::Dirs | QDir::Hidden);
+            if (!staging.isEmpty())
+                put(d.filePath(p + "/" + staging.first() + "/new"), "unconfirmed");
+            return QString();
+        });
+        Mutation m(Action::Remove, {ch});
+        m.confirmed = true;
+        auto r = Structure(f).apply(m);
+        QVERIFY(r.committed && r.unsafe);
+        auto staging =
+            QDir(d.filePath(p)).entryList({".rustaaja-delete-*"}, QDir::Dirs | QDir::Hidden);
+        QCOMPARE(staging.size(), 1);
+        QVERIFY(r.error.contains(staging.first()));
+        QCOMPARE(read(d.filePath(p + "/" + staging.first() + "/new")), "unconfirmed");
+    }
+    void window() {
+        QSettings().clear();
+        QTemporaryDir d;
+        project(d);
+        Window w(d.filePath("missing"));
+        QVERIFY(w.openProject(d.path()));
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        auto tree = w.findChild<QTreeView *>("projectTree");
+        auto e = w.findChild<RawEdit *>();
+        QVERIFY(tree && e);
+        QCOMPARE(e->filename(), one);
+        e->moveCursor(QTextCursor::End);
+        QTest::keyClicks(e, " added");
+        tree->setCurrentIndex(tree->currentIndex().parent());
+        QCOMPARE(tree->currentIndex().data(Browser::Path).toString(), ch);
+        auto trigger = [&](QString label) {
+            for (auto a : w.findChildren<QAction *>())
+                if (a->text() == label) {
+                    a->trigger();
+                    return;
+                }
+            QFAIL("Action missing");
+        };
+        auto answer = [&](QString name) {
+            QTimer::singleShot(20, &w, [name] {
+                auto dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+                QVERIFY(dialog);
+                auto field = dialog->findChild<QLineEdit *>("diskName");
+                if (!field)
+                    dialog->reject();
+                QVERIFY(field);
+                field->setText(name);
+                dialog->accept();
+            });
+        };
+        answer("renamed");
+        trigger("Rename…");
+        auto scene = p + "/renamed/1.txt";
+        QCOMPARE(e->filename(), scene);
+        QCOMPARE(read(d.filePath(scene)), "Some words. added");
+        QCOMPARE(e->textCursor().position(), 17);
+        e->history(false);
+        QCOMPARE(e->toPlainText(), "Some words.");
+        QVERIFY(!QFileInfo::exists(d.filePath(one)));
+        answer("empty");
+        trigger("New chapter…");
+        QCOMPARE(read(d.filePath(scene)), "Some words.");
+        QCOMPARE(tree->currentIndex().data(Browser::Path).toString(), p + "/empty");
+        QTest::qWait(250);
+        answer("start.txt");
+        trigger("New scene…");
+        auto newFile = p + "/empty/start.txt";
+        QCOMPARE(e->filename(), newFile);
+        for (bool accept : {false, true}) {
+            QTimer::singleShot(20, &w, [=] {
+                auto box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget());
+                QVERIFY(box);
+                QVERIFY(box->text().contains(newFile));
+                if (!accept)
+                    box->reject();
+                else
+                    for (auto button : box->buttons())
+                        if (button->text() == "Delete permanently")
+                            button->click();
+            });
+            trigger("Delete from disk…");
+            QCOMPARE(QFileInfo::exists(d.filePath(newFile)), !accept);
+        }
+        QVERIFY(w.close());
+    }
+    void rollbackCollision() {
+        QTemporaryDir d;
+        project(d);
+        ProjectFiles f(d.path(), [&](auto) {
+            put(d.filePath(one), "external");
+            return "manifest unavailable";
+        });
+        Mutation m(Action::Rename, {one});
+        m.name = "new.txt";
+        auto r = Structure(f).apply(m);
+        QVERIFY(r.unsafe && !r.committed);
+        QCOMPARE(read(d.filePath(one)), "external");
+        QCOMPARE(read(d.filePath(ch + "/new.txt")), "Some words.");
+        QCOMPARE(read(d.filePath("structure.toml")), manifest);
+    }
+    void alternate() {
+        QTemporaryDir d;
+        project(d);
+        ProjectFiles f(d.path());
+        put(d.filePath("structure.toml"),
+            "parts=[{directory='p',title='A # B',chapters=[]}] # retain\r\n");
+        Mutation m(Action::Properties, {p});
+        m.title = "Å # 北";
+        run(f, m);
+        QVERIFY(read(d.filePath("structure.toml")).contains("# retain\r\n"));
+        QCOMPARE(Catalog(f).registered[p].title, m.title);
+    }
+    void compiler() {
+        QTemporaryDir d;
+        auto root = d.filePath("demo");
+        auto cli = [&](QString action) {
+            QProcess proc;
+            proc.setWorkingDirectory(action == "init" ? d.path() : root);
+            proc.start(REAL_CLI,
+                       action == "init" ? QStringList{action, root} : QStringList{action});
+            return proc.waitForFinished() && proc.exitCode() == 0;
+        };
+        QVERIFY(cli("init"));
+        ProjectFiles files(root);
+        auto part = Catalog(files).firstScene.section('/', 0, 1);
+        QVERIFY(!part.isEmpty());
+        Mutation m(Action::Chapter);
+        m.parent = part;
+        m.name = "extra";
+        m.numbered = true;
+        run(files, m);
+        QVERIFY(!cli("tree"));
+        m = Mutation(Action::Scene);
+        m.parent = part + "/extra";
+        m.name = "scene.txt";
+        run(files, m);
+        put(root + "/" + m.parent + "/scene.txt", "A short scene.");
+        QVERIFY(cli("tree"));
+    }
+    void flags() {
+        QTemporaryDir d;
+        project(d);
+        ProjectFiles f(d.path());
+        run(f, Mutation(Action::Disable, {p}));
+        run(f, Mutation(Action::Disable, {ch}));
+        run(f, Mutation(Action::Enable, {p}));
+        Catalog c(f);
+        QVERIFY(c.registered[one].enabled && !c.registered[one].active);
+        run(f, Mutation(Action::Enable, {ch}));
+        run(f, Mutation(Action::Disable, {one}));
+        run(f, Mutation(Action::Enable, {one}));
+        c = Catalog(f);
+        QVERIFY(c.registered[one].active);
+        QVERIFY(!c.registered[two].active);
+        QCOMPARE(c.registered[two].separator, "rule");
+        auto data = read(d.filePath("structure.toml"));
+        for (auto fragment :
+             {"# keep me", "# opening", "# part comment", "title='Other'", "scenes=['4.txt']"})
+            QVERIFY2(data.contains(fragment), data.constData());
+    }
+    void create() {
+        QTemporaryDir d;
+        project(d);
+        ProjectFiles f(d.path());
+        Mutation m(Action::Part);
+        m.parent = "manuscript";
+        m.name = "new";
+        m.title = "A new part";
+        m.before = p;
+        run(f, m);
+        auto part = m.parent + "/" + m.name;
+        QCOMPARE(Catalog(f).disk.children["manuscript"].first(), part);
+        m = Mutation(Action::Chapter);
+        m.parent = part;
+        m.name = "chap";
+        m.numbered = true;
+        run(f, m);
+        auto chapter = part + "/chap";
+        QVERIFY(QDir(d.filePath(chapter)).isEmpty());
+        QCOMPARE(Catalog(f).registered[chapter].heading, "Chapter 1");
+        m = Mutation(Action::Scene);
+        m.parent = chapter;
+        m.name = "élan.txt";
+        m.separator = "space";
+        run(f, m);
+        auto scene = chapter + "/" + m.name;
+        QCOMPARE(Catalog(f).registered[scene].separator, "space");
+        QVERIFY(QFileInfo::exists(d.filePath(scene)));
+        QVERIFY(!Structure(f).apply(m).committed);
+        m = Mutation(Action::Properties, {scene});
+        m.separator = "image";
+        run(f, m);
+        QCOMPARE(Catalog(f).registered[scene].separator, "image");
+        m = Mutation(Action::Properties, {chapter});
+        m.title = "A named chapter";
+        run(f, m);
+        QCOMPARE(Catalog(f).registered[chapter].heading, m.title);
+        m = Mutation(Action::Rename, {part});
+        m.name = "again";
+        run(f, m);
+        QVERIFY(Catalog(f).registered.contains("manuscript/again/chap/élan.txt"));
+        QCOMPARE(Catalog(f).registered["manuscript/again"].title, "A new part");
+    }
+    void moves() {
+        QTemporaryDir d;
+        project(d);
+        ProjectFiles f(d.path());
+        Mutation m(Action::Move, {ch + "/3.txt", two});
+        m.parent = ch;
+        m.before = one;
+        run(f, m);
+        QCOMPARE(Catalog(f).disk.children[ch], QStringList({two, ch + "/3.txt", one}));
+        m.parent = next;
+        m.before = next + "/4.txt";
+        run(f, m);
+        auto c = Catalog(f);
+        QCOMPARE(c.disk.children[next],
+                 QStringList({next + "/2.txt", next + "/3.txt", next + "/4.txt"}));
+        QVERIFY(!c.registered[next + "/2.txt"].enabled);
+        QCOMPARE(c.registered[next + "/2.txt"].separator, "rule");
+        QCOMPARE(read(d.filePath(next + "/2.txt")), "Some words.");
+        QVERIFY(!QFileInfo::exists(d.filePath(two)));
+        m = Mutation(Action::Move, {ch});
+        m.parent = "manuscript/q";
+        run(f, m);
+        QVERIFY(Catalog(f).registered.contains("manuscript/q/ch/1.txt"));
+        m = Mutation(Action::Move, {"manuscript/q/ch"});
+        m.parent = "backmatter";
+        QVERIFY(!Structure(f).apply(m).committed);
+        m.confirmed = true;
+        run(f, m);
+        QCOMPARE(Catalog(f).registered["backmatter/ch"].title, "Arrival");
+    }
+    void notes() {
+        QTemporaryDir d;
+        project(d);
+        ProjectFiles f(d.path());
+        Mutation m(Action::Move, {two});
+        m.parent = "notes";
+        QVERIFY(!Structure(f).apply(m).committed);
+        m.confirmed = true;
+        run(f, m);
+        QCOMPARE(read(d.filePath("notes/2.txt")), "Some words.");
+        QVERIFY(!Catalog(f).registered.contains(two));
+        m.paths = {"notes/2.txt"};
+        m.parent = ch;
+        run(f, m);
+        QVERIFY(Catalog(f).registered[two].enabled);
+        m = Mutation(Action::Folder);
+        m.parent = "notes";
+        m.name = "draft";
+        run(f, m);
+        m = Mutation(Action::Text);
+        m.parent = "notes/draft";
+        m.name = "new.md";
+        run(f, m);
+        QVERIFY(QFileInfo::exists(d.filePath("notes/draft/new.md")));
+        put(d.filePath(ch + "/extra.txt"), "extra");
+        m = Mutation(Action::Move, {ch + "/extra.txt"});
+        m.parent = ch;
+        m.confirmed = true;
+        run(f, m);
+        QVERIFY(Catalog(f).registered.contains(ch + "/extra.txt"));
+    }
+    void deletion() {
+        QTemporaryDir d;
+        project(d);
+        ProjectFiles f(d.path());
+        Mutation m(Action::Remove, {ch, one});
+        QVERIFY(!Structure(f).apply(m).committed);
+        QVERIFY(QFileInfo::exists(d.filePath(one)));
+        m.confirmed = true;
+        auto r = run(f, m);
+        QCOMPARE(r.deletedWords, 6);
+        QVERIFY(!QFileInfo::exists(d.filePath(ch)));
+        QVERIFY(Catalog(f).registered.contains(p));
+        QVERIFY(!Catalog(f).registered.contains(one));
+        m.paths = {p, "manuscript/q"};
+        run(f, m);
+        QVERIFY(Catalog(f).hasStructure);
+        QVERIFY(Catalog(f).registered.empty());
+    }
+    void rollback() {
+        QTemporaryDir d;
+        project(d);
+        ProjectFiles f(d.path(), [](auto) { return "Injected manifest failure"; });
+        Mutation m(Action::Move, {one, two});
+        m.parent = next;
+        auto r = Structure(f).apply(m);
+        QVERIFY(r.error.contains("Injected"));
+        QVERIFY(!r.committed && !r.unsafe);
+        QCOMPARE(read(d.filePath(one)), "Some words.");
+        QCOMPARE(read(d.filePath(two)), "Some words.");
+        QVERIFY(!QFileInfo::exists(d.filePath(next + "/1.txt")));
+        m = Mutation(Action::Remove, {p});
+        m.confirmed = true;
+        QVERIFY(!Structure(f).apply(m).committed);
+        QCOMPARE(read(d.filePath(one)), "Some words.");
+        m = Mutation(Action::Scene);
+        m.parent = ch;
+        m.name = "new.txt";
+        QVERIFY(!Structure(f).apply(m).committed);
+        QVERIFY(!QFileInfo::exists(d.filePath(ch + "/new.txt")));
+        QCOMPARE(read(d.filePath("structure.toml")), manifest);
+    }
+    void unsafe() {
+        QTemporaryDir d;
+        project(d);
+        ProjectFiles f(d.path());
+        Mutation m(Action::Rename, {one});
+        for (auto name :
+             {"../file.txt", "/oops", "foo/bar.txt", "2.txt", "bad.md", ".git", "a\\b.txt"}) {
+            m.name = name;
+            QVERIFY2(!Structure(f).apply(m).committed, name);
+        }
+        m.name = "OTHER.txt";
+        put(d.filePath(ch + "/other.txt"), "kept");
+        QVERIFY(!Structure(f).apply(m).committed);
+        m.name = "renamed.txt";
+        auto stale = Structure(f);
+        put(d.filePath(one), "changed");
+        QVERIFY(!stale.apply(m).committed);
+        auto staleManifest = Structure(f);
+        put(d.filePath("structure.toml"), manifest + "\n");
+        QVERIFY(!staleManifest.apply(m).committed);
+        QVERIFY(QFile::link(d.filePath(one), d.filePath(ch + "/link")));
+        Mutation move(Action::Move, {ch});
+        move.parent = "manuscript/q";
+        QVERIFY(!Structure(f).apply(move).committed);
+        move.paths = {one, next + "/4.txt"};
+        move.parent = ch;
+        QVERIFY(!Structure(f).apply(move).committed);
+        put(d.filePath("structure.toml"), "unknown=true\n" + manifest);
+        QVERIFY(!Structure(f).apply(m).committed);
+        QCOMPARE(read(d.filePath(one)), "changed");
+    }
+    void references() {
+        QTemporaryDir d;
+        project(d);
+        ProjectFiles f(d.path());
+        put(d.filePath("assets/images/a.png"), "plate");
+        put(d.filePath("assets/images/b.png"), "other");
+        put(d.filePath("export-profiles/test.toml"), "[images]\ncover='assets/images/a.png'");
+        Mutation m(Action::Rename, {"assets/images/a.png"});
+        m.name = "c.png";
+        QVERIFY(!Structure(f).apply(m).committed);
+        m.paths = {"assets/images/b.png"};
+        run(f, m);
+        put(d.filePath(two), "[image src=\"assets/images/c.png\"]");
+        m = Mutation(Action::Remove, {"assets/images/c.png"});
+        m.confirmed = true;
+        QVERIFY(!Structure(f).apply(m).committed);
+        QCOMPARE(read(d.filePath("assets/images/c.png")), "other");
+    }
+};
+int main(int argc, char **argv) {
+    QTemporaryDir profile;
+    if (!profile.isValid())
+        return 2;
+    qputenv("XDG_CONFIG_HOME", profile.path().toUtf8());
+    if (!qEnvironmentVariableIsSet("QT_QPA_PLATFORM"))
+        qputenv("QT_QPA_PLATFORM", "offscreen");
+    QApplication app(argc, argv);
+    app.setOrganizationName("rustaaja");
+    app.setApplicationName("rustaaja");
+    app.setStyle("Fusion");
+    StructureTest suite;
+    return QTest::qExec(&suite, argc, argv);
+}
+#include "structure.moc"

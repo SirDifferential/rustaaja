@@ -29,6 +29,13 @@ bool flag(const toml::table &t, const char *key, bool fallback) {
         throw Invalid{QString(key) + " must be a boolean."};
     return node->as_boolean()->get();
 }
+void fields(const toml::table &t, QStringList allowed) {
+    for (auto &[key, value] : t) {
+        auto name = QString::fromStdString(std::string(key.str()));
+        if (!allowed.contains(name))
+            throw Invalid{"Unknown structure field " + name};
+    }
+}
 enum class Level { Part, Chapter, Back, Scene };
 struct Manifest {
     QMap<QString, Registration> items;
@@ -54,18 +61,32 @@ struct Manifest {
             if (items.contains(path))
                 throw Invalid{"Duplicate registration of " + path};
             Registration r;
+            if (table) {
+                if (scene)
+                    fields(*table, {"file", "enabled", "separator_after"});
+                else if (level == Level::Part)
+                    fields(*table, {"directory", "title", "chapters", "enabled"});
+                else
+                    fields(*table, {"directory", "title", "numbered", "scenes", "enabled"});
+            }
             r.scene = scene;
             r.enabled = !table || flag(*table, "enabled", true);
             r.active = active && r.enabled;
             if (scene) {
+                if (table && table->contains("separator_after")) {
+                    r.separator = field(*table, "separator_after");
+                    if (!QStringList{"none", "space", "default", "image", "rule"}.contains(
+                            r.separator))
+                        throw Invalid{"Invalid separator for " + path};
+                }
                 if (r.active && first.isEmpty())
                     first = path;
             } else if (level == Level::Part) {
-                r.heading = field(*table, "title");
+                r.title = r.heading = field(*table, "title");
             } else {
                 if (table->contains("title"))
-                    r.heading = field(*table, "title");
-                bool numbered = flag(*table, "numbered", r.heading.isEmpty());
+                    r.title = r.heading = field(*table, "title");
+                bool numbered = r.numbered = flag(*table, "numbered", r.heading.isEmpty());
                 if ((level == Level::Back && numbered) || (!numbered && r.heading.isEmpty()))
                     throw Invalid{"Invalid heading for " + path};
                 if (r.active && numbered) {
@@ -101,6 +122,22 @@ toml::table parse(const ProjectFiles &files, const QString &path) {
     }
 }
 } // namespace
+QString Catalog::validateStructure(const QByteArray &bytes) {
+    if (bytes.size() > 8 * 1024 * 1024 || !bytes.isValidUtf8())
+        return "Invalid or oversized structure.toml.";
+    try {
+        auto t = toml::parse(bytes.toStdString());
+        fields(t, {"parts", "backmatter"});
+        Manifest check;
+        check.load(t, "parts", "manuscript", Level::Part, true);
+        check.load(t, "backmatter", "backmatter", Level::Back, true);
+        return {};
+    } catch (const Invalid &e) {
+        return e.reason;
+    } catch (const toml::parse_error &) {
+        return "Cannot parse structure.toml.";
+    }
+}
 Catalog::Catalog(const ProjectFiles &files) : disk(files.scan()) {
     QStringList configs = {"book.toml", "structure.toml", "markup.toml"};
     for (auto &path : disk.children.value("export-profiles"))
@@ -121,6 +158,7 @@ Catalog::Catalog(const ProjectFiles &files) : disk(files.scan()) {
                 field(*book, "author");
                 field(*book, "language");
             } else if (path == "structure.toml") {
+                fields(t, {"parts", "backmatter"});
                 Manifest manifest;
                 manifest.load(t, "parts", "manuscript", Level::Part, true);
                 manifest.load(t, "backmatter", "backmatter", Level::Back, true);

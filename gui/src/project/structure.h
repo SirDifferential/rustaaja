@@ -1,0 +1,48 @@
+#pragma once
+#include "project/catalog.h"
+namespace rustaaja {
+enum class Action {
+    Part,
+    Chapter,
+    Scene,
+    Text,
+    Folder,
+    Rename,
+    Properties,
+    Disable,
+    Enable,
+    Move,
+    Remove,
+    Reveal
+};
+struct Mutation {
+    Action action;
+    QStringList paths;
+    QString parent, before, name, title;
+    bool numbered = false;
+    QString separator = "default";
+    bool confirmed = false;
+    explicit Mutation(Action a, QStringList selected = {})
+        : action(a), paths(std::move(selected)) {}
+};
+struct MutationResult {
+    QString error;
+    QStringList selected;
+    QMap<QString, QString> moved;
+    bool manifestChanged = false, committed = false, unsafe = false;
+    qint64 deletedWords = 0;
+};
+QString parentPath(const QString &path);
+bool inside(const QString &path, const QString &base);
+QString mapped(const QString &path, const QMap<QString, QString> &moves);
+class Structure {
+    const ProjectFiles &files;
+    Source manifest;
+
+  public:
+    Catalog book;
+    explicit Structure(const ProjectFiles &files);
+    MutationResult apply(const Mutation &request) const;
+    QStringList contents(QString root) const;
+};
+} // namespace rustaaja

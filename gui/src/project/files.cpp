@@ -47,7 +47,12 @@ void visit(Inventory &out, int fd, const QString &base, int depth) {
             break;
         }
         QByteArray bytes(raw->d_name);
-        if (bytes == "." || bytes == ".." || bytes == ".git" || bytes == ".rustaaja-gui")
+        if (bytes == ".git" || bytes == ".rustaaja-gui") {
+            if (!base.isEmpty())
+                out.protectedPaths << base;
+            continue;
+        }
+        if (bytes == "." || bytes == "..")
             continue;
         QStringDecoder decoder(QStringDecoder::Utf8, QStringConverter::Flag::Stateless |
                                                          QStringConverter::Flag::ConvertInitialBom);
@@ -70,9 +75,11 @@ void visit(Inventory &out, int fd, const QString &base, int depth) {
         Entry entry{Entry::Blocked};
         if (::fstatat(fd, name.toUtf8(), &st, AT_SYMLINK_NOFOLLOW) == 0) {
             if (S_ISDIR(st.st_mode))
-                entry.type = Entry::Directory;
+                entry = {Entry::Directory, 0, stamp(st)};
             else if (S_ISREG(st.st_mode) && st.st_nlink == 1)
                 entry = {Entry::File, st.st_size, stamp(st)};
+            entry.changed = st.st_ctim.tv_sec;
+            entry.changedNs = st.st_ctim.tv_nsec;
         }
         out.entries.insert(path, entry);
         out.children[base] << path;

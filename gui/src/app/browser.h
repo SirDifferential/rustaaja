@@ -1,6 +1,7 @@
 #pragma once
 #include "app/preview.h"
 #include "project/catalog.h"
+#include "project/structure.h"
 #include <QStandardItemModel>
 #include <QTreeView>
 namespace rustaaja {
@@ -29,6 +30,11 @@ class Browser : public QWidget {
     bool diskChanged() const;
     void updateSizes();
     Browser(const QString &root, Preview *preview);
+    QTreeView *view() const { return tree; }
+    const ProjectFiles &projectFiles() const { return files; }
+    QStringList selection() const;
+    std::function<void(Mutation)> onMove;
+    void refreshStructure(const MutationResult &result, bool created);
     void reload();
     void save() const;
 };
