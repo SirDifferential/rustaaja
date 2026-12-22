@@ -1,6 +1,31 @@
 # rustaaja GUI
 
-The planned Linux desktop application uses C++20, Qt 6 Widgets and CMake. It edits project files directly and invokes the compiler via NDJSON. The desktop executable will be `rustaaja` and the compiler is `rustaaja-cli`. See the [compatibility audit](../docs/gui/implementation/00-audit.md) and [enabled flags report](../docs/gui/implementation/cli-01-enabled.md).
+The Linux desktop executable `rustaaja` currently checks a project folder with `rustaaja-cli tree` and shows how many registered scenes are enabled. It leaves project files untouched. The [editor experiment](#try-the-editor-experiment) runs separately.
+
+## Build and run
+
+Install the [CLI build dependencies](../README.md#build-and-run-on-linux), a C++20 compiler, CMake 3.22+, Ninja, Qt 6.4+ Widgets and Test, and toml++ 3.4+. On Debian the additional development packages are `g++ cmake ninja-build qt6-base-dev libtomlplusplus-dev`. Use `qt6-wayland` for native Wayland sessions.
+
+From the repository root run
+
+```sh
+cargo build --locked
+cmake -S gui -B target/gui -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build target/gui -j 3
+./target/gui/rustaaja --cli "$PWD/target/debug/rustaaja-cli" examples/wanderers-journal-2
+```
+
+Omit the project argument to choose a folder in the window. Without `--cli`, the application looks for `rustaaja-cli` beside its own executable and then on PATH. Use an absolute path for an explicit override.
+
+## Test
+
+The real compiler test creates a temporary project and exports an ODT. Install `zip`, `unzip`, `xmllint` and the [ODT schemas](../README.md#odt-schemas) and set `ODF_SCHEMA_DIR` before running
+
+```sh
+ctest --test-dir target/gui --output-on-failure
+```
+
+To test another compiler, add `-DRUSTAAJA_CLI=/absolute/path/to/rustaaja-cli` when configuring CMake. This changes only the test executable. The [GUI-02 report](../docs/gui/implementation/02-foundation.md) describes the client contract and checks.
 
 Read the [repository instructions](../AGENTS.md), [GUI instructions](AGENTS.md) and [roadmap](../docs/gui/ROADMAP.md). Each milestone needs acceptance before the next one starts.
 

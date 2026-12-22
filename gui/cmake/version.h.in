@@ -1,0 +1,5 @@
+#pragma once
+namespace rustaaja {
+inline constexpr char version[] = "@PROJECT_VERSION@";
+inline constexpr char revision[] = "@RUSTAAJA_REVISION@";
+}

@@ -2,7 +2,7 @@
 
 ## Feasibility gate
 
-See the [GUI-01 results](implementation/01-editor.md) and [interactive experiment](../../gui/README.md#try-the-editor-experiment). The proposed widget is QTextEdit.
+See the [GUI-01 results](implementation/01-editor.md) and [interactive experiment](../../gui/README.md#try-the-editor-experiment). The accepted widget is QTextEdit.
 
 GUI-01 evaluates Qt QTextEdit vs QPlainTextEdit with wrapping and optional justification, hidden tag projection, no persisted rich text, visual navigation and UTF-8/UTF-16 mapping. Native text engine must perform input, selection, layout, scrolling, IME, accessibility, clipboard and undo where practical; do not implement a custom engine. Prototype uses small original scenes, native Wayland and performance measurements; choose widget based on evidence. QTextEdit internal formats permitted solely for display, disable rich-text input, auto-format, HTML clipboard insertion and formatting shortcuts that bypass semantic commands. Qt supports UTF-16 QString; source can use std::string/QByteArray UTF-8, strict roundtrip and mapping required. No forced whole-novel parser on keystroke. If hidden-tag editing cannot be made safe/fast, stop for author decision; don't expose tags in normal mode silently.
 

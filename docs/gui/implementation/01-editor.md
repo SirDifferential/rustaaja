@@ -1,6 +1,6 @@
 # GUI-01 editor feasibility
 
-**Recommendation for author approval** — use Qt 6 Widgets `QTextEdit` with a disposable display document and source-based undo. The [standalone experiment](../../../gui/README.md#try-the-editor-experiment) demonstrates hidden markup and native justification. The compiler stays authoritative. This is a feasibility decision. The production editor and application foundation remain separate milestones.
+**Accepted by the author** — use Qt 6 Widgets `QTextEdit` with a disposable display document and source-based undo. The [standalone experiment](../../../gui/README.md#try-the-editor-experiment) demonstrates hidden markup and native justification. The compiler stays authoritative. This is a feasibility decision. The production editor and application foundation remain separate milestones.
 
 ![The sample in the running editor with nested highlights, verse, an image and a page break](01-editor.png)
 
@@ -76,4 +76,4 @@ cmake --build target/gui01/sanitize -j 2
 QT_QPA_PLATFORM=offscreen UBSAN_OPTIONS=halt_on_error=1 ctest --test-dir target/gui01/sanitize --output-on-failure
 ```
 
-[GUI-02 application foundation and subprocess client](../../../tasks/gui/02_FOUNDATION.md) awaits approval.
+[GUI-02 application foundation and subprocess client](../../../tasks/gui/02_FOUNDATION.md) was authorized after acceptance of this experiment.

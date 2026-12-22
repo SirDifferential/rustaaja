@@ -1,0 +1,58 @@
+cmake_minimum_required(VERSION 3.22)
+project(rustaaja VERSION 0.1.0 LANGUAGES CXX)
+if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    message(FATAL_ERROR "The CLI process controller currently requires Linux")
+endif()
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_AUTOMOC ON)
+include(CTest)
+find_package(Qt6 6.4 REQUIRED COMPONENTS Widgets)
+find_package(tomlplusplus 3.4 CONFIG REQUIRED)
+
+# Never invoke Git from the application. Archives can supply the revision.
+set(RUSTAAJA_REVISION "" CACHE STRING "Source revision for a build without Git")
+if(NOT RUSTAAJA_REVISION AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../.git")
+    find_package(Git QUIET)
+    if(Git_FOUND)
+        execute_process(COMMAND "${GIT_EXECUTABLE}" rev-parse --short=12 HEAD
+            WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+            OUTPUT_VARIABLE RUSTAAJA_REVISION OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+    endif()
+endif()
+if(NOT RUSTAAJA_REVISION MATCHES "^[0-9a-fA-F]+$")
+    set(RUSTAAJA_REVISION "unknown")
+endif()
+configure_file(cmake/version.h.in generated/version.h @ONLY)
+message(STATUS "rustaaja ${PROJECT_VERSION} (${RUSTAAJA_REVISION}), Qt ${Qt6_VERSION}, toml++ ${tomlplusplus_VERSION}")
+
+add_library(rustaaja_client STATIC
+    src/cli/client.h src/cli/client.cpp
+    src/cli/stream.h src/cli/stream.cpp
+    src/cli/processgroup.h src/cli/processgroup.cpp)
+target_include_directories(rustaaja_client PUBLIC src)
+target_link_libraries(rustaaja_client PUBLIC Qt6::Core)
+add_executable(rustaaja src/main.cpp)
+target_include_directories(rustaaja PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
+target_link_libraries(rustaaja PRIVATE rustaaja_client Qt6::Widgets)
+install(TARGETS rustaaja RUNTIME DESTINATION bin)
+
+if(BUILD_TESTING)
+    find_package(Qt6 6.4 REQUIRED COMPONENTS Test)
+    set(RUSTAAJA_CLI "${CMAKE_CURRENT_SOURCE_DIR}/../target/debug/rustaaja-cli" CACHE FILEPATH
+        "Absolute path to the real compiler for integration tests")
+    add_executable(fake-cli tests/fake.cpp)
+    target_link_libraries(fake-cli PRIVATE Qt6::Core)
+    add_executable(client-test tests/client.cpp)
+    target_link_libraries(client-test PRIVATE rustaaja_client Qt6::Test tomlplusplus::tomlplusplus)
+    target_compile_definitions(client-test PRIVATE
+        FAKE_CLI="$<TARGET_FILE:fake-cli>" REAL_CLI="${RUSTAAJA_CLI}"
+        CAPTURES="${CMAKE_CURRENT_SOURCE_DIR}/../tests/fixtures/cli-v1")
+    add_dependencies(client-test fake-cli)
+    add_test(NAME client COMMAND client-test)
+    set_tests_properties(client PROPERTIES TIMEOUT 60)
+    add_test(NAME version COMMAND rustaaja --version)
+    set_tests_properties(version PROPERTIES PASS_REGULAR_EXPRESSION "rustaaja ${PROJECT_VERSION} .${RUSTAAJA_REVISION}." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+endif()

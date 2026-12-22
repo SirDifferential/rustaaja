@@ -4,6 +4,8 @@ The project directory is the source of truth. A CLI invocation reads it into mem
 
 ## Client boundary
 
+The [desktop client](../gui/README.md) isolates Qt process control, Linux process groups and NDJSON decoding in separate modules. Each operation owns its parser, timers and output buffers. This keeps callbacks from an obsolete job out of later results. The GUI uses the system toml++ 3.4 parser for read access to TOML source locations and typed values. The [foundation tests](../docs/gui/implementation/02-foundation.md) exercise it on the starter manifest. Rewriting entire tables could discard comments and formatting, so future edits must preserve the original source.
+
 User interfaces run `rustaaja-cli --project PATH --format ndjson COMMAND` as a child process. The [CLI](../docs/CLI_SPECIFICATION.md) and [NDJSON protocol](../docs/NDJSON_PROTOCOL.md) define the integration boundary. No Rust ABI or persistent server is required.
 
 A client edits project files directly, saves changes atomically and reruns the relevant command. Use `tree` for structure, `validate` for diagnostics and `stats` for counts. Keep stdout separate from stderr. A missing terminal event or a failed process means the operation did not complete successfully. Paths identify nodes, so renaming a file changes its identity. Source positions refer to the original UTF-8 bytes and Unicode scalar columns. Editors using UTF-16 must translate those offsets.

@@ -2,7 +2,7 @@
 
 `rustaaja-cli` turns plain-text scenes into EPUB 3, editable ODT and paperback PDF books.
 
-[Documentation](docs/README.md) · [Example novel](examples/wanderers-journal-2/README.md) · [Export dependencies](#export-dependencies)
+[Documentation](docs/README.md) · [Desktop preview](gui/README.md) · [Example novel](examples/wanderers-journal-2/README.md) · [Export dependencies](#export-dependencies)
 
 ## Build and run on Linux
 

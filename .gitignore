@@ -34,6 +34,15 @@
 # GUI specifications, compatibility evidence and illustrative settings
 !/gui/
 !/gui/*.md
+!/gui/CMakeLists.txt
+!/gui/cmake/
+!/gui/cmake/*.h.in
+!/gui/src/
+!/gui/src/**/
+!/gui/src/**/*.cpp
+!/gui/src/**/*.h
+!/gui/tests/
+!/gui/tests/*.cpp
 !/gui/prototype/
 !/gui/prototype/CMakeLists.txt
 !/gui/prototype/*.cpp
