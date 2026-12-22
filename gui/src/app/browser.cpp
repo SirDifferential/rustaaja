@@ -19,7 +19,8 @@ QString rootLabel(const QString &path) {
     return names.value(path, path);
 }
 } // namespace
-Browser::Browser(const QString &root, Preview *viewer) : files(root), preview(viewer) {
+Browser::Browser(const QString &root, Preview *viewer)
+    : files(root), preview(viewer), documents(files), clock(files) {
     key = "browser/" +
           QString::fromLatin1(
               QCryptographicHash::hash(root.toUtf8(), QCryptographicHash::Sha256).toHex());
@@ -127,10 +128,17 @@ void Browser::populate(const Catalog &book, const QString &parent, QStandardItem
 void Browser::open(const QModelIndex &index) {
     auto path = index.data(Path).toString();
     auto entry = inventory.entries.value(path);
-    if (entry.type == Entry::Directory)
+    auto pending = documents.find(path);
+    if (entry.type == Entry::Directory && !(pending && pending->dirty()))
         return;
     current = path;
-    preview->showFile(files, path, entry);
+    bool scene = (known && lastRegistered.value(path).scene) || path == "dedication.txt";
+    bool allowed = path == "book.toml" || path == "structure.toml" || path == "markup.toml" ||
+                   (path.startsWith("export-profiles/") && path.endsWith(".toml")) ||
+                   path.startsWith("notes/") || scene ||
+                   ((path.startsWith("manuscript/") || path.startsWith("backmatter/")) &&
+                    path.endsWith(".txt"));
+    preview->showFile(files, path, entry, &documents, scene, locked || !allowed);
 }
 void Browser::save() const {
     QSettings store;
@@ -151,6 +159,8 @@ void Browser::reload() {
     if (!items.isEmpty())
         save();
     Catalog book(files);
+    known = book.hasStructure;
+    locked = book.unsupported;
     // Keep headings and relative order for surviving paths during a broken
     // manifest edit. Never infer current enabled state from the old snapshot.
     if (book.hasStructure) {
@@ -182,6 +192,15 @@ void Browser::reload() {
     model.clear();
     populate(book, "", model.invisibleRootItem());
     inventory = std::move(book.disk);
+    for (const auto &name : documents.dirty()) {
+        if (items.contains(name))
+            continue;
+        auto row = new QStandardItem("Unsaved · " + name);
+        row->setData(name, Path);
+        row->setEditable(false);
+        model.appendRow(row);
+        items.insert(name, row);
+    }
     QSettings store;
     store.beginGroup(key);
     const bool restoring = store.contains("expanded");
@@ -216,5 +235,19 @@ void Browser::reload() {
     if (inventory.entries.value(file).type == Entry::Directory)
         file.clear();
     open(index(file));
+}
+QStringList Browser::watchPaths() const {
+    QStringList paths{files.path()};
+    for (auto i = inventory.entries.cbegin(); i != inventory.entries.cend(); ++i)
+        if (i->type == Entry::File || i->type == Entry::Directory)
+            paths << files.path() + "/" + i.key();
+    return paths;
+}
+bool Browser::diskChanged() const { return files.scan().entries != inventory.entries; }
+void Browser::updateSizes() {
+    auto name = preview->source->filename();
+    if (auto b = documents.find(name)) {
+        preview->updateSize(b->bytes.size());
+    }
 }
 } // namespace rustaaja

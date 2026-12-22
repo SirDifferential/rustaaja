@@ -35,10 +35,12 @@ add_library(rustaaja_client STATIC
 target_include_directories(rustaaja_client PUBLIC src)
 target_link_libraries(rustaaja_client PUBLIC Qt6::Core)
 add_library(rustaaja_shell STATIC
+    src/project/documents.h src/project/documents.cpp src/project/time.cpp
+    src/app/rawedit.h src/app/rawedit.cpp
     src/project/files.h src/project/files.cpp src/project/catalog.h src/project/catalog.cpp
     src/app/browser.h src/app/browser.cpp src/app/preview.h src/app/preview.cpp
     src/app/settings.h src/app/settings.cpp src/app/options.cpp
-    src/app/session.h src/app/session.cpp src/app/window.h src/app/window.cpp)
+    src/app/session.h src/app/session.cpp src/app/window.h src/app/window.cpp src/app/workspace.cpp)
 target_include_directories(rustaaja_shell PUBLIC "${CMAKE_CURRENT_BINARY_DIR}/generated")
 target_link_libraries(rustaaja_shell PUBLIC rustaaja_client Qt6::Widgets Qt6::Network PRIVATE tomlplusplus::tomlplusplus)
 add_executable(rustaaja src/main.cpp)
@@ -71,6 +73,10 @@ if(BUILD_TESTING)
         EXAMPLES="${CMAKE_CURRENT_SOURCE_DIR}/../examples")
     add_test(NAME browser COMMAND browser-test)
     set_tests_properties(browser PROPERTIES TIMEOUT 45)
+    add_executable(editing-test tests/editing.cpp)
+    target_link_libraries(editing-test PRIVATE rustaaja_shell Qt6::Test)
+    add_test(NAME editing COMMAND editing-test)
+    set_tests_properties(editing PROPERTIES TIMEOUT 60)
     add_test(NAME version COMMAND rustaaja --version)
     set_tests_properties(version PROPERTIES PASS_REGULAR_EXPRESSION "rustaaja ${PROJECT_VERSION} .${RUSTAAJA_REVISION}." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()

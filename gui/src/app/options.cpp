@@ -54,8 +54,8 @@ bool options(QWidget *parent, Settings &settings) {
     auto autosave = spin(general, "Autosave interval", settings.autosave, 1, 86400, " s");
     auto undo = spin(general, "Undo steps", settings.undo, 1, 1000000, "");
     auto budget = spin(general, "Undo memory", settings.budget, 1, 8192, " MiB");
-    auto note = new QLabel("Autosave and undo preferences are stored for the editor. This preview "
-                           "opens existing projects read-only.");
+    auto note = new QLabel("Autosave writes changed files only. Undo history is kept separately "
+                           "for each file until the project closes.");
     note->setWordWrap(true);
     general->addRow(note);
     auto editor = page("&Editor");

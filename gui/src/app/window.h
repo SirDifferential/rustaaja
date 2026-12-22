@@ -2,7 +2,9 @@
 #include "app/session.h"
 #include "app/settings.h"
 #include "cli/client.h"
+#include <QFileSystemWatcher>
 #include <QMainWindow>
+#include <QTimer>
 class QSplitter;
 class QLabel;
 class QListWidget;
@@ -21,6 +23,21 @@ class Window : public QMainWindow {
     QPushButton *check;
     QMenu *history;
     QAction *createAction, *openAction, *preferences;
+    QMenu *editMenu;
+    QAction *saveAction;
+    QLabel *counts, *timeLabel;
+    QTimer debounce, recount, poll, autosave, checkpoint, ticker;
+    QFileSystemWatcher watcher;
+    bool syncing = false, recheck = false;
+    QString timeError;
+    void setupEditor(QMenu *file);
+    void configureEditor();
+    void startEditor();
+    void watch();
+    void updateCounts();
+    void updateTime();
+    void saveTime();
+    bool sync(bool saving, bool closing = false);
     void refresh();
     void apply();
     void enter(QString path);

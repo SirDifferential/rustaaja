@@ -7,6 +7,7 @@ namespace rustaaja {
 class Browser : public QWidget {
     ProjectFiles files;
     QString key;
+    bool known = false;
     QTreeView *tree;
     QStandardItemModel model;
     QMap<QString, QStandardItem *> items;
@@ -21,6 +22,12 @@ class Browser : public QWidget {
   public:
     enum Role { Path = Qt::UserRole + 1, Status, Heading, Kind };
     Preview *preview;
+    Documents documents;
+    ProjectTime clock;
+    bool locked = false;
+    QStringList watchPaths() const;
+    bool diskChanged() const;
+    void updateSizes();
     Browser(const QString &root, Preview *preview);
     void reload();
     void save() const;

@@ -10,7 +10,7 @@ struct Catalog {
     QMap<QString, Registration> registered;
     QMap<QString, QString> errors;
     QString title, firstScene;
-    bool hasStructure = false;
+    bool hasStructure = false, unsupported = false;
     explicit Catalog(const ProjectFiles &files);
 };
 } // namespace rustaaja

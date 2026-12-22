@@ -84,6 +84,8 @@ struct Manifest {
 };
 toml::table parse(const ProjectFiles &files, const QString &path) {
     auto source = files.read(path, 8 * 1024 * 1024);
+    if (source.missing)
+        throw Invalid{"File missing."};
     if (!source.error.isEmpty())
         throw Invalid{source.error};
     if (!source.bytes.isValidUtf8())
@@ -108,7 +110,9 @@ Catalog::Catalog(const ProjectFiles &files) : disk(files.scan()) {
         try {
             auto t = parse(files, path);
             if (path == "book.toml") {
-                if (!t["schema_version"].is_integer() || t["schema_version"].value_or(0) != 1)
+                unsupported =
+                    !t["schema_version"].is_integer() || t["schema_version"].value_or(0) != 1;
+                if (unsupported)
                     throw Invalid{"Unsupported or missing schema version."};
                 auto book = t["book"].as_table();
                 if (!book)

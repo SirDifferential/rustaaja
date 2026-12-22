@@ -1,0 +1,211 @@
+#include "app/rawedit.h"
+#include <QContextMenuEvent>
+#include <QKeyEvent>
+#include <QMenu>
+#include <QMimeData>
+#include <QRegularExpression>
+#include <QScopedValueRollback>
+#include <QScrollBar>
+#include <QSyntaxHighlighter>
+#include <QTextBlock>
+#include <QTimer>
+
+namespace rustaaja {
+namespace {
+class Highlight : public QSyntaxHighlighter {
+  public:
+    explicit Highlight(QTextDocument *document) : QSyntaxHighlighter(document) {}
+    void highlightBlock(const QString &line) override {
+        static const QRegularExpression token(
+            R"(\[/?[A-Za-z][^\]\n]*\]|^\s*[A-Za-z0-9_-]+(?=\s*=)|^\s*#.*$)");
+        auto matches = token.globalMatch(line);
+        while (matches.hasNext()) {
+            auto m = matches.next();
+            setFormat(m.capturedStart(), m.capturedLength(), QColor("#91bde6"));
+        }
+    }
+};
+} // namespace
+RawEdit::RawEdit() {
+    setAcceptRichText(false);
+    setAcceptDrops(false);
+    setAutoFormatting(QTextEdit::AutoNone);
+    setUndoRedoEnabled(false);
+    setReadOnly(true);
+    setAccessibleName("Raw source");
+    new Highlight(document());
+    connect(document(), &QTextDocument::contentsChange, this, &RawEdit::change);
+}
+void RawEdit::remember() {
+    if (!store)
+        return;
+    if (auto b = store->find(path)) {
+        b->cursor = textCursor().position();
+        b->anchor = textCursor().anchor();
+        b->scroll = verticalScrollBar()->value();
+    }
+    store->separate();
+}
+void RawEdit::bind(Documents *documents, const QString &name, bool locked) {
+    store = documents;
+    path = name;
+    setReadOnly(locked || !store);
+    render();
+}
+void RawEdit::render() {
+    QScopedValueRollback guard(replacing, true);
+    auto b = store ? store->find(path) : nullptr;
+    if (!b) {
+        clear();
+        return;
+    }
+    setPlainText(b->display());
+    auto cursor = textCursor();
+    auto safe = [&](int pos) {
+        pos = qBound(0, pos, document()->characterCount() - 1);
+        if (document()->characterAt(pos).isLowSurrogate())
+            --pos;
+        return pos;
+    };
+    cursor.setPosition(safe(b->anchor));
+    cursor.setPosition(safe(b->cursor), QTextCursor::KeepAnchor);
+    setTextCursor(cursor);
+    verticalScrollBar()->setValue(b->scroll);
+}
+void RawEdit::change(int pos, int removed, int added) {
+    if (replacing || !store || isReadOnly())
+        return;
+    auto b = store->find(path);
+    if (!b)
+        return;
+    auto old = b->display();
+    int end = document()->characterCount() - 1;
+    auto c = QTextCursor(document());
+    if (pos < 0 || pos > end || pos > old.size())
+        return;
+    c.setPosition(pos);
+    c.setPosition(qMin(end, pos + added), QTextCursor::KeepAnchor);
+    auto insert = c.selectedText().replace(QChar::ParagraphSeparator, '\n');
+    int count = qMin<qsizetype>(removed, old.size() - pos);
+    auto before = QStringView(old).mid(pos, count);
+    if (before == insert)
+        return;
+    // Qt can report an entire re-formatted block. Preserve untouched line endings.
+    while (count && !insert.isEmpty() && before.back() == insert.back() &&
+           !insert.back().isLowSurrogate()) {
+        --count;
+        before.chop(1);
+        insert.chop(1);
+    }
+    if (!store->edit(path, pos, count, insert, typing)) {
+        QTimer::singleShot(0, this, [this] {
+            render();
+            emit refused(
+                "Cannot insert this text. Check UTF-8, control characters and the 8 MiB limit.");
+        });
+        return;
+    }
+    emit edited();
+}
+void RawEdit::history(bool redo) {
+    if (!store || isReadOnly())
+        return;
+    remember();
+    if (store->undo(path, redo)) {
+        render();
+        ensureCursorVisible();
+        emit edited();
+    }
+}
+void RawEdit::justify(bool enabled) {
+    auto option = document()->defaultTextOption();
+    option.setAlignment(enabled ? Qt::AlignJustify : Qt::AlignLeft);
+    document()->setDefaultTextOption(option);
+}
+void RawEdit::goTo(int line) {
+    auto block = document()->findBlockByNumber(line - 1);
+    if (block.isValid()) {
+        setTextCursor(QTextCursor(block));
+        ensureCursorVisible();
+        setFocus();
+    }
+}
+void RawEdit::mousePressEvent(QMouseEvent *e) {
+    if (store)
+        store->separate();
+    QTextEdit::mousePressEvent(e);
+}
+void RawEdit::keyPressEvent(QKeyEvent *e) {
+    if (e->matches(QKeySequence::Save)) {
+        emit saveRequested();
+        return;
+    }
+    if (e->matches(QKeySequence::Undo))
+        return history(false);
+    if (e->matches(QKeySequence::Redo))
+        return history(true);
+    bool ctrl = e->modifiers() & Qt::ControlModifier;
+    QScopedValueRollback guard(typing,
+                               !ctrl && !e->text().isEmpty() && e->text().front().unicode() >= 32);
+    if (!typing && store)
+        store->separate();
+    if (ctrl && (e->key() == Qt::Key_Up || e->key() == Qt::Key_Down)) {
+        auto c = textCursor();
+        c.movePosition(e->key() == Qt::Key_Up ? QTextCursor::PreviousBlock : QTextCursor::NextBlock,
+                       e->modifiers() & Qt::ShiftModifier ? QTextCursor::KeepAnchor
+                                                          : QTextCursor::MoveAnchor);
+        setTextCursor(c);
+        return;
+    }
+    if (e->key() == Qt::Key_Return || e->key() == Qt::Key_Enter) {
+        if (!isReadOnly())
+            insertPlainText("\n");
+        return;
+    }
+    QTextEdit::keyPressEvent(e);
+}
+bool RawEdit::canInsertFromMimeData(const QMimeData *mime) const { return mime && mime->hasText(); }
+void RawEdit::insertFromMimeData(const QMimeData *mime) {
+    if (!store || isReadOnly() || !canInsertFromMimeData(mime))
+        return;
+    auto c = textCursor();
+    auto text = mime->text();
+    auto begin = c.selectionStart();
+    if (!store->edit(path, begin, c.selectionEnd() - begin, text)) {
+        emit refused("Paste rejected. Check control characters and the 8 MiB limit.");
+        return;
+    }
+    remember();
+    auto b = store->find(path);
+    b->cursor = b->anchor = begin + text.replace("\r\n", "\n").size();
+    render();
+    ensureCursorVisible();
+    emit edited();
+}
+QMimeData *RawEdit::createMimeDataFromSelection() const {
+    auto data = new QMimeData;
+    auto c = textCursor();
+    if (auto b = store ? store->find(path) : nullptr) {
+        auto start = b->offset(c.selectionStart()), end = b->offset(c.selectionEnd());
+        if (start >= 0 && end >= start)
+            data->setText(decode(b->bytes.mid(start, end - start)));
+    } else
+        data->setText(c.selectedText().replace(QChar::ParagraphSeparator, '\n'));
+    return data;
+}
+void RawEdit::contextMenuEvent(QContextMenuEvent *e) {
+    QMenu menu(this);
+    auto b = store ? store->find(path) : nullptr;
+    menu.addAction("Undo", this, [this] { history(false); })
+        ->setEnabled(!isReadOnly() && b && !b->undo.empty());
+    menu.addAction("Redo", this, [this] { history(true); })
+        ->setEnabled(!isReadOnly() && b && !b->redo.empty());
+    menu.addSeparator();
+    menu.addAction("Cut", this, &QTextEdit::cut)
+        ->setEnabled(!isReadOnly() && textCursor().hasSelection());
+    menu.addAction("Copy", this, &QTextEdit::copy)->setEnabled(textCursor().hasSelection());
+    menu.addAction("Paste", this, &QTextEdit::paste)->setEnabled(!isReadOnly() && canPaste());
+    menu.addAction("Select all", this, &QTextEdit::selectAll);
+    menu.exec(e->globalPos());
+}
+} // namespace rustaaja

@@ -1,6 +1,6 @@
 # GUI-04 read-only project browser
 
-GUI-03 was accepted. [GUI-04](../../../tasks/gui/04_PROJECT_TREE.md) is ready for G03 review. See the [desktop usage notes](../../../gui/README.md#browse-a-book).
+GUI-03 was accepted. [GUI-04](../../../tasks/gui/04_PROJECT_TREE.md) was accepted by the author. See the [desktop usage notes](../../../gui/README.md#browse-a-book).
 
 ## Discovery and display
 
@@ -47,4 +47,4 @@ All four CTest targets passed three release repetitions and the sanitizer run. T
 - Checked single-file display, Ctrl and Shift selection, collapse, reopen, reload, stale headings, literal text, size labels, PNG and JPEG, corrupt and oversized files. The intentionally truncated PNG produces an expected libpng read error.
 - Inspected prose and the cover of the licensed example under Xvfb. All 94 file paths and SHA-256 digests in that working copy matched before and after browsing.
 
-Physical mixed-monitor testing remains outside this container. The Rust compiler was unchanged, so its full regression suite was outside this run. Await author acceptance before [GUI-05](../../../tasks/gui/05_DOCUMENT_BUFFERS.md).
+Physical mixed-monitor testing remains outside this container. The Rust compiler was unchanged, so its full regression suite was outside this run. The author approved [GUI-05](../../../tasks/gui/05_DOCUMENT_BUFFERS.md).

@@ -1,11 +1,11 @@
 #include "app/browser.h"
 #include "app/window.h"
 #include <QLabel>
-#include <QPlainTextEdit>
 #include <QSettings>
 #include <QSplitter>
 #include <QStackedWidget>
 #include <QTabWidget>
+#include <QTextEdit>
 #include <QtTest>
 #include <fcntl.h>
 #include <sys/stat.h>
@@ -192,9 +192,9 @@ class BrowserTest : public QObject {
             w.show();
             QVERIFY(QTest::qWaitForWindowExposed(&w));
             auto tree = w.findChild<QTreeView *>();
-            auto text = w.findChild<QPlainTextEdit *>();
-            QVERIFY(tree && text && text->isVisible() && text->isReadOnly());
-            QCOMPARE(w.findChildren<QPlainTextEdit *>().size(), 1);
+            auto text = w.findChild<QTextEdit *>();
+            QVERIFY(tree && text && text->isVisible() && !text->isReadOnly());
+            QCOMPARE(w.findChildren<QTextEdit *>().size(), 1);
             QVERIFY(!w.findChild<QTabWidget *>());
             QCOMPARE(text->toPlainText(), "One [emphasis]🙂[/emphasis]\nTwo");
             QCOMPARE(findPath(tree, chapter + "é.txt").data(Browser::Status).toString(),
@@ -235,7 +235,7 @@ class BrowserTest : public QObject {
         Preview viewer;
         Browser browser(d.path(), &viewer);
         auto tree = browser.findChild<QTreeView *>();
-        auto text = viewer.findChild<QPlainTextEdit *>();
+        auto text = viewer.findChild<QTextEdit *>();
         auto index = findPath(tree, chapter + "z.txt");
         QVERIFY(index.isValid());
         tree->setCurrentIndex(index);
@@ -274,7 +274,7 @@ class BrowserTest : public QObject {
         w.show();
         QVERIFY(QTest::qWaitForWindowExposed(&w));
         auto tree = w.findChild<QTreeView *>();
-        auto text = w.findChild<QPlainTextEdit *>();
+        auto text = w.findChild<QTextEdit *>();
         tree->expandAll();
         QCOMPARE(findPath(tree, chapter + "z.txt").data(Browser::Status).toString(), "Unverified");
         click(tree, "structure.toml");
@@ -324,7 +324,7 @@ class BrowserTest : public QObject {
             show(path);
             QCOMPARE(stack->currentIndex(), 0);
             QCOMPARE(viewer.findChild<QLabel *>("filePath")->text(), path);
-            QVERIFY(viewer.findChild<QPlainTextEdit *>()->toPlainText().isEmpty());
+            QVERIFY(viewer.findChild<QTextEdit *>()->toPlainText().isEmpty());
             if (QString(path).endsWith("ttf"))
                 QVERIFY(viewer.findChild<QLabel *>("muted")->text().contains("KiB"));
         }

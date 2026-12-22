@@ -3,7 +3,7 @@
 #include <QImageReader>
 #include <QLabel>
 #include <QPainter>
-#include <QPlainTextEdit>
+
 #include <QStackedWidget>
 #include <QVBoxLayout>
 
@@ -56,21 +56,21 @@ Preview::Preview() {
     message->setWordWrap(true);
     message->setMargin(18);
     view->addWidget(message);
-    source = new QPlainTextEdit;
-    source->setReadOnly(true);
-    source->setUndoRedoEnabled(false);
+    source = new RawEdit;
     source->setFrameShape(QFrame::NoFrame);
     view->addWidget(source);
     picture = new Picture;
     view->addWidget(picture);
     explain("Choose a file in the project tree.");
 }
+void Preview::updateSize(qint64 bytes) { sizeLabel->setText(sizeText(bytes)); }
 void Preview::apply(const Settings &s) {
     auto theme = s.theme();
     source->setFont(s.font());
-    source->setLineWrapMode(s.wrap ? QPlainTextEdit::WidgetWidth : QPlainTextEdit::NoWrap);
+    source->justify(s.justify);
+    source->setLineWrapMode(s.wrap ? QTextEdit::WidgetWidth : QTextEdit::NoWrap);
     source->setStyleSheet(
-        QString("QPlainTextEdit{padding:18px "
+        QString("QTextEdit{padding:18px "
                 "%1px;background:%2;color:%3;selection-background-color:%4;selection-color:%5;}")
             .arg(s.gutter)
             .arg(theme.page.name(), theme.ink.name(), theme.selection.name(),
@@ -80,11 +80,22 @@ void Preview::explain(const QString &reason) {
     message->setText(reason);
     view->setCurrentWidget(message);
 }
-void Preview::showFile(const ProjectFiles &files, const QString &path, Entry entry) {
-    source->clear();
+void Preview::showFile(const ProjectFiles &files, const QString &path, Entry entry,
+                       Documents *store, bool manuscript, bool locked) {
+    source->remember();
+    source->bind(nullptr, {}, true);
     picture->image = {};
     pathLabel->setText(path);
     sizeLabel->clear();
+    if (store) {
+        auto b = store->find(path);
+        if (b && b->dirty()) {
+            sizeLabel->setText(sizeText(b->bytes.size()));
+            source->bind(store, path, locked);
+            view->setCurrentWidget(source);
+            return;
+        }
+    }
     if (path.isEmpty())
         return explain("Choose a file in the project tree.");
     if (entry.type != Entry::File)
@@ -92,6 +103,8 @@ void Preview::showFile(const ProjectFiles &files, const QString &path, Entry ent
                                                     : "Cannot open links or special files.");
     sizeLabel->setText(sizeText(entry.size));
     auto data = files.read(path, 64 * 1024 * 1024);
+    if (data.missing)
+        return explain("This file is missing.");
     if (!data.error.isEmpty())
         return explain(data.error);
     auto &bytes = data.bytes;
@@ -129,7 +142,13 @@ void Preview::showFile(const ProjectFiles &files, const QString &path, Entry ent
     for (unsigned char c : bytes)
         if (c < 32 && c != '\n' && c != '\r' && c != '\t')
             return explain("Cannot preview binary data.");
-    source->setPlainText(QString::fromUtf8(bytes));
+    if (!editableText(bytes))
+        return explain("Unsupported control characters or line endings.");
+    if (store) {
+        store->load(path, data, manuscript);
+        source->bind(store, path, locked);
+    } else
+        source->setPlainText(decode(bytes));
     view->setCurrentWidget(source);
 }
 } // namespace rustaaja

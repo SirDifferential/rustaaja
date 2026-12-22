@@ -1,0 +1,79 @@
+#pragma once
+#include "project/files.h"
+#include <QElapsedTimer>
+#include <map>
+#include <optional>
+
+namespace rustaaja {
+QString decode(const QByteArray &bytes);
+bool editableText(const QByteArray &bytes);
+int words(const QString &text);
+struct Change {
+    quint64 order;
+    int offset, position;
+    QByteArray removed, inserted;
+    int cost() const { return sizeof(Change) + removed.size() + inserted.size(); }
+};
+struct Buffer {
+    Source saved;
+    QByteArray bytes;
+    quint64 revision = 0;
+    int cursor = 0, anchor = 0, scroll = 0;
+    bool manuscript = false, crlf = false;
+    QList<Change> undo, redo;
+    std::optional<Source> deferred;
+    bool dirty() const { return bytes != saved.bytes; }
+    int offset(int position) const;
+    QString display() const;
+    mutable std::optional<int> delta;
+    int contribution() const;
+};
+
+enum class Decision { Overwrite, Discard, Cancel };
+using Resolve = std::function<Decision(const QString &, const Source &)>;
+struct Report {
+    QStringList saved, reloaded, errors;
+    bool cancelled = false;
+    bool ok() const { return !cancelled && errors.isEmpty(); }
+};
+class Documents {
+    const ProjectFiles &files;
+    std::map<QString, Buffer> buffers;
+    quint64 serial = 0;
+    qint64 budget = 256 * 1024 * 1024, used = 0, committed = 0;
+    int steps = 10000;
+    QElapsedTimer typing;
+    QString typingPath;
+    void trim();
+    void clear(QList<Change> &history);
+    void reset(Buffer &b, const Source &source);
+
+  public:
+    explicit Documents(const ProjectFiles &files) : files(files) {}
+    Buffer *find(const QString &path);
+    Buffer &load(const QString &path, const Source &source, bool manuscript);
+    bool edit(const QString &path, int position, int removed, const QString &inserted,
+              bool merge = false);
+    bool undo(const QString &path, bool redo = false);
+    void separate() { typing.invalidate(); }
+    void limits(int count, qint64 bytes);
+    QStringList dirty() const;
+    qint64 sessionWords() const;
+    Report sync(bool saving, const Resolve &resolve);
+};
+
+class ProjectTime {
+    const ProjectFiles &files;
+    QElapsedTimer timer;
+    std::function<qint64()> now;
+    Source disk;
+    qint64 base = 0, start = 0;
+    QString problem;
+
+  public:
+    explicit ProjectTime(const ProjectFiles &files, std::function<qint64()> clock = {});
+    qint64 total() const;
+    QString checkpoint();
+    QString error() const { return problem; }
+};
+} // namespace rustaaja

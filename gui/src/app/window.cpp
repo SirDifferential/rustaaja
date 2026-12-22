@@ -81,6 +81,7 @@ Window::Window(QString cli) : overrideCli(cli) {
     });
     history = file->addMenu("&Recent projects");
     file->addSeparator();
+    setupEditor(file);
     preferences = file->addAction("O&ptions…", QKeySequence("Ctrl+,"), this, [this] {
         if (options(this, settings))
             apply();
@@ -155,8 +156,9 @@ Window::Window(QString cli) : overrideCli(cli) {
             client->cancel();
         else {
             if (browser)
-                browser->reload();
-            run(false);
+                sync(false);
+            if (!client || !client->busy())
+                run(false);
         }
     });
     right->addWidget(check, 0, Qt::AlignHCenter);
@@ -194,8 +196,10 @@ void Window::notice(QString text) {
 }
 void Window::apply() {
     settings.theme().apply();
-    if (browser)
+    if (browser) {
         browser->preview->apply(settings);
+        configureEditor();
+    }
     setWindowIcon(bookIcon(settings.theme().ink));
     emblem->setPixmap(windowIcon().pixmap(QSize(56, 56), devicePixelRatioF()));
     auto font = settings.font();
@@ -289,6 +293,7 @@ void Window::enter(QString path) {
     detail->setMaximumHeight(detail->fontMetrics().height() * 4);
     browser->layout()->addWidget(detail);
     browser->layout()->addWidget(check);
+    startEditor();
     browser->show();
     preview->show();
     if (!Settings::remember(root))
@@ -314,6 +319,11 @@ void Window::run(bool create) {
     client->start({create ? pending : root, {create ? "init" : "tree"}});
 }
 void Window::finished(const Result &result) {
+    if (recheck) {
+        recheck = false;
+        run(false);
+        return;
+    }
     createAction->setEnabled(true);
     openAction->setEnabled(true);
     recent->setEnabled(true);
@@ -360,9 +370,15 @@ void Window::closeEvent(QCloseEvent *event) {
         event->ignore();
         return;
     }
-    QSettings store;
-    if (browser)
+    if (browser) {
+        if (!sync(true, true)) {
+            event->ignore();
+            return;
+        }
+        saveTime();
         browser->save();
+    }
+    QSettings store;
     store.setValue("window/geometry", saveGeometry());
     store.setValue("window/split", split->saveState());
     store.sync();

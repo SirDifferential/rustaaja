@@ -1,10 +1,19 @@
 #pragma once
 #include <QMap>
 #include <QStringList>
+#include <functional>
 namespace rustaaja {
+struct Stamp {
+    quint64 device = 0, inode = 0;
+    qint64 seconds = 0, nanos = 0;
+    unsigned mode = 0;
+    bool operator==(const Stamp &) const = default;
+};
 struct Entry {
     enum Type { File, Directory, Blocked, Missing } type = Missing;
     qint64 size = 0;
+    Stamp stamp{};
+    bool operator==(const Entry &) const = default;
 };
 struct Inventory {
     QMap<QString, Entry> entries;
@@ -14,17 +23,26 @@ struct Inventory {
 struct Source {
     QByteArray bytes;
     QString error;
+    Stamp stamp{};
+    bool missing = false;
+    bool operator==(const Source &) const = default;
 };
 class ProjectFiles {
     int root = -1;
+    QString absolute;
+    std::function<QString(QString)> beforeCommit;
+    int parentOf(const QString &path) const;
 
   public:
-    explicit ProjectFiles(const QString &canonicalRoot);
+    explicit ProjectFiles(const QString &canonicalRoot, std::function<QString(QString)> hook = {});
     ~ProjectFiles();
     ProjectFiles(const ProjectFiles &) = delete;
     ProjectFiles &operator=(const ProjectFiles &) = delete;
     static bool component(const QString &name);
     Inventory scan() const;
     Source read(const QString &relative, qint64 limit) const;
+    QString write(const QString &relative, const QByteArray &bytes, Source &expected) const;
+    QString ensureStatsDirectory() const;
+    QString path() const { return absolute; }
 };
 } // namespace rustaaja
