@@ -91,22 +91,11 @@ class ProjectTree final : public QTreeView {
         auto position = dropIndicatorPosition();
         if (position == OnItem && target.data(Browser::Kind).toInt() == Entry::Directory)
             request.parent = target.data(Browser::Path).toString();
-        else {
-            request.parent = target.parent().data(Browser::Path).toString();
-            if (request.parent.isEmpty()) {
-                event->ignore();
-                return;
-            }
-            for (int i = target.row() + (position == BelowItem);
-                 i < model()->rowCount(target.parent()); ++i) {
-                auto row = model()->index(i, 0, target.parent());
-                auto name = row.data(Browser::Path).toString();
-                if (!dragged.contains(name) &&
-                    row.data(Browser::Status).toString() != "Unregistered") {
-                    request.before = name;
-                    break;
-                }
-            }
+        else
+            request = browser.dropBetween(dragged, target, position == BelowItem);
+        if (request.parent.isEmpty()) {
+            event->ignore();
+            return;
         }
         event->setDropAction(Qt::MoveAction);
         event->accept();
@@ -186,6 +175,8 @@ Browser::Browser(const QString &root, Preview *viewer, bool created)
 void Browser::populate(const Catalog &book, const QString &parent, QStandardItem *item) {
     for (const auto &path : book.disk.children.value(parent)) {
         auto entry = book.disk.entries.value(path);
+        if (path == "notes" && entry.type == Entry::Missing)
+            entry.type = Entry::Directory;
         auto reg = book.registered.value(path);
         const auto visual = parent.isEmpty() ? rootLabel(path) : names.label(path);
         QString label = visual;
@@ -216,6 +207,7 @@ void Browser::populate(const Catalog &book, const QString &parent, QStandardItem
         row->setData(status, Status);
         row->setData(reg.heading, Heading);
         row->setData(int(entry.type), Kind);
+        row->setData(book.registered.contains(path) && !reg.scene, HasProperties);
         QString tip = path;
         if (!reg.heading.isEmpty())
             tip.prepend(reg.heading + "\n");
@@ -245,7 +237,7 @@ void Browser::open(const QModelIndex &index) {
     auto path = index.data(Path).toString();
     auto entry = inventory.entries.value(path);
     auto pending = documents.find(path);
-    if (entry.type == Entry::Directory && !(pending && pending->dirty()))
+    if (index.data(Kind).toInt() == Entry::Directory && !(pending && pending->dirty()))
         return;
     if (current == "markup.toml") {
         auto prior = documents.registry;
@@ -319,6 +311,15 @@ void Browser::reload(bool restoreView) {
     warning->setToolTip(issues.join("\n").toHtmlEscaped());
     items.clear();
     model.clear();
+    // A new book may not have a notes directory until the first drop.
+    if (!book.disk.entries.contains("notes")) {
+        auto &roots = book.disk.children[""];
+        int at = 0;
+        while (at < roots.size() && (roots[at] == "dedication.txt" || roots[at] == "manuscript" ||
+                                     roots[at] == "backmatter"))
+            ++at;
+        roots.insert(at, "notes");
+    }
     populate(book, "", model.invisibleRootItem());
     inventory = std::move(book.disk);
     for (const auto &name : documents.dirty()) {
@@ -392,6 +393,39 @@ QStringList Browser::selection() const {
     for (auto index : tree->selectionModel()->selectedRows())
         paths << index.data(Path).toString();
     return paths;
+}
+Mutation Browser::dropBetween(const QStringList &paths, const QModelIndex &target,
+                              bool below) const {
+    Mutation request(Action::Move, paths);
+    auto parent = target.parent();
+    int start = target.row() + int(below);
+    // Qt can report the same gap against either of its adjacent rows. A file
+    // belongs inside a chapter, never alongside the chapter in its part.
+    if (target.data(Kind).toInt() == Entry::Directory &&
+        inventory.entries.value(paths.value(0)).type == Entry::File) {
+        auto path = target.data(Path).toString();
+        if (!below) {
+            auto previous = tree->indexAbove(target).data(Path).toString();
+            if (lastRegistered.value(previous).scene) {
+                request.parent = parentPath(previous);
+                return request;
+            }
+        }
+        if (lastRegistered.contains(path) && parentPath(path) != "manuscript" &&
+            !lastRegistered.value(path).scene) {
+            parent = target;
+            start = 0;
+        }
+    }
+    request.parent = parent.data(Path).toString();
+    for (int i = start; i < model.rowCount(parent); ++i) {
+        auto name = model.index(i, 0, parent).data(Path).toString();
+        if (!paths.contains(name) && lastRegistered.contains(name)) {
+            request.before = name;
+            break;
+        }
+    }
+    return request;
 }
 void Browser::refreshStructure(const MutationResult &result, bool created) {
     preview->source->remember();

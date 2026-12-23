@@ -3,6 +3,7 @@
 #include "app/window.h"
 #include <QComboBox>
 #include <QLineEdit>
+#include <QMenu>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QtTest>
@@ -112,6 +113,35 @@ class StructureTest : public QObject {
         QVERIFY(r.error.contains(staging.first()));
         QCOMPARE(read(d.filePath(p + "/" + staging.first() + "/new")), "unconfirmed");
     }
+    void treeMenu() {
+        QTemporaryDir d;
+        project(d);
+        Window w(d.filePath("missing"));
+        QVERIFY(w.openProject(d.path()));
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        auto tree = w.findChild<QTreeView *>("projectTree");
+        QVERIFY(tree);
+        auto menu = tree->findChild<QMenu *>("treeMenu");
+        QVERIFY(menu);
+        QStringList actions;
+        for (auto action : menu->actions())
+            actions << (action->isSeparator() ? "-" : action->text());
+        QCOMPARE(actions, QStringList({"New scene…", "New chapter…", "New part…",
+                                       "New back matter chapter…", "-", "Rename…", "Delete…",
+                                       "Properties…", "-", "Open in file browser"}));
+        auto chapter = tree->currentIndex().parent();
+        tree->customContextMenuRequested(tree->visualRect(chapter).center());
+        QVERIFY(menu->isVisible());
+        QCOMPARE(tree->currentIndex(), chapter);
+        QVERIFY(menu->actions().at(7)->isEnabled());
+        menu->close();
+        auto notes = tree->model()->match(tree->model()->index(0, 0), Browser::Path, "notes", 1,
+                                          Qt::MatchExactly);
+        QCOMPARE(notes.size(), 1);
+        QCOMPARE(notes.first().data(Browser::Kind).toInt(), int(Entry::Directory));
+        QVERIFY(!QFileInfo::exists(d.filePath("notes")));
+    }
     void moveToNotesWithoutPrompt() {
         QTemporaryDir d;
         project(d);
@@ -134,9 +164,9 @@ class StructureTest : public QObject {
         });
         dismiss.start(10);
         QVERIFY(browser->reveal(one));
-        for (auto action : w.findChildren<QAction *>())
-            if (action->text() == "Move to notes")
-                action->trigger();
+        Mutation toRoot(Action::Move, {one});
+        toRoot.parent = "notes";
+        browser->onMutation(toRoot);
         QCOMPARE(read(d.filePath("notes/1.txt")), "Some words.");
         Mutation move(Action::Move, {two});
         move.parent = "notes/drafts";
@@ -149,6 +179,52 @@ class StructureTest : public QObject {
             QVERIFY(!QFileInfo::exists(d.filePath(path)));
             QVERIFY(!book.registered.contains(path));
         }
+    }
+    void roundTripAtChapterEdges() {
+        QTemporaryDir d;
+        project(d);
+        ProjectFiles files(d.path());
+        Mutation chapter(Action::Chapter);
+        chapter.parent = p;
+        chapter.name = "new";
+        chapter.numbered = true;
+        auto folder = run(files, chapter).selected.first();
+        Mutation scene(Action::Scene);
+        scene.parent = folder;
+        scene.name = "first.txt";
+        auto first = run(files, scene).selected.first();
+        scene.name = "second.txt";
+        auto second = run(files, scene).selected.first();
+        put(d.filePath(first), "First scene");
+        put(d.filePath(second), "Second scene");
+        Preview preview;
+        Browser browser(d.path(), &preview);
+        browser.show();
+        auto tree = browser.view();
+        for (auto path : {first, second}) {
+            Mutation out(Action::Move, {path});
+            out.parent = "notes";
+            auto moved = run(files, out);
+            browser.refreshStructure(moved, false);
+            auto note = moved.selected.first();
+            auto remaining = path == first ? second : first;
+            QVERIFY(browser.reveal(remaining));
+            auto row = tree->currentIndex();
+            auto edge = path == first ? row.parent() : tree->indexBelow(row);
+            QVERIFY(edge.isValid());
+            auto back = browser.dropBetween({note}, edge, path == first);
+            QCOMPARE(back.parent, folder);
+            QCOMPARE(back.before, path == first ? second : QString());
+            auto adjacent = browser.dropBetween({note}, row, path == second);
+            QCOMPARE(adjacent.parent, back.parent);
+            QCOMPARE(adjacent.before, back.before);
+            back.confirmed = true;
+            browser.refreshStructure(run(files, back), false);
+            QCOMPARE(Catalog(files).disk.children[folder], QStringList({first, second}));
+            QVERIFY(!QFileInfo::exists(d.filePath(note)));
+        }
+        QCOMPARE(read(d.filePath(first)), "First scene");
+        QCOMPARE(read(d.filePath(second)), "Second scene");
     }
     void registerOnDrop() {
         QTemporaryDir d;
@@ -247,7 +323,7 @@ class StructureTest : public QObject {
                         if (button->text() == "Delete permanently")
                             button->click();
             });
-            trigger("Delete from disk…");
+            trigger("Delete…");
             QCOMPARE(QFileInfo::exists(d.filePath(newFile)), !accept);
         }
         QVERIFY(w.close());

@@ -4,14 +4,12 @@
 #include <QDesktopServices>
 #include <QDialogButtonBox>
 #include <QFormLayout>
-#include <QInputDialog>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QScopedValueRollback>
-#include <QShortcut>
 #include <QUrl>
 #include <algorithm>
 
@@ -96,23 +94,8 @@ bool form(QWidget *owner, Mutation &m, const Catalog &book, QString heading) {
 }
 bool prepareMove(QWidget *owner, Mutation &m, const Catalog &book) {
     auto path = m.paths.first();
-    if (m.parent.isEmpty()) {
-        QStringList folders;
-        if (!inside(path, "assets"))
-            folders = {"notes", "manuscript", "backmatter"};
-        for (auto i = book.disk.entries.cbegin(); i != book.disk.entries.cend(); ++i) {
-            if (i->type != Entry::Directory || inside(i.key(), path))
-                continue;
-            if (inside(path, "assets")
-                    ? inside(i.key(), "assets")
-                    : book.registered.contains(i.key()) || i.key().startsWith("notes/"))
-                folders << i.key();
-        }
-        m.parent = QInputDialog::getItem(owner, "Move or register", "Destination folder", folders,
-                                         0, false);
-        if (m.parent.isEmpty())
-            return false;
-    }
+    if (m.parent.isEmpty())
+        return false;
     if (inside(m.parent, "notes"))
         return true;
     auto registered = book.registered.contains(path);
@@ -128,11 +111,12 @@ bool prepareMove(QWidget *owner, Mutation &m, const Catalog &book) {
     return true;
 }
 } // namespace
-void Window::setupStructure() {
-    projectMenu = menuBar()->addMenu("&Project");
-    projectMenu->setEnabled(false);
-    auto add = [this](QString label, Action action, QString parent = {}) {
-        auto item = projectMenu->addAction(label);
+void Window::attachStructure() {
+    auto tree = browser->view();
+    auto menu = new QMenu(tree);
+    menu->setObjectName("treeMenu");
+    auto add = [this, menu](QString label, Action action, QString parent = {}) {
+        auto item = menu->addAction(label);
         connect(item, &QAction::triggered, this, [this, action, parent] {
             Mutation m(action, browser->selection());
             m.parent = parent;
@@ -140,40 +124,34 @@ void Window::setupStructure() {
         });
         return item;
     };
-    add("New part…", Action::Part, "manuscript");
-    add("New chapter…", Action::Chapter);
-    add("New back matter chapter…", Action::Chapter, "backmatter");
     add("New scene…", Action::Scene);
-    add("New note…", Action::Text);
-    add("New notes folder…", Action::Folder);
-    projectMenu->addSeparator();
-    add("Rename…", Action::Rename)->setShortcut(Qt::Key_F2);
+    add("New chapter…", Action::Chapter);
+    add("New part…", Action::Part, "manuscript");
+    add("New back matter chapter…", Action::Chapter, "backmatter");
+    menu->addSeparator();
+    auto rename = add("Rename…", Action::Rename);
+    auto remove = add("Delete…", Action::Remove);
     auto properties = add("Properties…", Action::Properties);
-    connect(projectMenu, &QMenu::aboutToShow, this, [this, properties] {
-        if (!browser)
-            return;
-        auto paths = browser->selection();
-        properties->setEnabled(paths.size() == 1 &&
-                               browser->view()->currentIndex().data(Browser::Kind).toInt() ==
-                                   Entry::Directory);
-    });
-    add("Remove from build", Action::Disable);
-    add("Restore to build", Action::Enable);
-    add("Move or register…", Action::Move);
-    add("Move to notes", Action::Move, "notes");
-    projectMenu->addSeparator();
-    add("Reveal in file manager", Action::Reveal);
-    add("Delete from disk…", Action::Remove);
-}
-void Window::attachStructure() {
-    projectMenu->setEnabled(true);
-    auto tree = browser->view();
+    menu->addSeparator();
+    add("Open in file browser", Action::Reveal);
+
+    rename->setShortcut(Qt::Key_F2);
+    remove->setShortcut(QKeySequence::Delete);
+    for (auto action : {rename, remove}) {
+        action->setShortcutContext(Qt::WidgetShortcut);
+        tree->addAction(action);
+    }
     tree->setContextMenuPolicy(Qt::CustomContextMenu);
-    connect(tree, &QWidget::customContextMenuRequested, this,
-            [this, tree](QPoint p) { projectMenu->popup(tree->viewport()->mapToGlobal(p)); });
-    new QShortcut(
-        QKeySequence::Delete, tree,
-        [this] { mutate(Mutation(Action::Remove, browser->selection())); }, Qt::WidgetShortcut);
+    connect(tree, &QWidget::customContextMenuRequested, this, [tree, menu, properties](QPoint p) {
+        auto index = tree->indexAt(p);
+        if (!index.isValid())
+            return;
+        if (!tree->selectionModel()->isSelected(index))
+            tree->setCurrentIndex(index);
+        properties->setEnabled(tree->selectionModel()->selectedRows().size() == 1 &&
+                               index.data(Browser::HasProperties).toBool());
+        menu->popup(tree->viewport()->mapToGlobal(p));
+    });
     browser->onMutation = [this](Mutation m) { mutate(m); };
 }
 void Window::mutate(Mutation m) {

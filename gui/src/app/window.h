@@ -40,7 +40,6 @@ class Window : public QMainWindow {
     QString timeError;
     QMenu *projectMenu;
     bool unsafeStructure = false;
-    void setupStructure();
     void attachStructure();
     void mutate(Mutation request);
     void setupEditor(QMenu *file);

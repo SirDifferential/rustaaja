@@ -130,7 +130,8 @@ Window::Window(QString cli) : overrideCli(cli) {
         buildDialog->present();
     });
     buildAction->setEnabled(false);
-    setupStructure();
+    projectMenu = menuBar()->addMenu("&Project");
+    projectMenu->setEnabled(false);
     preferences = file->addAction("O&ptions…", QKeySequence("Ctrl+,"), this, [this] {
         if (options(this, settings))
             apply();

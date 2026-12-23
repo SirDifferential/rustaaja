@@ -36,18 +36,18 @@ Assets stay read-only. PNG and JPEG images fit the available area. Unsupported f
 
 ## Organize a book
 
-Select items in the tree and open **Project** or right-click. Changes save immediately. The editor saves pending text edits first. Resolve any conflicts before continuing.
+Right-click an item in the tree for creation, rename, delete, properties and file browser commands. The **Project** menu contains **Manage styles** and **Approximate print preview**. Changes save immediately. The editor saves pending text edits first. Resolve any conflicts before continuing.
 
 - **New part** adds a folder under `manuscript/`. Select a part to add a chapter, then a chapter to add a scene. Scene names must end in `.txt`. New items appear last. The CLI reports empty active chapters until you add a scene. **New back matter chapter** creates a named, unnumbered chapter.
 - Right-click and choose **Rename** (F2) to edit the name on disk and the visual name independently. Clear the visual name to use the current filename. **Properties** changes published titles and chapter numbering.
 - To edit just the visual name, click an item, wait past the double-click interval and click its name again. Enter saves and Escape cancels. Double-clicking a scene opens it.
 - New scenes and scenes registered from notes use the default separator. To override it, edit `separator_after` in `structure.toml`. Moving a registered scene between chapters preserves its separator.
-- Drag items between siblings to reorder them or onto a compatible folder to move them. A group must share one parent and item type. Reordering leaves filenames alone. If a destination already has `scene.txt`, the incoming scene keeps its visual name and gets the first available filename such as `scene-2.txt`. Chapter folders work the same way. **Move or register** also lets you choose a destination from a list.
-- **Remove from build** keeps files and settings in place. **Restore to build** changes only the selected items. A disabled ancestor still excludes its children.
-- **New note** and **New notes folder** use the selected notes folder or create items under `notes/`. Dragging into a notes folder or choosing **Move to notes** moves the files immediately, without confirmation. This removes registration and published settings for the selection and its descendants. To register a note or an excluded item, choose **Move or register** and the intended manuscript folder. Dropping a compatible scene into a chapter registers it immediately. Registering a folder asks for its published properties and leaves its contents unregistered.
-- **Reveal in file manager** opens the folder. Update asset references before moving, renaming or deleting artwork or fonts.
+- Drag items between siblings to reorder them or onto a compatible folder to move them. A group must share one parent and item type. Reordering leaves filenames alone. If a destination already has `scene.txt`, the incoming scene keeps its visual name and gets the first available filename such as `scene-2.txt`. Chapter folders work the same way.
+- Drag a scene or chapter into **Notes** to take it out of the book. The move happens immediately and removes registration and published settings for the selection and its descendants. The first drop creates the notes folder if necessary.
+- Drag a compatible text file from Notes into a chapter to register it immediately. Registering a folder asks for its published properties and leaves its contents unregistered. To exclude an item while retaining its registration, set `enabled = false` in `structure.toml`.
+- **Open in file browser** opens the folder. Update asset references before moving, renaming or deleting artwork or fonts.
 
-**Delete from disk** (Delete with the tree focused) permanently removes the confirmed local files and folders, including descendants. Review the list before confirming. There is no trash or structural undo. Text undo follows moved scenes. Changes to the manifest through the tree clear the raw manifest's undo history.
+**Delete** (Delete with the tree focused) permanently removes the confirmed local files and folders, including descendants. Review the list before confirming. There is no trash or structural undo. Text undo follows moved scenes. Changes to the manifest through the tree clear the raw manifest's undo history.
 
 Keep backups. Multi-file changes can be interrupted by a crash. If rollback or deletion cleanup fails, the window locks structural actions. Inspect the reported paths and reconcile files with `structure.toml` before reopening. See the [GUI-06 report](../docs/gui/implementation/06-structure.md).
 
@@ -83,7 +83,7 @@ To rename a style, select it, edit **Tag name** and choose **Save**. Review the 
 
 In a formatted scene, choose **Style → Insert image** at a paragraph boundary. Pick an existing image or import a PNG or JPEG. Enter alt text or leave it blank for a decorative picture. In-flow images offer percentage width and a caption. Full-page images need a top-level position and offer a print crop anchor. Imports keep the original bytes and filename under `assets/images/`. A name collision stops the import. Undo removes the directive. A copied file remains even if the insertion point was unsuitable.
 
-**Project → Approximate print preview** opens a read-only window that follows the current scene or dedication. Pick a PDF profile to preview styles and its image overrides while writing. The preview uses installed fonts and warns about substitutions. It shows whole images without print cropping. It cannot verify pagination, bleed, trim, headers, hyphenation or print readiness. Check the actual PDF before publishing.
+The **Preview** button after the style buttons and **Project → Approximate print preview** both open a read-only window that follows the current scene or dedication. Pick a PDF profile to preview styles and its image overrides while writing. The preview uses installed fonts and warns about substitutions. It shows whole images without print cropping. It cannot verify pagination, bleed, trim, headers, hyphenation or print readiness. Check the actual PDF before publishing.
 
 ## Find and replace
 

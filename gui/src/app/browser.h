@@ -32,6 +32,7 @@ class Browser : public QWidget {
         Status,
         Heading,
         Kind,
+        HasProperties,
         Diagnostic,
         OriginalInk,
         OriginalTip
@@ -52,6 +53,7 @@ class Browser : public QWidget {
     QTreeView *view() const { return tree; }
     const ProjectFiles &projectFiles() const { return files; }
     QStringList selection() const;
+    Mutation dropBetween(const QStringList &paths, const QModelIndex &target, bool below) const;
     std::function<void(Mutation)> onMutation;
     void refreshStructure(const MutationResult &result, bool created);
     void reload(bool restoreView = true);

@@ -7,8 +7,10 @@
 #include <QDialogButtonBox>
 #include <QLineEdit>
 #include <QListWidget>
+#include <QMenu>
 #include <QPushButton>
 #include <QTextBlock>
+#include <QToolBar>
 #include <QtTest>
 using namespace rustaaja;
 namespace {
@@ -249,12 +251,26 @@ class ToolTest : public QObject {
             if (action->text() == "Approximate print preview…")
                 viewAction = action;
         QVERIFY(viewAction);
+        auto menu = qobject_cast<QMenu *>(viewAction->parent());
+        QVERIFY(menu);
+        QCOMPARE(menu->title(), "&Project");
+        QCOMPARE(menu->actions().size(), 2);
+        QCOMPARE(menu->actions().first()->text(), "Manage styles…");
+        QCOMPARE(menu->actions().last(), viewAction);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        auto bar = w.findChild<QToolBar *>("formatBar");
+        QVERIFY(bar);
+        QCOMPARE(bar->actions().last(), viewAction);
+        QVERIFY(bar->actions().at(bar->actions().size() - 2)->isSeparator());
+        auto button = bar->widgetForAction(viewAction);
+        QVERIFY(button && button->isVisible());
         QVERIFY(!w.findChild<QDialog *>("printPreview"));
         viewAction->trigger();
         auto print = w.findChild<QDialog *>("printPreview");
         QVERIFY(print && print->isVisible());
         print->close();
-        viewAction->trigger();
+        QTest::mouseClick(button, Qt::LeftButton);
         QVERIFY(print->isVisible());
         QCOMPARE(w.findChildren<QDialog *>("printPreview").size(), 1);
         print->close();

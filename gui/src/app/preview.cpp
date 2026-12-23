@@ -68,11 +68,12 @@ Preview::Preview() {
     auto mode = new QPushButton;
     mode->setObjectName("editorMode");
     bar->addWidget(mode);
-    auto formats = new QToolBar;
+    formats = new QToolBar;
     formats->setObjectName("formatBar");
     formats->setWindowTitle("Formatting");
     formats->setStyleSheet(R"(
         QToolBar { border: none; padding: 0 10px 8px; spacing: 2px; }
+        QToolBar::separator { background: #527060; width: 1px; margin: 5px 4px; }
         QToolButton { border: 1px solid transparent; border-radius: 4px; padding: 6px 4px; min-width: 14px; }
         QToolButton:hover { background: #304039; }
         QToolButton:pressed { background: #354c3e; }
@@ -87,7 +88,7 @@ Preview::Preview() {
         source->toggle(name);
         source->setFocus();
     };
-    auto shortcut = [formats, apply](QString name, QString text, bool block = false) {
+    auto shortcut = [this, apply](QString name, QString text, bool block = false) {
         auto action = formats->addAction(name, [apply, name] { apply(name); });
         action->setIconText(text);
         action->setToolTip(name);
@@ -156,6 +157,13 @@ Preview::Preview() {
     picture = new Picture;
     view->addWidget(picture);
     explain("Choose a file in the project tree.");
+}
+void Preview::addPrintPreview(QAction *action) {
+    action->setIconText("Preview");
+    action->setToolTip("Approximate print preview");
+    formats->addSeparator();
+    formats->addAction(action);
+    formats->widgetForAction(action)->setAccessibleName(action->toolTip());
 }
 void Preview::updateSize(qint64 bytes) { sizeLabel->setText(sizeText(bytes)); }
 void Preview::apply(const Settings &s) {

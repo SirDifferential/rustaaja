@@ -60,13 +60,14 @@ void Window::authorTools() {
         notice(error);
     if (!editor->colors.empty())
         browser->reload();
-    projectMenu->addSeparator();
+    projectMenu->setEnabled(true);
     projectMenu->addAction("Manage styles…", this, &Window::manageStyles);
-    projectMenu->addAction("Approximate print preview…", this, [this] {
+    auto preview = projectMenu->addAction("Approximate print preview…", this, [this] {
         if (!printView)
             printView = new PrintView(*browser, this);
         printView->present();
     });
+    browser->preview->addPrintPreview(preview);
     connect(editor, &RawEdit::imageRequested, this, &Window::insertImage);
 }
 void Window::manageStyles() {

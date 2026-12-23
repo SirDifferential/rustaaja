@@ -7,17 +7,16 @@ Use existing canonical book/structure/markup/export profile TOML and assets dire
 | Command | Effect |
 |---|---|
 | New part/chapter/scene | Validate name, create physical directory/file, append/insert metadata at chosen position; allow temporary empty container (CLI reports error). No auto-scene. |
-| New generic text file/folder | Under notes/, no registration. |
+| Notes | The tree always offers a Notes drop target. The first drop creates the directory if needed. |
 | Rename/F2 | Edit visual and disk names independently. A delayed second click edits the visual name only. Update manifest references, open buffers and selection on rename. Preserve published titles. |
 | Properties | Published part/chapter title and numbered flag. Set custom scene separators directly in structure.toml. |
 | Reorder siblings | Manifest reorder only, no filename numbering. |
 | Move scene across chapters / chapter across parts | Move the item and its manifest entry, preserving properties and visual names. Suffix conflicting incoming names before the extension starting at -2. |
-| Remove from build | Set stored enabled=false, leave metadata and file. |
-| Restore to build | Set enabled=true; does not force ancestors or descendants. |
+| Build flags | Edit enabled in structure.toml to keep an excluded item registered. Dragging into Notes unregisters it. |
 | Move to notes | Move immediately without a confirmation dialog. Remove registration and published settings for the selection and its descendants. |
 | Move notes/excluded into manuscript | Register compatible scene files immediately with the default separator. Collect published metadata for folders. Reject invalid names, extensions and layouts. |
 | Delete | Confirm exact file/folder and descendants, local disk delete only, remove registration; prefer platform trash where reliably supported, no hidden recovery store, no undo. |
-| Reveal | Native file manager. |
+| Open in file browser | Open the folder or the containing directory in the native file manager. |
 
 Multi-drag: same kind and same parent only, original order retained, reject nesting invalid hierarchy, moving into self, overwrite and managed symlinks. Part only reorder at root; chapter into part or same level; scene into chapter; backmatter conversions explicit if valid schema; keep filenames on reorder. Scene/chapter selection for properties/delete can be multi only with unambiguous operation; normalize ancestor/descendant duplicates. Generic asset moves/renames: do not leave known broken refs. For referenced image/font/cover/separator/override asset, refuse rename/delete or present exact planned updates and confirmation (default refuse referenced asset move/delete in v1; can edit refs then retry). No binary manipulation. No structural undo even rename; rollback a failed operation is not undo.
 
