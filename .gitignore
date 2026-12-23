@@ -4,6 +4,7 @@
 !/.gitignore
 !/.github
 !/.github/workflows
+!/.github/dependabot.yml
 !/.github/workflows/security-audit.yaml
 !/AGENTS.md
 !/README.md
