@@ -115,19 +115,12 @@ bool prepareMove(QWidget *owner, Mutation &m, const Catalog &book) {
         if (m.parent.isEmpty())
             return false;
     }
+    if (inside(m.parent, "notes"))
+        return true;
     auto registered = book.registered.contains(path);
-    if (registered && inside(m.parent, "notes"))
-        return m.confirmed = confirm(owner, "Move to notes",
-                                     "Move into " + m.parent +
-                                         " and remove registration and published settings for "
-                                         "these items and all descendants?",
-                                     m.paths);
-    if (!registered && !inside(m.parent, "notes") && !inside(m.parent, "assets")) {
-        if (!form(owner, m, book, "Register in manuscript"))
-            return false;
-        return m.confirmed = confirm(
-                   owner, "Register",
-                   "Register in " + m.parent + "? Folder contents remain unregistered.", m.paths);
+    if (!registered && !inside(m.parent, "assets")) {
+        m.confirmed = form(owner, m, book, "Register in manuscript");
+        return m.confirmed;
     }
     if (registered && (inside(path, "backmatter") != inside(m.parent, "backmatter")))
         return m.confirmed = confirm(
@@ -160,7 +153,7 @@ void Window::setupStructure() {
     add("Remove from build", Action::Disable);
     add("Restore to build", Action::Enable);
     add("Move or register…", Action::Move);
-    add("Move to notes…", Action::Move, "notes");
+    add("Move to notes", Action::Move, "notes");
     projectMenu->addSeparator();
     add("Reveal in file manager", Action::Reveal);
     add("Delete from disk…", Action::Remove);

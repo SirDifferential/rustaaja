@@ -3,9 +3,11 @@
 #include <QClipboard>
 #include <QInputMethodEvent>
 #include <QLabel>
+#include <QMenu>
 #include <QMessageBox>
 #include <QMimeData>
 #include <QPushButton>
+#include <QToolBar>
 #include <QtTest>
 #include <sys/resource.h>
 using namespace rustaaja;
@@ -52,6 +54,65 @@ struct Fixture {
 class SemanticTest : public QObject {
     Q_OBJECT
   private slots:
+    void formatBar() {
+        QTemporaryDir d;
+        QProcess init;
+        init.start(REAL_CLI, {"init", d.path()});
+        QVERIFY(init.waitForFinished());
+        QCOMPARE(init.exitCode(), 0);
+        put(d.filePath(scene), "Text");
+        ProjectFiles files(d.path());
+        Documents docs(files);
+        Preview preview;
+        preview.resize(950, 400);
+        preview.show();
+        auto bar = preview.findChild<QToolBar *>("formatBar");
+        auto editor = preview.source;
+        QVERIFY(bar);
+        auto show = [&](bool locked) {
+            docs.refreshRegistry();
+            preview.showFile(files, scene, files.scan().entries.value(scene), &docs, true, locked);
+        };
+        show(false);
+        QVERIFY(QTest::qWaitForWindowExposed(&preview));
+        QVERIFY(bar->isVisible());
+        auto actions = bar->actions();
+        auto style = qobject_cast<QPushButton *>(bar->widgetForAction(actions.takeFirst()));
+        QVERIFY(style && style->menu());
+        QCOMPARE(actions.size(), 11);
+        for (auto action : actions) {
+            auto button = bar->widgetForAction(action);
+            QVERIFY2(button->isVisible(), qPrintable(action->text()));
+            QVERIFY(button->x() > style->x());
+            editor->selectAll();
+            QTest::mouseClick(button, Qt::LeftButton);
+            auto tag = action->text().toUtf8();
+            QVERIFY2(docs.find(scene)->bytes.startsWith("[" + tag + "]"), tag.constData());
+            QCOMPARE(preview.focusWidget(), editor);
+            editor->history(false);
+            QCOMPARE(docs.find(scene)->bytes, "Text");
+        }
+        QVERIFY(editor->mode(false));
+        QVERIFY(!bar->isVisible());
+        QVERIFY(editor->mode(true));
+        show(true);
+        QVERIFY(!bar->isVisible());
+        put(d.filePath("markup.toml"), tags);
+        show(false);
+        QVERIFY(bar->isVisible());
+        QStringList visible;
+        for (auto action : actions)
+            if (action->isVisible())
+                visible << action->text();
+        QCOMPARE(visible, QStringList({"emphasis", "verse"}));
+        style->menu()->aboutToShow();
+        for (auto action : style->menu()->actions())
+            if (action->text() == "voice") {
+                editor->selectAll();
+                action->trigger();
+            }
+        QCOMPARE(docs.find(scene)->bytes, "[voice]Text[/voice]");
+    }
     void composition() {
         Fixture f("A");
         auto &e = f.e;

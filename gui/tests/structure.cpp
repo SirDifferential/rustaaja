@@ -111,6 +111,81 @@ class StructureTest : public QObject {
         QVERIFY(r.error.contains(staging.first()));
         QCOMPARE(read(d.filePath(p + "/" + staging.first() + "/new")), "unconfirmed");
     }
+    void moveToNotesWithoutPrompt() {
+        QTemporaryDir d;
+        project(d);
+        QVERIFY(QDir().mkpath(d.filePath("notes/drafts")));
+        Window w(d.filePath("missing"));
+        QVERIFY(w.openProject(d.path()));
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        auto tree = w.findChild<QTreeView *>("projectTree");
+        QVERIFY(tree);
+        auto browser = dynamic_cast<Browser *>(tree->parentWidget());
+        QVERIFY(browser);
+        QStringList prompts;
+        QTimer dismiss;
+        connect(&dismiss, &QTimer::timeout, &w, [&] {
+            if (auto dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget())) {
+                prompts << dialog->windowTitle();
+                dialog->reject();
+            }
+        });
+        dismiss.start(10);
+        QVERIFY(browser->reveal(one));
+        for (auto action : w.findChildren<QAction *>())
+            if (action->text() == "Move to notes")
+                action->trigger();
+        QCOMPARE(read(d.filePath("notes/1.txt")), "Some words.");
+        Mutation move(Action::Move, {two});
+        move.parent = "notes/drafts";
+        browser->onMove(move);
+        dismiss.stop();
+        QVERIFY(prompts.isEmpty());
+        QCOMPARE(read(d.filePath("notes/drafts/2.txt")), "Some words.");
+        Catalog book(browser->projectFiles());
+        for (auto path : {one, two}) {
+            QVERIFY(!QFileInfo::exists(d.filePath(path)));
+            QVERIFY(!book.registered.contains(path));
+        }
+    }
+    void registerOnDrop() {
+        QTemporaryDir d;
+        project(d);
+        put(d.filePath("notes/draft.txt"), "Draft");
+        Window w(d.filePath("missing"));
+        QVERIFY(w.openProject(d.path()));
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        auto tree = w.findChild<QTreeView *>("projectTree");
+        QVERIFY(tree);
+        auto browser = dynamic_cast<Browser *>(tree->parentWidget());
+        QVERIFY(browser);
+        Mutation move(Action::Move, {"notes/draft.txt"});
+        move.parent = ch;
+        for (bool accept : {false, true}) {
+            QStringList prompts;
+            QTimer answer;
+            connect(&answer, &QTimer::timeout, &w, [&] {
+                auto dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+                if (!dialog)
+                    return;
+                prompts << dialog->windowTitle();
+                if (accept && dialog->windowTitle() == "Register in manuscript")
+                    dialog->accept();
+                else
+                    dialog->reject();
+            });
+            answer.start(10);
+            browser->onMove(move);
+            answer.stop();
+            QCOMPARE(prompts, QStringList{"Register in manuscript"});
+            QCOMPARE(QFileInfo::exists(d.filePath("notes/draft.txt")), !accept);
+            QCOMPARE(Catalog(browser->projectFiles()).registered.contains(ch + "/draft.txt"),
+                     accept);
+        }
+        QCOMPARE(read(d.filePath(ch + "/draft.txt")), "Draft");
+    }
     void window() {
         QSettings().clear();
         QTemporaryDir d;
@@ -336,13 +411,13 @@ class StructureTest : public QObject {
         ProjectFiles f(d.path());
         Mutation m(Action::Move, {two});
         m.parent = "notes";
-        QVERIFY(!Structure(f).apply(m).committed);
-        m.confirmed = true;
         run(f, m);
         QCOMPARE(read(d.filePath("notes/2.txt")), "Some words.");
         QVERIFY(!Catalog(f).registered.contains(two));
         m.paths = {"notes/2.txt"};
         m.parent = ch;
+        QVERIFY(!Structure(f).apply(m).committed);
+        m.confirmed = true;
         run(f, m);
         QVERIFY(Catalog(f).registered[two].enabled);
         m = Mutation(Action::Folder);

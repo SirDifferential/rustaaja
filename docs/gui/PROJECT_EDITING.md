@@ -14,7 +14,7 @@ Use existing canonical book/structure/markup/export profile TOML and assets dire
 | Move scene across chapters / chapter across parts | Physical move plus manifest array move, preserve properties. |
 | Remove from build | Set stored enabled=false, leave metadata and file. |
 | Restore to build | Set enabled=true; does not force ancestors or descendants. |
-| Move to notes | Explicit confirmation of loss of registration/published settings, physically move and unregister. |
+| Move to notes | Move immediately without a confirmation dialog. Remove registration and published settings for the selection and its descendants. |
 | Move notes/excluded into manuscript | Explicit registration with appropriate metadata/type; reject invalid names/extension/layout. |
 | Delete | Confirm exact file/folder and descendants, local disk delete only, remove registration; prefer platform trash where reliably supported, no hidden recovery store, no undo. |
 | Reveal | Native file manager. |

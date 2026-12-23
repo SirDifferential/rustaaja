@@ -334,8 +334,7 @@ MutationResult Structure::apply(const Mutation &m) const {
                 auto &a = children(tree, base);
                 int i = indexOf(a, path);
                 if (dest == Generic)
-                    require(inside(m.parent, "notes") && m.confirmed,
-                            "Moving to notes requires confirmation.");
+                    require(inside(m.parent, "notes"), "Incompatible destination.");
                 else {
                     require(type == dest || ((type == Chapter || type == Back) &&
                                              (dest == Chapter || dest == Back) && m.confirmed),

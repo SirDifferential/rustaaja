@@ -7,6 +7,7 @@
 #include <QPushButton>
 
 #include <QStackedWidget>
+#include <QToolBar>
 #include <QVBoxLayout>
 
 namespace rustaaja {
@@ -66,38 +67,82 @@ Preview::Preview() {
     style->setMenu(menu);
     auto mode = new QPushButton;
     mode->setObjectName("editorMode");
-    bar->addWidget(style);
     bar->addWidget(mode);
+    auto formats = new QToolBar;
+    formats->setObjectName("formatBar");
+    formats->setWindowTitle("Formatting");
+    formats->setStyleSheet(R"(
+        QToolBar { border: none; padding: 0 10px 8px; spacing: 2px; }
+        QToolButton { border: 1px solid transparent; border-radius: 4px; padding: 6px 4px; min-width: 14px; }
+        QToolButton:hover { background: #304039; }
+        QToolButton:pressed { background: #354c3e; }
+    )");
+    formats->setToolButtonStyle(Qt::ToolButtonTextOnly);
+    formats->addWidget(style);
+    layout->insertWidget(1, formats);
+
+    auto apply = [this](const QString &name) {
+        if (!source->isFormatted() || source->isReadOnly())
+            return;
+        source->toggle(name);
+        source->setFocus();
+    };
+    auto shortcut = [formats, apply](QString name, QString text, bool block = false) {
+        auto action = formats->addAction(name, [apply, name] { apply(name); });
+        action->setIconText(text);
+        action->setToolTip(name);
+        auto button = formats->widgetForAction(action);
+        button->setAccessibleName(name);
+        auto font = button->font();
+        font.setItalic(name == "emphasis");
+        font.setBold(name == "strong");
+        font.setUnderline(name == "underline");
+        font.setStrikeOut(name == "strikethrough");
+        button->setFont(font);
+        return qMakePair(action, block);
+    };
+    const QList shortcuts = {shortcut("emphasis", "I"),
+                             shortcut("strong", "B"),
+                             shortcut("smallcaps", "Aᴀ"),
+                             shortcut("underline", "U"),
+                             shortcut("strikethrough", "S"),
+                             shortcut("superscript", "x²"),
+                             shortcut("subscript", "x₂"),
+                             shortcut("epigraph", "Epigraph", true),
+                             shortcut("quotation", "Quote", true),
+                             shortcut("letter", "Letter", true),
+                             shortcut("verse", "Verse", true)};
+
     auto error = label();
     error->setWordWrap(true);
     error->setStyleSheet("color:#e4c347;padding:4px 14px");
     layout->insertWidget(1, error);
     error->hide();
-    style->hide();
+    formats->hide();
     mode->hide();
     connect(mode, &QPushButton::clicked, this, [this] { source->mode(!source->isFormatted()); });
     connect(source, &RawEdit::modeChanged, this, [=, this](const QString &reason) {
         mode->setVisible(source->isProse());
         mode->setText(source->isFormatted() ? "Show source" : "Show formatted");
-        style->setVisible(source->isFormatted() && !source->isReadOnly());
+        formats->setVisible(source->isFormatted() && !source->isReadOnly());
+        const auto tags = source->registry();
+        for (auto [action, block] : shortcuts)
+            action->setVisible((block ? tags.blocks : tags.inlines).contains(action->text()));
         error->setVisible(!reason.isEmpty());
         error->setText("Raw source · " + reason +
                        " · Correct the source and retry Show formatted.");
     });
-    connect(menu, &QMenu::aboutToShow, this, [this, menu] {
+    connect(menu, &QMenu::aboutToShow, this, [this, menu, apply] {
         menu->clear();
         auto tags = source->registry();
-        auto add = [this, menu](QString kind, const QSet<QString> &names) {
+        auto add = [this, menu, apply](QString kind, const QSet<QString> &names) {
             if (names.empty())
                 return;
             menu->addSection(kind);
             auto sorted = names.values();
             sorted.sort();
             for (auto name : sorted)
-                menu->addAction(name, this, [this, name] {
-                    source->toggle(name);
-                    source->setFocus();
-                });
+                menu->addAction(name, this, [apply, name] { apply(name); });
         };
         add("Inline", tags.inlines);
         add("Paragraph", tags.blocks);
