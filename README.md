@@ -3,6 +3,8 @@
 # Rustaaja
 ## My novel writing software
 
+<img src="docs/preview1.png" alt="" width="800" align="left">
+
 This is a software for writing novels. Note that this entire project **was written by LLMs**, so if you don't like AI code, this software isn't for you.
 
 This README is written by a human, as I don't think LLMs write good human-readable documentation.
@@ -43,6 +45,8 @@ Rustaaja works by having "export presets" which include formatting rules for eac
 The scientists working in academia might now ask: Why not Latex, which is the standard in academic journals? Latex is, unfortunately, cumbersome, and there are no good Latex templates for exporting a fiction novel. This means I would have to write my own formatters for print, epub, ODT and so on, and this would quickly lead to feature creep that Latex isn't designed for.
 
 #### GUI tool on top of plaintext data
+
+<img src="docs/preview3.png" alt="" width="800" align="left">
 
 Rustaaja is made out of two components: the CLI tool for building & validating data, and a GUI component for actual writing. The GUI component hides the formatting tags such as `[emphasis]` by default and simply displays a background color for a block that has a formatting applied to it. This way, as you write an epigraph block or a line to be formatted as a thought, you see a color in the paragraph signifying that a formatting will be added here on export. The GUI tool also features a preview mode which makes **educated guess** as to what the formatting **might** look in some exported format, but critically this is not a true view into what your print books will *exactly* end up as.
 
@@ -245,6 +249,8 @@ While I designed this so it *can* be written by hand, it's intended to be used b
 Let's look at some of the scene files:
 
 [part-one/chapter-06/scene-01.txt](/examples/wanderers-journal-2/manuscript/part-one/chapter-06/scene-01.txt) is a scene containing only a single image.
+
+<img src="docs/preview2.png" alt="" width="800" align="left">
 
 ```
 [image src="assets/images/plate-04.jpg" layout="fullpage" alt="The Undercity revealed" crop="center" /]
