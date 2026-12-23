@@ -45,4 +45,4 @@ All ten CTest targets passed three release repetitions and one AddressSanitizer 
 
 Native desktop Save As interaction, opening an external editor and physical mixed-display behavior remain unverified. The Rust suite was outside this GUI milestone. Tests used the existing real CLI and its export validators.
 
-Await acceptance before [GUI-11](../../../tasks/gui/11_INTEGRATION.md).
+The author approved GUI-10 and authorized [GUI-11](../../../tasks/gui/11_INTEGRATION.md).

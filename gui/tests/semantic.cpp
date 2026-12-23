@@ -7,6 +7,7 @@
 #include <QMimeData>
 #include <QPushButton>
 #include <QtTest>
+#include <sys/resource.h>
 using namespace rustaaja;
 namespace {
 const QString scene = "manuscript/p/c/one.txt", other = "manuscript/p/c/two.txt";
@@ -29,6 +30,10 @@ struct Editor : RawEdit {
     }
 };
 auto cancel = [](auto &, auto &) { return Decision::Cancel; };
+long peakKiB() {
+    struct rusage usage {};
+    return getrusage(RUSAGE_SELF, &usage) == 0 ? usage.ru_maxrss : -1;
+}
 struct Fixture {
     QTemporaryDir d;
     ProjectFiles files{d.path()};
@@ -210,6 +215,9 @@ class SemanticTest : public QObject {
         QCOMPARE(escaped.b->bytes, "é");
     }
     void longScene() {
+        auto initial = peakKiB();
+        QElapsedTimer timer;
+        timer.start();
         auto bytes =
             "[quote]\n" +
             QByteArray("word word word word word word word word word word\n\n").repeated(1500) +
@@ -220,6 +228,7 @@ class SemanticTest : public QObject {
         e.resize(600, 380);
         e.show();
         QVERIFY(QTest::qWaitForWindowExposed(&e));
+        auto ready = timer.elapsed();
         e.range(1, 1);
         QElapsedTimer clock;
         clock.start();
@@ -229,6 +238,13 @@ class SemanticTest : public QObject {
         }
         qInfo() << "40 keys in 15k-word styled scene (ms)" << clock.elapsed();
         QCOMPARE(f.b->count(), 15001);
+        qInfo() << "15k open ms" << ready << "peak KiB before/after" << initial << peakKiB()
+                << "bytes source/visible/cell/capacity" << bytes.size()
+                << e.view().text.size() * sizeof(QChar) << sizeof(Cell)
+                << e.view().cells.capacity() * sizeof(Cell);
+        clock.restart();
+        QVERIFY(f.docs.sync(true, cancel).ok());
+        qInfo() << "single dirty save microseconds" << clock.nsecsElapsed() / 1000;
         Projection fresh;
         QVERIFY(fresh.parse(f.b->bytes, f.docs.registry));
         QCOMPARE(e.view().text, fresh.text);
@@ -555,6 +571,7 @@ class SemanticTest : public QObject {
         QTRY_VERIFY(label->text().contains("incomplete"));
     }
     void comparison() {
+        auto initial = peakKiB();
         QDir root(EXAMPLES "/wanderers-journal-2");
         ProjectFiles files(root.canonicalPath());
         Documents docs(files);
@@ -565,12 +582,17 @@ class SemanticTest : public QObject {
         QCOMPARE(cli.exitCode(), 0);
         Editor e;
         int seen = 0;
+        qint64 sourceBytes = 0, maxBytes = 0;
+        QElapsedTimer timer;
+        timer.start();
         for (auto line : cli.readAllStandardOutput().split('\n')) {
             auto row = QJsonDocument::fromJson(line).object();
             if (row["kind"] != "scene")
                 continue;
             auto path = row["path"].toString();
             auto src = files.read(path, 8388608);
+            sourceBytes += src.bytes.size();
+            maxBytes = qMax<qint64>(maxBytes, src.bytes.size());
             auto &b = docs.load(path, src, true);
             e.bind(&docs, path, false);
             QVERIFY2(e.isFormatted(), qPrintable(path));
@@ -581,6 +603,8 @@ class SemanticTest : public QObject {
             ++seen;
         }
         QCOMPARE(seen, 60);
+        qInfo() << "60 scenes and mode switches ms" << timer.elapsed() << "peak KiB before/after"
+                << initial << peakKiB() << "total/largest bytes" << sourceBytes << maxBytes;
     }
 };
 int main(int argc, char **argv) {

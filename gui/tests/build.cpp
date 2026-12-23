@@ -9,6 +9,9 @@
 #include <QPushButton>
 #include <QTreeWidget>
 #include <QtTest>
+#include <fcntl.h>
+#include <sys/file.h>
+#include <unistd.h>
 using namespace rustaaja;
 namespace {
 const QString a = "manuscript/p/c/a.txt", b = "manuscript/p/c/b.txt",
@@ -182,6 +185,26 @@ class BuildTest : public QObject {
         QTRY_VERIFY(!f.editor->isReadOnly());
         QVERIFY(f.status->text().contains("stale"));
         QCOMPARE(read(f.out), "original");
+    }
+    void compilerLock() {
+        Fixture f;
+        f.start();
+        auto build = f.path("build");
+        QVERIFY(QDir().mkpath(build));
+        int fd = ::open(QFile::encodeName(build), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+        QVERIFY(fd >= 0);
+        auto release = qScopeGuard([&] { ::close(fd); });
+        QCOMPARE(::flock(fd, LOCK_EX | LOCK_NB), 0);
+        f.dialog->submit(true, f.out);
+        QTRY_VERIFY(!f.editor->isReadOnly());
+        QVERIFY2(f.log().contains("build directory is locked"), qPrintable(f.log()));
+        QCOMPARE(read(f.out), "original");
+        QVERIFY(!QFile::exists(f.path("build/odt.odt")));
+        QCOMPARE(::flock(fd, LOCK_UN), 0);
+        f.dialog->submit(true, f.out);
+        QTRY_VERIFY_WITH_TIMEOUT(!f.editor->isReadOnly(), 20000);
+        QVERIFY2(f.status->text().startsWith("Saved"), qPrintable(f.log()));
+        QCOMPARE(read(f.out), read(f.path("build/odt.odt")));
     }
     void delivery() {
         Fixture f;

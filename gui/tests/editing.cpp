@@ -101,6 +101,23 @@ class EditingTest : public QObject {
         QCOMPARE(read(d.filePath(scene)), "First");
         QCOMPARE(read(d.filePath(other)), "Second");
     }
+    void readCapacity() {
+        QTemporaryDir d;
+        project(d);
+        ProjectFiles files(d.path());
+        for (auto limit : {8388608, 67108864}) {
+            auto data = files.read(scene, limit);
+            QCOMPARE(data.bytes, "First");
+            // A cached five-byte scene must not retain the entire reader budget.
+            QVERIFY2(data.bytes.capacity() < 4096,
+                     qPrintable(QString::number(data.bytes.capacity())));
+        }
+        QVERIFY(!files.read(scene, 4).error.isEmpty());
+        QCOMPARE(files.read(scene, 5).bytes, "First");
+        put(d.filePath(scene), {});
+        auto empty = files.read(scene, 0);
+        QVERIFY(!empty.missing && empty.error.isEmpty() && empty.bytes.isEmpty());
+    }
     void atomic() {
         QTemporaryDir d;
         project(d);
@@ -245,6 +262,36 @@ class EditingTest : public QObject {
         ProjectTime blocked(linked);
         QVERIFY(!blocked.checkpoint().isEmpty());
         QVERIFY(!QFileInfo::exists(d.filePath("stats.toml")));
+    }
+    void idleAndReopen() {
+        QTemporaryDir d;
+        project(d);
+        ProjectFiles disk(d.path());
+        qint64 first = 0;
+        for (int i = 0; i < 2; ++i) {
+            Window w(d.filePath("missing"));
+            QVERIFY(w.openProject(d.path()));
+            w.show();
+            QVERIFY(QTest::qWaitForWindowExposed(&w));
+            auto e = w.findChild<RawEdit *>();
+            QCOMPARE(e->palette().color(QPalette::Base), QColor(Qt::black));
+            QCOMPARE(e->palette().color(QPalette::Text), QColor("#90c890"));
+            w.showMinimized();
+            QElapsedTimer idle;
+            idle.start();
+            QTest::qWait(90);
+            auto elapsed = idle.elapsed();
+            QVERIFY(w.close());
+            ProjectTime reopened(disk);
+            QVERIFY(reopened.error().isEmpty());
+            QVERIFY(reopened.total() >= first + elapsed - 2);
+            first = reopened.total();
+        }
+        QCOMPARE(read(d.filePath(scene)), "First");
+        QCOMPARE(read(d.filePath(other)), "Second");
+        auto bytes = read(d.filePath(stats));
+        QVERIFY(bytes.startsWith("version = 1\ntotal_open_ms = "));
+        QCOMPARE(bytes.count('\n'), 2);
     }
     void literal() {
         QTemporaryDir d;

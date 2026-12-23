@@ -19,7 +19,7 @@ Start only task 00; each gate requires acceptance before next stage. Additive GU
 | [08](../../tasks/gui/08_SEARCH.md) | [Find and replace](implementation/08-search.md) | 07 |
 | [09](../../tasks/gui/09_STYLES_PREVIEW.md) | [Styles, images and print preview](implementation/09-author-tools.md) | 08 |
 | [10](../../tasks/gui/10_BUILD.md) | [Build and diagnostics](implementation/10-build.md) | 09, CLI amendments |
-| [11](../../tasks/gui/11_INTEGRATION.md) | Stats/real CLI/safety/Wayland performance | 10 |
+| [11](../../tasks/gui/11_INTEGRATION.md) | [Integration and performance](implementation/11-integration.md) | 10 |
 | [12](../../tasks/gui/12_RELEASE.md) | Linux release and acceptance | 11 |
 
 All docs are specifications; no product code. Update docs against accepted actual CLI before coding; no schema bump without author decision. Keep private real manuscript outside public source unless independently authorized by owner; do not assume public example grants rights to other documents.

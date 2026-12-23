@@ -173,7 +173,9 @@ Source ProjectFiles::read(const QString &relative, qint64 limit) const {
     QFile file;
     if (!file.open(fd, QIODevice::ReadOnly))
         return {{}, file.errorString()};
-    auto bytes = file.read(limit + 1);
+    // QIODevice reserves for the requested length. Keep cached buffers
+    // proportional to the file while still detecting growth during the read.
+    auto bytes = file.read(st.st_size + 1);
     if (file.error() != QFile::NoError)
         return {{}, file.errorString()};
     if (bytes.size() != st.st_size || ::fstat(fd, &st) != 0 || stamp(st) != stamp(expected) ||

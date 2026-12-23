@@ -118,6 +118,14 @@ The compiler tests use temporary projects and export ODT and EPUB files. Install
 ctest --test-dir target/gui --output-on-failure
 ```
 
+See the [integration report](../docs/gui/implementation/11-integration.md) for measured typing, save and export times, the memory estimate and desktop checks. To repeat the measurements in separate processes, run
+
+```sh
+target/gui/semantic-test longScene
+target/gui/semantic-test comparison
+target/gui/search-test publicNovel
+```
+
 To test another compiler, add `-DRUSTAAJA_CLI=/absolute/path/to/rustaaja-cli` when configuring CMake. This changes only the test executable. The [GUI-02 report](../docs/gui/implementation/02-foundation.md) describes the client contract and checks.
 
 Read the [repository instructions](../AGENTS.md), [GUI instructions](AGENTS.md) and [roadmap](../docs/gui/ROADMAP.md). Each milestone needs acceptance before the next one starts.

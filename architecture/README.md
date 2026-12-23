@@ -83,3 +83,7 @@ The design targets 500k words, 50k words per chapter and 100 scenes per chapter.
 - External validation, image size and Typst layout passes affect elapsed time. Each recorded partial selection requires a digest check during ownership validation. No word, scene or chapter count limit was added. The existing nesting guard and provider page limits still apply.
 
 See [verification and tested scale](verification.md) for the automated coverage and full novel trial.
+
+## Desktop memory
+
+The editor keeps source buffers and text history across scene switches. Only the active editor needs a full semantic projection and Qt layout. An open preview can add a separate layout. After checking the file size against the configured limit, the reader requests that size plus one byte. Qt can retain capacity for the entire request, so requesting the limit for every scene wasted memory across a book. The extra byte detects growth and the reader still checks the length and file identity after reading. See the [GUI measurements and scale estimates](../docs/gui/implementation/11-integration.md#memory-and-larger-books).
