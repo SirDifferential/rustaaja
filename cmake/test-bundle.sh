@@ -1,0 +1,26 @@
+#!/bin/sh
+# Exercise the extracted launcher from outside its directory, with spaces in both paths.
+set -eu
+work=$(mktemp -d "$PWD/bundle test.XXXXXX")
+pid=
+cleanup() {
+    if [ -n "$pid" ]; then
+        kill "$pid" 2>/dev/null || true
+        wait "$pid" || true
+    fi
+    rm -rf -- "$work"
+}
+trap cleanup EXIT
+cmake -E chdir "$work" cmake -E tar xzf "$1"
+export XDG_CONFIG_HOME="$work/config" XDG_RUNTIME_DIR="$work/runtime" QT_QPA_PLATFORM=offscreen
+mkdir -m 700 "$XDG_RUNTIME_DIR"
+cd "$work"
+./rustaaja/start --new "Test Book" &
+pid=$!
+for i in $(seq 1 100); do
+    if [ -f "Test Book/book.toml" ]; then break; fi
+    kill -0 "$pid"
+    sleep 0.1
+done
+tr '\0' '\n' <"/proc/$pid/cmdline" | grep -Fx "$work/rustaaja/bin/rustaaja-cli"
+./rustaaja/bin/rustaaja-cli --project "Test Book" validate

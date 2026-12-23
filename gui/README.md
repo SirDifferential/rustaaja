@@ -4,6 +4,8 @@ The Linux desktop executable `rustaaja` opens each book in its own process. You 
 
 ## Build and run
 
+For the GUI, CLI and deployable archive, run [the combined build](../README.md#build-and-run-on-linux). The following instructions build the GUI separately for development.
+
 Install the [CLI build dependencies](../README.md#build-and-run-on-linux), a C++20 compiler, CMake 3.22+, Ninja, Qt 6.4+ Widgets, Network, Concurrent and Test, toml++ 3.4+ and GNU libunistring headers. On Debian the additional development packages are `g++ cmake ninja-build qt6-base-dev libtomlplusplus-dev libunistring-dev`. Use `qt6-wayland` for native Wayland sessions.
 
 From the repository root run
@@ -28,7 +30,7 @@ To install the GUI, desktop launcher and icon for your account, run `cmake --ins
 - Opening a second book starts a separate window and process. If the same book is already open, rustaaja requests activation. Your compositor may require you to switch windows yourself. **Quit** closes only the current window.
 - **Options** (`Ctrl+,`) lets you preview green or amber prose on black, choose a typeface and adjust size, margins, wrapping and justification. Sitka Text is preferred if installed. You can also change the autosave interval and undo limits. Display preferences never change export profiles.
 
-See the [GUI-03 report](../docs/gui/implementation/03-windows.md) for settings storage and desktop checks.
+See the [GUI-03 report](../architecture/archive/gui/implementation/03-windows.md) for settings storage and desktop checks.
 
 ## Browse a book
 
@@ -36,7 +38,7 @@ Parts, chapters and scenes initially use their folder or filename as the visual 
 
 Click a file or press Enter to view it. Use Ctrl+click to select individual items or Shift+click for a range without switching the file on display. The window remembers the open file, selection and expanded folders locally. The window watches for external changes. **Check again** retries the disk and compiler checks.
 
-Assets stay read-only. PNG and JPEG images fit the available area. Unsupported files show their path, size and an explanation. If a configuration file is broken, open it in the tree to inspect the raw source. A missing compiler or failed check still allows local browsing. See the [GUI-04 report](../docs/gui/implementation/04-browser.md) for safety limits and verification.
+Assets stay read-only. PNG and JPEG images fit the available area. Unsupported files show their path, size and an explanation. If a configuration file is broken, open it in the tree to inspect the raw source. A missing compiler or failed check still allows local browsing. See the [GUI-04 report](../architecture/archive/gui/implementation/04-browser.md) for safety limits and verification.
 
 ## Organize a book
 
@@ -55,7 +57,7 @@ Right-click an item in the tree for creation, rename, delete, properties and fil
 
 **Delete** (Delete with the tree focused) permanently removes the confirmed local files and folders, including descendants. Review the list before confirming. There is no trash or structural undo. Text undo follows moved scenes. Changes to the manifest through the tree clear the raw manifest's undo history.
 
-Keep backups. Multi-file changes can be interrupted by a crash. If rollback or deletion cleanup fails, the window locks structural actions. Inspect the reported paths and reconcile files with `structure.toml` before reopening. See the [GUI-06 report](../docs/gui/implementation/06-structure.md).
+Keep backups. Multi-file changes can be interrupted by a crash. If rollback or deletion cleanup fails, the window locks structural actions. Inspect the reported paths and reconcile files with `structure.toml` before reopening. See the [GUI-06 report](../architecture/archive/gui/implementation/06-structure.md).
 
 ## Edit and save
 
@@ -73,17 +75,17 @@ Registered scenes and the dedication open in **formatted mode**. The colours sho
 
 External changes reload clean files. For an unsaved file, choose whether to overwrite the changed file, reload from disk or cancel and keep editing. If the file disappeared, you can recreate it at the original path or discard the edits. Successful saves of other files remain in place. If a save fails during close, **Cancel** returns to the editor. **Close anyway** discards every remaining unsaved change. There is no crash recovery.
 
-The status bar counts visible prose and any text selection. Selecting folders and scenes in the tree counts each active scene once. The tree indicates pending or incomplete counts. The signed session change includes writing in disabled scenes and the dedication. Styling, moving files, external reloads and editing text in **Other files** have no effect. Deleting a registered scene subtracts its words. Invalid markup can leave counts unavailable or approximate until repaired. See the [semantic editor report](../docs/gui/implementation/07-semantic.md).
+The status bar counts visible prose and any text selection. Selecting folders and scenes in the tree counts each active scene once. The tree indicates pending or incomplete counts. The signed session change includes writing in disabled scenes and the dedication. Styling, moving files, external reloads and editing text in **Other files** have no effect. Deleting a registered scene subtracts its words. Invalid markup can leave counts unavailable or approximate until repaired. See the [semantic editor report](../architecture/archive/gui/implementation/07-semantic.md).
 
 The timer includes idle and minimized time. It writes `.rustaaja-gui/stats.toml` every two minutes and on normal close, even if you only read the book. Add `.rustaaja-gui/` to your project's ignore file to keep these statistics local. The application leaves ignore rules alone.
 
-See the [GUI-05 report](../docs/gui/implementation/05-editing.md) for safety limits and verification.
+See the [GUI-05 report](../architecture/archive/gui/implementation/05-editing.md) for safety limits and verification.
 
 ## Styles, images and print preview
 
 Use **Project → Manage styles** to create a tag or edit its name, kind and editor highlight. Choose **Block** for whole paragraphs. **Preserve lines** keeps single line breaks in a block such as verse. Leave the highlight blank for an automatic colour or enter a background colour such as `#253044`. Colours are local to the project in `.rustaaja-gui/colors.toml`.
 
-For new tags the wizard offers to add an empty style to each export profile. Empty definitions inherit the surrounding typography. If you skip this, define the style before exporting text that uses it. Edit [export typography](../docs/STYLE_SYSTEM.md) in the profile TOML.
+For new tags the wizard offers to add an empty style to each export profile. Empty definitions inherit the surrounding typography. If you skip this, define the style before exporting text that uses it. Edit [export typography](../architecture/cli/STYLE_SYSTEM.md) in the profile TOML.
 
 To rename a style, select it, edit **Tag name** and choose **Save**. Review the paths and use counts. Confirmation saves the listed files, including pending edits, and clears the listed undo histories. **Style changes cannot be undone.** Refactoring can reformat edited TOML sections and remove their comments. A tag in use cannot be deleted or switched between inline and block. Click a reference to open the source at the tag, including in disabled scenes.
 
@@ -126,7 +128,7 @@ The compiler tests use temporary projects and export ODT and EPUB files. Install
 ctest --test-dir target/gui --output-on-failure
 ```
 
-See the [integration report](../docs/gui/implementation/11-integration.md) for measured typing, save and export times, the memory estimate and desktop checks. To repeat the measurements in separate processes, run
+See the [integration report](../architecture/archive/gui/implementation/11-integration.md) for measured typing, save and export times, the memory estimate and desktop checks. To repeat the measurements in separate processes, run
 
 ```sh
 target/gui/semantic-test longScene
@@ -134,13 +136,13 @@ target/gui/semantic-test comparison
 target/gui/search-test publicNovel
 ```
 
-To test another compiler, add `-DRUSTAAJA_CLI=/absolute/path/to/rustaaja-cli` when configuring CMake. This changes only the test executable. The [GUI-02 report](../docs/gui/implementation/02-foundation.md) describes the client contract and checks.
+To test another compiler, add `-DRUSTAAJA_CLI=/absolute/path/to/rustaaja-cli` when configuring CMake. This changes only the test executable. The [GUI-02 report](../architecture/archive/gui/implementation/02-foundation.md) describes the client contract and checks.
 
-Read the [repository instructions](../AGENTS.md), [GUI instructions](AGENTS.md) and [roadmap](../docs/gui/ROADMAP.md). Each milestone needs acceptance before the next one starts.
+Read the [repository instructions](../AGENTS.md), [GUI instructions](AGENTS.md) and [roadmap](../architecture/gui/ROADMAP.md). Each milestone needs acceptance before the next one starts.
 
 ## Try the editor experiment
 
-The [GUI-01 report](../docs/gui/implementation/01-editor.md) explains the widget choice, measurements and limits. This standalone experiment edits an in-memory sample. Closing it discards all edits. It has no project open or save action.
+The [GUI-01 report](../architecture/archive/gui/implementation/01-editor.md) explains the widget choice, measurements and limits. This standalone experiment edits an in-memory sample. Closing it discards all edits. It has no project open or save action.
 
 From the repository root with CMake, Ninja, a C++20 compiler and Qt 6.4 or newer with Widgets and Test installed, run the following commands.
 
@@ -153,12 +155,12 @@ cmake --build target/editor-probe -j 2
 Select a range spanning green and highlighted text, choose **Strong** twice and inspect **Raw**. Return to formatted mode and type a literal bracket. Try **Undo**, select a marker and press Delete. Resize the window and toggle **Justify** on a long paragraph. The report includes automated test instructions.
 
 ## Contracts
-- [Architecture and UI](../docs/gui/DESIGN.md)
-- [Project filesystem and saves](../docs/gui/PROJECT_EDITING.md)
-- [Semantic editor](../docs/gui/EDITOR.md)
-- [Search, styles, assets and preview](../docs/gui/AUTHOR_TOOLS.md)
-- [Compiler integration and build](../docs/gui/CLI_CLIENT.md)
-- [CLI amendments](../docs/gui/CLI_AMENDMENTS.md)
-- [Statistics and preferences](../docs/gui/STATISTICS_SETTINGS.md)
-- [Tests and acceptance](../docs/gui/TESTING.md)
-- [Roadmap](../docs/gui/ROADMAP.md)
+- [Architecture and UI](../architecture/gui/DESIGN.md)
+- [Project filesystem and saves](../architecture/gui/PROJECT_EDITING.md)
+- [Semantic editor](../architecture/gui/EDITOR.md)
+- [Search, styles, assets and preview](../architecture/gui/AUTHOR_TOOLS.md)
+- [Compiler integration and build](../architecture/gui/CLI_CLIENT.md)
+- [CLI amendments](../architecture/gui/CLI_AMENDMENTS.md)
+- [Statistics and preferences](../architecture/gui/STATISTICS_SETTINGS.md)
+- [Tests and acceptance](../architecture/gui/TESTING.md)
+- [Roadmap](../architecture/gui/ROADMAP.md)

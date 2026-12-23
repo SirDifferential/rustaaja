@@ -21,7 +21,7 @@ rustaaja-cli build epub
 rustaaja-cli build odt
 ```
 
-Open `build/epub.epub` or `build/odt.odt`. Save edits to a separate copy. Rebuilding replaces the generated files. For print, supply the ISBN and fonts in the [paperback profile](PDF_EXPORT.md) before running `rustaaja-cli build pdf` or `rustaaja-cli build all`.
+Open `build/epub.epub` or `build/odt.odt`. Save edits to a separate copy. Rebuilding replaces the generated files. For print, supply the ISBN and fonts in the [paperback profile](../architecture/cli/PDF_EXPORT.md) before running `rustaaja-cli build pdf` or `rustaaja-cli build all`.
 
 ## Working with an existing book
 
@@ -37,9 +37,9 @@ Selections keep the original chapter numbers and write separate files. The compi
 
 ## Reference
 
-- [Paperback PDF](PDF_EXPORT.md) · [EPUB](EPUB_EXPORT.md) · [Editable ODT](ODT_EXPORT.md)
-- [CLI commands and exit codes](CLI_SPECIFICATION.md) · [NDJSON for client applications](NDJSON_PROTOCOL.md)
-- [Project files and ordering](PROJECT_FORMAT.md) · [Scene markup](MARKUP_LANGUAGE.md) · [Styles and export profiles](STYLE_SYSTEM.md)
+- [Paperback PDF](../architecture/cli/PDF_EXPORT.md) · [EPUB](../architecture/cli/EPUB_EXPORT.md) · [Editable ODT](../architecture/cli/ODT_EXPORT.md)
+- [CLI commands and exit codes](../architecture/cli/CLI_SPECIFICATION.md) · [NDJSON for client applications](../architecture/cli/NDJSON_PROTOCOL.md)
+- [Project files and ordering](../architecture/cli/PROJECT_FORMAT.md) · [Scene markup](../architecture/cli/MARKUP_LANGUAGE.md) · [Styles and export profiles](../architecture/cli/STYLE_SYSTEM.md)
 - [Compiler architecture and technical decisions](../architecture/README.md)
 
 ## Generated files and recovery

@@ -2,18 +2,45 @@
 
 # rustaaja
 
-`rustaaja-cli` turns plain-text scenes into EPUB 3, editable ODT and paperback PDF books.
+Write novels in the rustaaja desktop editor or any text editor. The bundled `rustaaja-cli` turns plain-text scenes into EPUB 3, editable ODT and paperback PDF books.
 
-[Documentation](docs/README.md) · [Desktop preview](gui/README.md) · [Example novel](examples/wanderers-journal-2/README.md) · [Export dependencies](#export-dependencies)
+[Documentation](docs/README.md) · [Desktop guide](gui/README.md) · [Example novel](examples/wanderers-journal-2/README.md) · [Export dependencies](#export-dependencies)
 
 ## Build and run on Linux
 
-You need Rust and Cargo 1.85 or later, a C linker and GNU libunistring (`libunistring.so.5`). The CLI uses `/proc/self/fd` for project access. On Debian 13, install the build dependencies with Bash.
+For the desktop app and CLI, use Rust and Cargo 1.85+, C++20, CMake 3.22+, Ninja, Qt 6.4+, toml++ 3.4+ and GNU libunistring. On Debian 13, install the build dependencies once.
 
 ```bash
 sudo apt update
-sudo apt install build-essential rustc cargo libunistring5 coreutils
+sudo apt install build-essential rustc cargo coreutils cmake ninja-build \
+  qt6-base-dev qt6-wayland libtomlplusplus-dev libunistring-dev
 ```
+
+From the repository root, **`./build.sh` builds both programs and creates the Linux package**. CMake reports which export tools are available. You can write and edit without installing them.
+
+```bash
+./build.sh
+./target/build/package/rustaaja/start
+```
+
+Pass a project folder to `start` to open it directly. To deploy on another compatible Linux machine, extract `target/build/rustaaja-linux-<architecture>.tar.gz` and run `./rustaaja/start` from the extraction directory. The launcher selects the bundled CLI even if a different compiler is configured. Keep the directory together.
+
+The archive uses the host’s Qt 6 Widgets and Network libraries, desktop platform plugin, toml++ 3, libunistring 5 and standard C/C++ runtime. The destination needs its own [export tools](#export-dependencies).
+
+### Reset the build
+
+Run these commands from the repository root. Save any package you want to keep outside `target/build` first.
+
+```bash
+rm -rf -- target/build
+./build.sh
+```
+
+This clears CMake’s cache, generated build files, Ninja state, Qt-generated sources, object files, the combined build’s Cargo output and packaged binaries. For the [standalone GUI build](gui/README.md#build-and-run), remove `target/gui` instead. A normal `cmake --build target/build --target clean` retains CMake’s configuration. Avoid `cargo clean` for a targeted reset because the workspace shares the top-level `target/` directory.
+
+### CLI only
+
+The CLI needs Rust and Cargo 1.85+, a C linker, GNU libunistring (`libunistring.so.5`) and Linux `/proc/self/fd`. On Debian 13, install `build-essential rustc cargo libunistring5 coreutils`.
 
 From the repository root, build the CLI and try it on the example novel. This works before installing any export tools.
 
@@ -30,7 +57,7 @@ export PATH="$HOME/.local/bin:$PATH"
 rustaaja-cli --version
 ```
 
-You can also build and install in one step with `cargo install --locked --path . --root "$HOME/.local"`. Add `--offline` to either Cargo command if the locked dependencies are cached.
+You can also build and install in one step with `cargo install --locked --path cli --root "$HOME/.local"`. Add `--offline` to either Cargo command if the locked dependencies are cached.
 
 ## Export dependencies
 
@@ -39,9 +66,9 @@ For `rustaaja-cli build all`, install the [Debian packages](#debian-packages-for
 | Build | Required tools and files |
 | --- | --- |
 | All formats | GNU `sha256sum` from `coreutils` |
-| [Paperback PDF](docs/PDF_EXPORT.md) | Typst ≥ 0.15.1, [qpdf](https://packages.debian.org/trixie/qpdf) ≥ 11.9.0, [Poppler](https://packages.debian.org/trixie/poppler-utils) ≥ 24.02.0 (`pdfinfo`, `pdffonts`, `pdfimages`, `pdftotext`), project fonts and an ISBN-13 |
-| [EPUB](docs/EPUB_EXPORT.md) | Info-ZIP `zip` and `unzip`, [Java](https://packages.debian.org/trixie/openjdk-21-jre-headless) (tested with OpenJDK 21), EPUBCheck ≥ 5.2.1 |
-| [Editable ODT](docs/ODT_EXPORT.md) | Info-ZIP `zip` and `unzip`, `xmllint` from `libxml2-utils`, ODF 1.3 document and manifest schemas |
+| [Paperback PDF](architecture/cli/PDF_EXPORT.md) | Typst ≥ 0.15.1, [qpdf](https://packages.debian.org/trixie/qpdf) ≥ 11.9.0, [Poppler](https://packages.debian.org/trixie/poppler-utils) ≥ 24.02.0 (`pdfinfo`, `pdffonts`, `pdfimages`, `pdftotext`), project fonts and an ISBN-13 |
+| [EPUB](architecture/cli/EPUB_EXPORT.md) | Info-ZIP `zip` and `unzip`, [Java](https://packages.debian.org/trixie/openjdk-21-jre-headless) (tested with OpenJDK 21), EPUBCheck ≥ 5.2.1 |
+| [Editable ODT](architecture/cli/ODT_EXPORT.md) | Info-ZIP `zip` and `unzip`, `xmllint` from `libxml2-utils`, ODF 1.3 document and manifest schemas |
 
 The compiler checks minimum tool versions and validates each output. Debian 13’s qpdf 12.2.0 satisfies the version check. Use the same tool versions and fonts across machines when comparing pagination or file hashes.
 
@@ -79,7 +106,7 @@ Download the [Typst 0.15.1 Linux x86-64 archive](https://github.com/typst/typst/
 )
 ```
 
-The CLI supplies the print template. It reads font files from the project, even when the same fonts are installed system-wide. A new book needs licensed faces and an ISBN in [the paperback profile](src/project/templates/paperback.toml). The illustrated example already includes its own EB Garamond files and a synthetic ISBN.
+The CLI supplies the print template. It reads font files from the project, even when the same fonts are installed system-wide. A new book needs licensed faces and an ISBN in [the paperback profile](cli/src/project/templates/paperback.toml). The illustrated example already includes its own EB Garamond files and a synthetic ISBN.
 
 ### EPUBCheck for EPUB
 
@@ -145,7 +172,7 @@ xmllint --nonet --noout "$ODF_SCHEMA_DIR/document.rng" "$ODF_SCHEMA_DIR/manifest
 From the repository root, build all three formats of the illustrated example.
 
 ```bash
-rustaaja-cli --project examples/wanderers-journal-2 build all
+./target/build/package/rustaaja/bin/rustaaja-cli --project examples/wanderers-journal-2 build all
 ```
 
 The example writes `paperback.pdf`, `epub.epub` and `odt.odt` under `examples/wanderers-journal-2/build/`. Expect six `W0504` warnings for compact illustrations and one `W0503` for the ODT font. Leave off `--strict` for this demonstration. For a production print run, use an assigned ISBN, restore the 300 ppi minimum and supply high-resolution grayscale artwork.

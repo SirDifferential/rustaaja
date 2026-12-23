@@ -76,15 +76,17 @@ install(FILES rustaaja.png DESTINATION share/icons/hicolor/256x256/apps)
 
 if(BUILD_TESTING)
     find_package(Qt6 6.4 REQUIRED COMPONENTS Test)
-    set(RUSTAAJA_CLI "${CMAKE_CURRENT_SOURCE_DIR}/../target/debug/rustaaja-cli" CACHE FILEPATH
-        "Absolute path to the real compiler for integration tests")
+    if(PROJECT_IS_TOP_LEVEL)
+        set(RUSTAAJA_CLI "${CMAKE_CURRENT_SOURCE_DIR}/../target/debug/rustaaja-cli" CACHE FILEPATH
+            "Absolute path to the real compiler for integration tests")
+    endif()
     add_executable(fake-cli tests/fake.cpp)
     target_link_libraries(fake-cli PRIVATE Qt6::Core)
     add_executable(client-test tests/client.cpp)
     target_link_libraries(client-test PRIVATE rustaaja_client Qt6::Test tomlplusplus::tomlplusplus)
     target_compile_definitions(client-test PRIVATE
         FAKE_CLI="$<TARGET_FILE:fake-cli>" REAL_CLI="${RUSTAAJA_CLI}"
-        CAPTURES="${CMAKE_CURRENT_SOURCE_DIR}/../tests/fixtures/cli-v1")
+        CAPTURES="${CMAKE_CURRENT_SOURCE_DIR}/../cli/tests/fixtures/cli-v1")
     add_dependencies(client-test fake-cli)
     add_test(NAME client COMMAND client-test)
     set_tests_properties(client PROPERTIES TIMEOUT 60)
@@ -132,4 +134,8 @@ if(BUILD_TESTING)
     set_tests_properties(build PROPERTIES TIMEOUT 90)
     add_test(NAME version COMMAND rustaaja --version)
     set_tests_properties(version PROPERTIES PASS_REGULAR_EXPRESSION "rustaaja ${PROJECT_VERSION} .${RUSTAAJA_REVISION}." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+endif()
+
+if(PROJECT_IS_TOP_LEVEL)
+    include(../cmake/Exports.cmake)
 endif()

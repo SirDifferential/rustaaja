@@ -1,12 +1,12 @@
 # Verification
 
-The CLI was tested on Linux with the [export dependencies](../README.md#export-dependencies). Full tests also require LibreOffice Writer and python3-uno for `/usr/bin/python3`. Print tests use the [synthetic chart](../tests/fixtures/proof.png) and the bundled example fonts. Keep private reference projects out of tests and distributions.
+The CLI was tested on Linux with the [export dependencies](../README.md#export-dependencies). Full tests also require LibreOffice Writer and python3-uno for `/usr/bin/python3`. Print tests use the [synthetic chart](../cli/tests/fixtures/proof.png) and the bundled example fonts. Keep private reference projects out of tests and distributions.
 
 These results describe the 0.1.0 release candidate. Schema 1 and protocol 1 have not been frozen.
 
 ## Coverage
 
-All test paths below are relative to `tests/`.
+All test paths below are relative to `cli/tests/`.
 
 | Area | Result | Evidence |
 | --- | --- | --- |
@@ -19,7 +19,7 @@ All test paths below are relative to `tests/`.
 | Style inheritance | Pass | project.rs nested style restoration, profiles.rs defaults and errors, epub.rs scoped fonts and odt.rs explicit resets. |
 | EPUB | Pass | Real EPUBCheck, archive ordering, nav, selected assets, cover and split XHTML tests in epub.rs. |
 | ODT | Pass | ODF 1.3 schemas and odt.rs Writer edit, index update, save and reopen. One master page. |
-| PDF | Pass | [Print decisions](print.md) and [PDF checks](../src/pdf/verify.rs). pdf.rs verifies geometry, metadata removal, glyphs, embedding and a 42-page production-threshold fixture. |
+| PDF | Pass | [Print decisions](print.md) and [PDF checks](../cli/src/pdf/verify.rs). pdf.rs verifies geometry, metadata removal, glyphs, embedding and a 42-page production-threshold fixture. |
 | Images | Pass | pdf.rs tests crop, dimensions and unrounded effective resolution. EPUB preserves whole plates. Writer embeds 13 illustrations in order in the full demo. |
 | Contents | Pass | compiler.rs heading inventory, epub.rs nav, Writer refresh and pdf.rs actual printed page labels. |
 | Front matter | Pass | Starter profile rejection, optional EPUB ISBN, ODT front switches, dedication and measured title pages in pdf.rs and odt.rs. |
@@ -35,6 +35,17 @@ All test paths below are relative to `tests/`.
 | Reference decisions | Pass | [Document decisions](README.md#document-decisions). Ordinary synopsis part, named back matter, literal URLs and heading-before-art policy retained. |
 | Source review | Pass | Reviewed the source file inventory and bundle members. Only the original synthetic fixture and [authorized public example](../examples/wanderers-journal-2/README.md) are included. No private reference files, exports, caches, intermediate directories or generated example builds. |
 
+## Combined build verification
+
+From the repository root, enable the Qt and package tests for this build directory.
+
+```sh
+./build.sh -DBUILD_TESTING=ON
+QT_QPA_PLATFORM=offscreen ctest --test-dir target/build --output-on-failure
+```
+
+The bundle test unpacks the archive in a temporary directory, starts the GUI there, checks the selected CLI path and validates a new project. Run `cmake -P cmake/Exports.cmake` to repeat just the dependency report after changing PATH or ODF_SCHEMA_DIR. See [build reset instructions](../README.md#reset-the-build) for a clean rebuild.
+
 ## Reproduction
 
 Ubuntu 24.04.5 x86-64, glibc 2.39, libunistring 1.1, Rust and Cargo 1.85.0, GNU sha256sum 9.4, Zip 3.0, UnZip 6.00, Java 21, EPUBCheck 5.2.1, libxml2 2.9.14, local ODF 1.3 schemas, LibreOffice Writer 24.2.7.2 with python3-uno, Typst 0.15.1, qpdf 11.9.0 and Poppler 24.02.0. No downloads. Use a fresh directory for the install.
@@ -43,7 +54,7 @@ Ubuntu 24.04.5 x86-64, glibc 2.39, libunistring 1.1, Rust and Cargo 1.85.0, GNU 
 cargo fmt --all -- --check
 cargo clippy --locked --offline --all-targets -- -D warnings
 cargo test --locked --offline
-RUSTFLAGS="--remap-path-prefix=$PWD=." cargo install --path . --locked --offline --root "$PWD/target/verification"
+RUSTFLAGS="--remap-path-prefix=$PWD=." cargo install --path cli --locked --offline --root "$PWD/target/verification"
 git diff --check
 export PATH="$PWD/target/verification/bin:$PATH"
 rustaaja-cli --version
@@ -51,7 +62,7 @@ rustaaja-cli --help
 for cmd in init validate tree stats build clean; do rustaaja-cli "$cmd" --help; done
 ```
 
-All 75 tests passed in the original candidate. See the [CLI-01 report](../docs/gui/implementation/cli-01-enabled.md) for updated coverage. The commands below use the current executable name. The installed binary was exercised with `--format ndjson` on disposable projects. Each operation was checked for contiguous sequence numbers, matching phases, diagnostic counts, terminal status and reported files. From an empty working directory after adding the installed CLI to PATH, reproduce with the following commands. The two marked validation failures are expected.
+All 75 tests passed in the original candidate. See the [CLI-01 report](archive/gui/implementation/cli-01-enabled.md) for updated coverage. The commands below use the current executable name. The installed binary was exercised with `--format ndjson` on disposable projects. Each operation was checked for contiguous sequence numbers, matching phases, diagnostic counts, terminal status and reported files. From an empty working directory after adding the installed CLI to PATH, reproduce with the following commands. The two marked validation failures are expected.
 
 ```sh
 rustaaja-cli --format ndjson init new

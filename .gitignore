@@ -7,32 +7,42 @@
 !/favicon.ico
 !/Cargo.toml
 !/Cargo.lock
+!/CMakeLists.txt
+!/build.sh
+!/cmake/
+!/cmake/*.cmake
+!/cmake/start
+!/cmake/test-bundle.sh
+!/cli/
+!/cli/Cargo.toml
 
 # Rust code, starter templates and tests
-!/src/
-!/src/**/
-!/src/**/*.rs
-!/src/pdf/interior.typ
-!/src/project/templates/*.toml
-!/tests/
-!/tests/**/
-!/tests/**/*.rs
+!/cli/src/
+!/cli/src/**/
+!/cli/src/**/*.rs
+!/cli/src/pdf/interior.typ
+!/cli/src/project/templates/*.toml
+!/cli/tests/
+!/cli/tests/**/
+!/cli/tests/**/*.rs
 
-!/tests/fixtures/proof.png
+!/cli/tests/fixtures/proof.png
 # Synthetic protocol captures only. Keep author operation logs private.
-!/tests/fixtures/cli-v1/tree.ndjson
-!/tests/fixtures/cli-v1/stats.ndjson
-!/tests/fixtures/cli-v1/strict.ndjson
-!/tests/fixtures/cli-v1/full.ndjson
-!/tests/fixtures/cli-v1/partial.ndjson
+!/cli/tests/fixtures/cli-v1/tree.ndjson
+!/cli/tests/fixtures/cli-v1/stats.ndjson
+!/cli/tests/fixtures/cli-v1/strict.ndjson
+!/cli/tests/fixtures/cli-v1/full.ndjson
+!/cli/tests/fixtures/cli-v1/partial.ndjson
 
 # User documentation and engineering decisions
 !/docs/
 !/docs/*.md
 !/architecture/
-!/architecture/*.md
+!/architecture/**/
+!/architecture/**/*.md
+!/architecture/archive/gui/implementation/01-editor.png
 
-# GUI specifications, compatibility evidence and illustrative settings
+# Desktop application and editor prototype
 !/gui/
 !/gui/*.md
 !/gui/CMakeLists.txt
@@ -50,14 +60,6 @@
 !/gui/prototype/CMakeLists.txt
 !/gui/prototype/*.cpp
 !/gui/prototype/*.h
-!/docs/gui/
-!/docs/gui/*.md
-!/docs/gui/implementation/
-!/docs/gui/implementation/*.md
-!/docs/gui/implementation/01-editor.png
-!/tasks/
-!/tasks/gui/
-!/tasks/gui/*.md
 
 # Only the two authorized public examples, never arbitrary book directories
 !/examples/

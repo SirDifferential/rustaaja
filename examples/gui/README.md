@@ -15,7 +15,7 @@ enabled = false
 scenes = ["transmission.txt"]
 ```
 
-For a scene with `src="assets/images/city-original.png"`, add this [image override](../../docs/STYLE_SYSTEM.md#image-overrides) to the EPUB profile.
+For a scene with `src="assets/images/city-original.png"`, add this [image override](../../architecture/cli/STYLE_SYSTEM.md#image-overrides) to the EPUB profile.
 
 ```toml
 [image_overrides]

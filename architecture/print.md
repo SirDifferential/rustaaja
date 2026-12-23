@@ -2,13 +2,13 @@
 
 ## Engine and paper
 
-Typst handles line breaking, hyphenation, mirrored pages and pagination. A fixed [template](../src/pdf/interior.typ) receives the resolved document as JSON so manuscript text cannot become typesetter code. The exporter disables system and bundled fonts to make missing glyphs visible during validation. qpdf removes document metadata, including Creator and XMP, and inspects PDF objects. Poppler checks embedded fonts, images, text positions and page labels.
+Typst handles line breaking, hyphenation, mirrored pages and pagination. A fixed [template](../cli/src/pdf/interior.typ) receives the resolved document as JSON so manuscript text cannot become typesetter code. The exporter disables system and bundled fonts to make missing glyphs visible during validation. qpdf removes document metadata, including Creator and XMP, and inspects PDF objects. Poppler checks embedded fonts, images, text positions and page labels.
 
 The starter targets a black-on-white paperback. We chose the listed 6.14 × 9.21 inch trim over a similar custom size because it has published page limits. Our implementation uses these values from the original [print options](https://kdp.amazon.com/en_US/help/topic/G201834180), [submission guidelines](https://kdp.amazon.com/en_US/help/topic/G201857950) and [margin guidance](https://kdp.amazon.com/en_US/help/topic/GVBQ3CMEQW3W2VL6). Check the provider’s current requirements before printing.
 
 - The standard profile allows 24–828 pages. The check rounds odd counts up and includes intentional blanks. Resetting Arabic numbering on a recto keeps page parity consistent.
 - Bleed adds 0.125 inch at the top, bottom and outside. All margins start at trim. An inner margin of 0.76 inch accommodates up to 700 pages. The vertical margins leave room for 9 pt running text.
-- The [image check](../docs/PDF_EXPORT.md#image-resolution) uses the effective resolution after scaling and cropping. The example’s reduced threshold allows a compact demonstration. A larger source image is required for production.
+- The [image check](cli/PDF_EXPORT.md#image-resolution) uses the effective resolution after scaling and cropping. The example’s reduced threshold allows a compact demonstration. A larger source image is required for production.
 - The result is a single-page PDF 1.7 interior with embedded font subsets. The provider has not reviewed the output. The checks do not certify PDF/X, CMYK, cover fit or physical print quality.
 
 | Final pages | Minimum inner margin (inches) |
