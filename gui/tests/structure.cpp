@@ -142,6 +142,58 @@ class StructureTest : public QObject {
         QCOMPARE(notes.first().data(Browser::Kind).toInt(), int(Entry::Directory));
         QVERIFY(!QFileInfo::exists(d.filePath("notes")));
     }
+    void sceneProperties() {
+        QTemporaryDir d;
+        project(d);
+        Window w(d.filePath("missing"));
+        QVERIFY(w.openProject(d.path()));
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        auto tree = w.findChild<QTreeView *>("projectTree");
+        QVERIFY(tree);
+        auto menu = tree->findChild<QMenu *>("treeMenu");
+        QVERIFY(menu);
+        auto properties = menu->actions().at(7);
+        auto change = [&](int row, QString expected, QString nextValue, bool accept) {
+            auto chapter = tree->currentIndex().parent();
+            auto index = tree->model()->index(row, 0, chapter);
+            tree->customContextMenuRequested(tree->visualRect(index).center());
+            QVERIFY(properties->isEnabled());
+            menu->close();
+            QString current;
+            QTimer::singleShot(0, &w, [&] {
+                auto dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+                if (!dialog)
+                    return;
+                auto field = dialog->findChild<QComboBox *>();
+                if (!field || dialog->findChild<QLineEdit *>()) {
+                    dialog->reject();
+                    return;
+                }
+                current = field->currentText();
+                field->setCurrentText(nextValue);
+                if (accept)
+                    dialog->accept();
+                else
+                    dialog->reject();
+            });
+            properties->trigger();
+            QCOMPARE(current, expected);
+        };
+        change(0, "default", "none", false);
+        QCOMPARE(read(d.filePath("structure.toml")), manifest);
+        change(0, "default", "default", true);
+        QCOMPARE(read(d.filePath("structure.toml")), manifest);
+        change(0, "default", "none", true);
+        change(0, "none", "image", false);
+        change(1, "rule", "space", true);
+        ProjectFiles files(d.path());
+        Catalog book(files);
+        QCOMPARE(book.registered[one].separator, "none");
+        QCOMPARE(book.registered[two].separator, "space");
+        QVERIFY(!book.registered[two].enabled);
+        QCOMPARE(read(d.filePath(one)), "Some words.");
+    }
     void moveToNotesWithoutPrompt() {
         QTemporaryDir d;
         project(d);

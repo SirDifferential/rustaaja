@@ -1,6 +1,7 @@
 #include "app/browser.h"
 #include "app/window.h"
 #include <QCheckBox>
+#include <QComboBox>
 #include <QDesktopServices>
 #include <QDialogButtonBox>
 #include <QFormLayout>
@@ -47,6 +48,7 @@ bool form(QWidget *owner, Mutation &m, const Catalog &book, QString heading) {
     layout.addRow(edit || m.action == Action::Rename ? "Item" : "Folder", path);
     QLineEdit *name = nullptr, *title = nullptr, *visual = nullptr;
     QCheckBox *number = nullptr;
+    QComboBox *separator = nullptr;
     if (!edit && !registration) {
         name = new QLineEdit;
         name->setObjectName("diskName");
@@ -65,7 +67,12 @@ bool form(QWidget *owner, Mutation &m, const Catalog &book, QString heading) {
             layout.addRow("Visual name", visual);
         }
     }
-    if (!scene && !generic) {
+    if (edit && reg.scene) {
+        separator = new QComboBox;
+        separator->addItems({"default", "none", "rule", "space", "image"});
+        separator->setCurrentText(reg.separator);
+        layout.addRow("Separator after", separator);
+    } else if (!scene && !generic) {
         title = new QLineEdit(edit ? reg.title : QString());
         title->setObjectName("publishedTitle");
         layout.addRow("Published title", title);
@@ -82,6 +89,10 @@ bool form(QWidget *owner, Mutation &m, const Catalog &book, QString heading) {
     dialog.setMinimumWidth(380);
     if (!dialog.exec())
         return false;
+    if (separator) {
+        m.separator = separator->currentText();
+        return m.separator != reg.separator;
+    }
     if (name)
         m.name = name->text();
     if (visual)
@@ -225,8 +236,7 @@ void Window::mutate(Mutation m) {
         break;
     case Action::Properties:
     case Action::Rename:
-        if (m.paths.size() != 1 ||
-            (op == Action::Properties && (file || !book.registered.contains(first)))) {
+        if (m.paths.size() != 1 || (op == Action::Properties && !book.registered.contains(first))) {
             notice("Select one eligible item.");
             return;
         }

@@ -9,7 +9,7 @@ Use existing canonical book/structure/markup/export profile TOML and assets dire
 | New part/chapter/scene | Validate name, create physical directory/file, append/insert metadata at chosen position; allow temporary empty container (CLI reports error). No auto-scene. |
 | Notes | The tree always offers a Notes drop target. The first drop creates the directory if needed. |
 | Rename/F2 | Edit visual and disk names independently. A delayed second click edits the visual name only. Update manifest references, open buffers and selection on rename. Preserve published titles. |
-| Properties | Published part/chapter title and numbered flag. Set custom scene separators directly in structure.toml. |
+| Properties | Published part/chapter title and numbered flag. A registered scene exposes only Separator after, including when disabled. Creating or registering a scene still uses the default without a prompt. |
 | Reorder siblings | Manifest reorder only, no filename numbering. |
 | Move scene across chapters / chapter across parts | Move the item and its manifest entry, preserving properties and visual names. Suffix conflicting incoming names before the extension starting at -2. |
 | Build flags | Edit enabled in structure.toml to keep an excluded item registered. Dragging into Notes unregisters it. |

@@ -207,7 +207,7 @@ void Browser::populate(const Catalog &book, const QString &parent, QStandardItem
         row->setData(status, Status);
         row->setData(reg.heading, Heading);
         row->setData(int(entry.type), Kind);
-        row->setData(book.registered.contains(path) && !reg.scene, HasProperties);
+        row->setData(book.registered.contains(path), HasProperties);
         QString tip = path;
         if (!reg.heading.isEmpty())
             tip.prepend(reg.heading + "\n");

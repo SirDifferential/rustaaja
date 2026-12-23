@@ -104,3 +104,7 @@ target/
 .*/
 *.scriv/
 go.run
+
+# Share only the public example's tree labels from its GUI metadata.
+!/examples/wanderers-journal-2/.rustaaja-gui/
+!/examples/wanderers-journal-2/.rustaaja-gui/names.toml
