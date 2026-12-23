@@ -64,6 +64,43 @@ class EditingTest : public QObject {
     Q_OBJECT
   private slots:
     void init() { QSettings().clear(); }
+    void zoom() {
+        QTemporaryDir d;
+        project(d);
+        Window w(d.filePath("missing"));
+        QVERIFY(w.openProject(d.path()));
+        auto e = w.findChild<RawEdit *>();
+        QSignalSpy edits(e, &RawEdit::edited);
+        auto size = [e] { return e->document()->defaultFont().pointSize(); };
+        auto wheel = [e](int amount) {
+            QWheelEvent event({}, {}, {}, QPoint(0, amount), Qt::NoButton, Qt::ControlModifier,
+                              Qt::NoScrollPhase, false);
+            QApplication::sendEvent(e->viewport(), &event);
+            QVERIFY(event.isAccepted());
+        };
+        int initial = size();
+        QVERIFY(e->isFormatted());
+        e->selectAll();
+        QTest::keyClick(e, Qt::Key_Plus, Qt::ControlModifier | Qt::ShiftModifier);
+        QCOMPARE(size(), initial + 1);
+        QCOMPARE(e->textCursor().selectedText(), "First");
+        wheel(60);
+        wheel(60);
+        QCOMPARE(size(), initial + 2);
+        QTest::keyRelease(e, Qt::Key_Control);
+        open(w, other);
+        QCOMPARE(size(), initial + 2);
+        QVERIFY(e->mode(false));
+        wheel(-120);
+        QCOMPARE(size(), initial + 1);
+        QTest::keyClick(e, Qt::Key_Minus, Qt::ControlModifier);
+        QCOMPARE(size(), initial);
+        QCOMPARE(e->toPlainText(), "Second");
+        QCOMPARE(edits.size(), 0);
+        QVERIFY(w.close());
+        QCOMPARE(read(d.filePath(scene)), "First");
+        QCOMPARE(read(d.filePath(other)), "Second");
+    }
     void atomic() {
         QTemporaryDir d;
         project(d);

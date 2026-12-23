@@ -107,10 +107,10 @@ class SearchTest : public QObject {
         QCOMPARE(s.apply(tree.projectFiles(), tree.documents, edits, completed), QString());
         qInfo() << "Revision checks and buffer changes (ms)" << timer.elapsed();
         QCOMPARE(completed.size(), edits.size());
-        for (auto &path : completed) {
-            QVERIFY(tree.documents.undo(path));
+        tree.documents.rememberReplacement(completed);
+        QCOMPARE(tree.documents.undoReplacement(), QString());
+        for (auto &path : completed)
             QVERIFY(!tree.documents.find(path)->dirty());
-        }
         QCOMPARE(tree.documents.sessionWords(), 0);
     }
     void projectNavigation() {
@@ -310,6 +310,73 @@ class SearchTest : public QObject {
         QVERIFY(!change(tree, fresh, "x").isEmpty());
         QVERIFY(tree.documents.dirty().empty());
     }
+    void batchHistory() {
+        QTemporaryDir d;
+        project(d);
+        Preview preview;
+        Browser tree(d.path(), &preview);
+        auto &docs = tree.documents;
+        Query q{"word"};
+        q.project = true;
+        auto batch = [&] {
+            auto s = scan(tree, q);
+            QString error;
+            QStringList done;
+            auto edits = s.plan("two words", -1, error);
+            QVERIFY(error.isEmpty());
+            QCOMPARE(s.apply(tree.projectFiles(), docs, edits, done), QString());
+            QCOMPARE(done.size(), 4);
+            docs.rememberReplacement(done);
+            QVERIFY(docs.canUndoReplacement());
+        };
+        auto cancel = [](auto &, auto &) { return Decision::Cancel; };
+        batch();
+        QCOMPARE(docs.sessionWords(), 5);
+        QVERIFY(docs.sync(true, cancel).ok());
+        tree.reload();
+        QVERIFY(tree.reveal(notes));
+        QCOMPARE(docs.undoReplacement(), QString());
+        QCOMPARE(docs.find(b)->bytes, "[voice]Word[/voice]");
+        QCOMPARE(docs.sessionWords(), 0);
+        QVERIFY(!docs.canUndoReplacement());
+        QVERIFY(docs.sync(true, cancel).ok());
+        tree.reload();
+        batch();
+        QVERIFY(docs.edit(notes, 0, 0, "x", true));
+        QVERIFY(!docs.canUndoReplacement());
+        QVERIFY(docs.undo(notes));
+        QVERIFY(!docs.undoReplacement().isEmpty());
+        QCOMPARE(docs.find(a)->bytes, "two words two words");
+        QVERIFY(docs.undo(a));
+        QVERIFY(docs.undo(b));
+        QVERIFY(docs.undo("dedication.txt"));
+        QVERIFY(docs.undo("backmatter/end/z.txt"));
+        batch();
+        QVERIFY(docs.undo(a));
+        QVERIFY(docs.undo(a, true));
+        QVERIFY(!docs.canUndoReplacement());
+    }
+    void staleBatch() {
+        QTemporaryDir d;
+        project(d);
+        Preview preview;
+        Browser tree(d.path(), &preview);
+        auto &docs = tree.documents;
+        Query q{"word"};
+        q.project = true;
+        auto s = scan(tree, q);
+        QString error;
+        QStringList done;
+        auto changes = s.plan("new", -1, error);
+        QCOMPARE(s.apply(tree.projectFiles(), docs, changes, done), QString());
+        docs.rememberReplacement(done);
+        put(d.filePath(b), "external");
+        QVERIFY(docs.undoReplacement().contains(b));
+        QCOMPARE(docs.find(a)->bytes, "new new");
+        QCOMPARE(docs.find(b)->bytes, "[voice]new[/voice]");
+        docs.limits(1, 1);
+        QVERIFY(!docs.canUndoReplacement());
+    }
     void unsafe() {
         QTemporaryDir d;
         project(d, "[quote]\nWord\n[/quote]");
@@ -402,8 +469,16 @@ class SearchTest : public QObject {
         }
         QTRY_COMPARE(editor->toPlainText(), "new new");
         QVERIFY(status->text().contains("4 files"));
-        editor->history(false);
+        auto undo = dialog->findChild<QPushButton *>("undoProjectReplacement");
+        QVERIFY(undo->isEnabled());
+        dialog->hide();
+        shortcut(Qt::Key_H);
+        QTRY_VERIFY(undo->isVisible());
+        undo->click();
         QCOMPARE(editor->toPlainText(), "new word");
+        QVERIFY(!undo->isEnabled());
+        editor->history(false);
+        QCOMPARE(editor->toPlainText(), "Word word");
         QVERIFY(w.close());
     }
 };

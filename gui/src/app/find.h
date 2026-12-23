@@ -15,7 +15,7 @@ class FindDialog final : public QDialog {
     QLineEdit *term, *replacement;
     QCheckBox *sensitive, *whole, *notes, *extras;
     QComboBox *scope;
-    QPushButton *one, *all, *next, *prev;
+    QPushButton *one, *all, *undoProject, *next, *prev;
     QLabel *status;
     QWidget *replaceRow;
     QListView *list;

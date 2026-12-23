@@ -46,6 +46,7 @@ class Documents {
     const ProjectFiles &files;
     std::map<QString, Buffer> buffers;
     quint64 serial = 0;
+    QMap<QString, quint64> projectReplacement;
     qint64 budget = 256 * 1024 * 1024, used = 0, committed = 0;
     int steps = 10000;
     QElapsedTimer typing;
@@ -69,6 +70,9 @@ class Documents {
     bool edit(const QString &path, int position, int removed, const QString &inserted,
               bool merge = false);
     bool undo(const QString &path, bool redo = false);
+    void rememberReplacement(const QStringList &paths);
+    bool canUndoReplacement();
+    QString undoReplacement();
     void remap(const MutationResult &result);
     void continueTyping(int byte) { typingOffset = byte; }
     void separate() { typing.invalidate(); }

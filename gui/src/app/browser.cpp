@@ -148,8 +148,6 @@ void Browser::populate(const Catalog &book, const QString &parent, QStandardItem
         QString status;
         const bool managed = path.startsWith("manuscript/") || path.startsWith("backmatter/");
         if (book.registered.contains(path)) {
-            if (!reg.heading.isEmpty())
-                label = reg.heading + "\n" + name;
             status = !reg.enabled ? "Disabled" : !reg.active ? "Inherited disabled" : "Active";
             if ((entry.type == Entry::File && !reg.scene) ||
                 (entry.type == Entry::Directory && reg.scene))

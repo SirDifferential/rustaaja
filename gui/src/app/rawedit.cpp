@@ -10,6 +10,7 @@
 #include <QSyntaxHighlighter>
 #include <QTextBlock>
 #include <QTimer>
+#include <QWheelEvent>
 
 namespace rustaaja {
 namespace {
@@ -201,7 +202,31 @@ void RawEdit::mousePressEvent(QMouseEvent *e) {
         store->separate();
     QTextEdit::mousePressEvent(e);
 }
+void RawEdit::zoomBy(int steps) {
+    auto size = document()->defaultFont().pointSize();
+    if (size <= 0 || !steps)
+        return;
+    QScopedValueRollback guard(replacing, true);
+    zoomIn(qBound(4, size + steps, 144) - size);
+}
+void RawEdit::wheelEvent(QWheelEvent *event) {
+    if (!(event->modifiers() & Qt::ControlModifier)) {
+        wheelDelta = 0;
+        return QTextEdit::wheelEvent(event);
+    }
+    wheelDelta += event->angleDelta().y();
+    zoomBy(wheelDelta / 120);
+    wheelDelta %= 120;
+    event->accept();
+}
 void RawEdit::keyPressEvent(QKeyEvent *e) {
+    auto mods = e->modifiers();
+    if (mods.testFlag(Qt::ControlModifier) && !(mods & (Qt::AltModifier | Qt::MetaModifier))) {
+        if (e->key() == Qt::Key_Plus || e->key() == Qt::Key_Equal)
+            return zoomBy(1);
+        if (e->key() == Qt::Key_Minus)
+            return zoomBy(-1);
+    }
     if (e->matches(QKeySequence::Save)) {
         emit saveRequested();
         return;

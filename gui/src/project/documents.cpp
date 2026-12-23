@@ -228,6 +228,7 @@ bool Documents::splice(const QString &path, quint64 revision, int start, int end
         return true;
     if (b->bytes.size() - prior.size() + bytes.size() > limit)
         return false;
+    projectReplacement.clear();
     clear(b->redo);
     b->bytes.replace(start, prior.size(), bytes);
     b->current.reset();
@@ -262,6 +263,7 @@ bool Documents::undo(const QString &path, bool redo) {
     auto &chain = redo ? b->redo : b->undo;
     if (chain.isEmpty())
         return false;
+    projectReplacement.clear();
     auto change = chain.takeLast();
     auto &before = redo ? change.removed : change.inserted;
     auto &after = redo ? change.inserted : change.removed;
@@ -271,6 +273,41 @@ bool Documents::undo(const QString &path, bool redo) {
     b->current.reset();
     (redo ? b->undo : b->redo).append(std::move(change));
     return true;
+}
+// Keep only the identities of the undo entries. Trimming history or
+// reloading a target must never expose an older edit to the batch command.
+void Documents::rememberReplacement(const QStringList &paths) {
+    projectReplacement.clear();
+    for (const auto &path : paths) {
+        auto b = find(path);
+        if (!b || b->undo.empty()) {
+            projectReplacement.clear();
+            return;
+        }
+        projectReplacement.insert(path, b->undo.last().order);
+    }
+}
+bool Documents::canUndoReplacement() {
+    for (auto it = projectReplacement.cbegin(); it != projectReplacement.cend(); ++it) {
+        auto b = find(it.key());
+        if (!b || b->undo.empty() || b->undo.last().order != it.value())
+            return false;
+    }
+    return !projectReplacement.empty();
+}
+QString Documents::undoReplacement() {
+    if (!canUndoReplacement())
+        return "Project replacement undo is no longer available.";
+    const auto paths = projectReplacement.keys();
+    for (const auto &path : paths) {
+        auto disk = files.read(path, limit);
+        if (!disk.error.isEmpty() || disk != find(path)->saved)
+            return path + " changed on disk. No files were undone.";
+    }
+    // No callbacks or event processing between preflight and the last undo.
+    for (const auto &path : paths)
+        undo(path);
+    return {};
 }
 Report Documents::sync(bool saving, const Resolve &resolve) {
     Report report;
@@ -337,6 +374,7 @@ Report Documents::sync(bool saving, const Resolve &resolve) {
 namespace rustaaja {
 void Documents::remap(const MutationResult &result) {
     separate();
+    projectReplacement.clear();
     committed -= result.deletedWords;
     pendingCount |= result.countUnknown;
     auto old = std::move(buffers);

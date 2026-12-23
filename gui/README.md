@@ -28,7 +28,7 @@ See the [GUI-03 report](../docs/gui/implementation/03-windows.md) for settings s
 
 ## Browse a book
 
-The tree shows published headings above real folder names. Hover for the project-relative path and status. Enabled chapters use the CLI’s profile-independent numbering. Disabled and unregistered items stay visible. Additional files follow the registered ones in each manuscript folder.
+Parts and chapters appear under their folder names. Hover for the published heading, project-relative path and status. Enabled chapters use the CLI’s profile-independent numbering. Disabled and unregistered items stay visible. Additional files follow the registered ones in each manuscript folder.
 
 Click a file or press Enter to view it. Use Ctrl+click to select individual items or Shift+click for a range without switching the file on display. The window remembers the open file, selection and expanded folders locally. The window watches for external changes. **Check again** retries the disk and compiler checks.
 
@@ -50,6 +50,8 @@ Select items in the tree and open **Project** or right-click. Changes save immed
 Keep backups. Multi-file changes can be interrupted by a crash. If rollback or deletion cleanup fails, the window locks structural actions. Inspect the reported paths and reconcile files with `structure.toml` before reopening. See the [GUI-06 report](../docs/gui/implementation/06-structure.md).
 
 ## Edit and save
+
+With the editor focused, press **Ctrl++** or **Ctrl+-** to zoom in or out. You can also hold **Ctrl** and scroll the mouse wheel over the text. Zoom carries across documents and views in the window. Use **Options** to change the saved font size.
 
 Registered scenes and the dedication open in **formatted mode**. The colours show the project’s semantic styles. Hover over a highlight to see its enclosing styles. The editor keeps the same writing font throughout. Export profiles control the published appearance.
 
@@ -78,7 +80,9 @@ Press **Ctrl+F** to find literal text or **Ctrl+H** to replace it. A single line
 
 Search includes unsaved edits. Select a match and choose **Replace** to change it. For all matches, use **Replace all** in the current document or **Preview all…** in the project. Review the file paths, counts and skipped files before confirming. If the results have gone stale, search again.
 
-Changes follow the normal automatic save rules. **Undo once in each changed document** to reverse a batch. There is no project-wide undo.
+To reverse the last project-wide Replace all, open **Ctrl+H** and click **Undo project replacement**. You can switch documents, close the dialog or save first. Even a single character typed in another file cancels this option. Undoing that character does not bring it back. Ordinary undo and redo also cancel it and still work per document.
+
+The button needs the original undo entries and unchanged files on disk. A structural change clears the batch. Replacements and their reversal follow normal autosave rules.
 
 ## Test
 

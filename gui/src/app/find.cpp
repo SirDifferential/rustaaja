@@ -81,6 +81,28 @@ FindDialog::FindDialog(Browser &owner, QWidget *parent) : QDialog(parent), brows
     row->addWidget(one);
     row->addWidget(all);
     layout->addWidget(replaceRow);
+    undoProject = new QPushButton("Undo project replacement");
+    undoProject->setObjectName("undoProjectReplacement");
+    undoProject->setAutoDefault(false);
+    undoProject->setToolTip("Available until the next edit, undo or redo in any document.");
+    layout->addWidget(undoProject, 0, Qt::AlignRight);
+    connect(browser.preview->source, &RawEdit::edited, this, [this] {
+        undoProject->setEnabled(!browser.locked && browser.documents.canUndoReplacement());
+    });
+    connect(undoProject, &QPushButton::clicked, this, [this] {
+        if (browser.locked)
+            return;
+        auto editor = browser.preview->source;
+        editor->remember();
+        auto error = browser.documents.undoReplacement();
+        if (error.isEmpty()) {
+            if (!editor->filename().isEmpty())
+                editor->bind(&browser.documents, editor->filename(), editor->isReadOnly());
+            emit editor->edited();
+        }
+        reset();
+        status->setText(error.isEmpty() ? "Project replacement undone." : error);
+    });
     auto options = new QHBoxLayout;
     scope = new QComboBox;
     scope->setAccessibleName("Search scope");
@@ -133,6 +155,9 @@ FindDialog::FindDialog(Browser &owner, QWidget *parent) : QDialog(parent), brows
 void FindDialog::present(bool replacing) {
     setWindowTitle(replacing ? "Find and replace" : "Find");
     replaceRow->setVisible(replacing);
+    undoProject->setVisible(replacing);
+    undoProject->setEnabled(next->isEnabled() && !browser.locked &&
+                            browser.documents.canUndoReplacement());
     auto editor = browser.preview->source;
     auto value = editor->textCursor().selectedText();
     if (!value.isEmpty() && !value.contains(QChar::ParagraphSeparator) &&
@@ -154,6 +179,7 @@ void FindDialog::hideEvent(QHideEvent *event) {
     QDialog::hideEvent(event);
 }
 void FindDialog::busy(bool value) {
+    undoProject->setEnabled(!value && !browser.locked && browser.documents.canUndoReplacement());
     next->setEnabled(!value);
     prev->setEnabled(!value);
     list->setEnabled(!value);
@@ -376,7 +402,8 @@ bool FindDialog::confirm(const QList<Replacement> &changes) {
     summary->setWordWrap(true);
     summary->setText(QString("Replace %1 matches in %2 files?\n").arg(total).arg(changes.size()) +
                      "Find “" + term->text() + "”\nReplace with “" + replacement->text() +
-                     "”\nChanges use normal autosave. Undo separately in each file.");
+                     "”\nChanges use normal autosave. You can undo this batch until the next edit, "
+                     "undo or redo in any document.");
     layout->addWidget(summary);
     auto preview = new QPlainTextEdit;
     preview->setReadOnly(true);
@@ -417,6 +444,8 @@ void FindDialog::finish(const QList<Replacement> &changes, int row) {
     e->remember();
     QStringList completed;
     auto error = s.apply(browser.projectFiles(), browser.documents, changes, completed);
+    if (row < 0 && s.query.project && error.isEmpty() && !completed.empty())
+        browser.documents.rememberReplacement(completed);
     if (!completed.empty()) {
         if (completed.contains(e->filename())) {
             auto name = e->filename();

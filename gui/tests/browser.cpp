@@ -238,6 +238,10 @@ class BrowserTest : public QObject {
         auto text = viewer.findChild<QTextEdit *>();
         auto index = findPath(tree, chapter + "z.txt");
         QVERIFY(index.isValid());
+        QCOMPARE(findPath(tree, "manuscript/z").data().toString(), "z");
+        auto folder = findPath(tree, "manuscript/z/ch");
+        QCOMPARE(folder.data().toString(), "ch");
+        QVERIFY(folder.data(Qt::ToolTipRole).toString().contains("Chapter 1 — A Beginning"));
         tree->setCurrentIndex(index);
         tree->expand(findPath(tree, "notes"));
         put(d.filePath(chapter + "z.txt"), "Changed");

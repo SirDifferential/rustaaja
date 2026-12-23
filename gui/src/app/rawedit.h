@@ -38,6 +38,9 @@ class RawEdit : public QTextEdit {
     void inputMethodEvent(QInputMethodEvent *event) override;
     void change(int pos, int removed, int added);
     void render();
+    int wheelDelta = 0;
+    void zoomBy(int steps);
+    void wheelEvent(QWheelEvent *event) override;
     void keyPressEvent(QKeyEvent *event) override;
     void mousePressEvent(QMouseEvent *event) override;
 

@@ -42,3 +42,11 @@ Coverage includes nested styles, Unicode, escaped brackets, raw mode, optional f
 Final disk checks and buffer changes run on the GUI thread. Slow storage can delay confirmation. Mixed physical displays and real desktop focus behavior remain unverified. The Rust suite and full publishing checks were outside this GUI milestone. No compiler, schema or public example changes were made.
 
 Await acceptance before [GUI-09](../../../tasks/gui/09_STYLES_PREVIEW.md).
+
+## Author follow-up on 2026-12-23
+
+At base `65efc7d5b244`, the author requested editor zoom, folder-only part and chapter labels and one-click undo of a project replacement. See the [usage guide](../../../gui/README.md#find-and-replace) and [history design](../../../architecture/README.md). Temporary zoom uses Qt's text layout in one-point steps from 4 to 144 points and accumulates partial wheel ticks. Published headings remain in tooltips.
+
+Repeated the build, format, CTest, sanitizer and platform commands above with the same tool versions. All eight targets passed three release repetitions and one sanitizer run. All 16 search checks passed in each display configuration. One batch undo restored 7,488 replacements across 53 files in the temporary example and returned the session delta to zero. Tests also cover saving, navigation, undo after reopening the dialog, invalidation by one character in an unrelated note, ordinary undo and redo, history eviction and external changes. The first test run needed a browser refresh after directly saving and a Ctrl release after a simulated wheel event. Both corrections are in the tests.
+
+Ran `editing-test zoom` and `browser-test refresh` under headless Wayland and Xvfb at 2× with the commands above substituting those tests. Both passed on both platforms. Physical mouse and trackpad behavior remains untested. Compiler and publishing behavior were unchanged.
