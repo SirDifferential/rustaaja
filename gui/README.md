@@ -71,6 +71,18 @@ The timer includes idle and minimized time. It writes `.rustaaja-gui/stats.toml`
 
 See the [GUI-05 report](../docs/gui/implementation/05-editing.md) for safety limits and verification.
 
+## Styles, images and print preview
+
+Use **Project → Manage styles** to create a tag or edit its name, kind and editor highlight. Choose **Block** for whole paragraphs. **Preserve lines** keeps single line breaks in a block such as verse. Leave the highlight blank for an automatic colour or enter a background colour such as `#253044`. Colours are local to the project in `.rustaaja-gui/colors.toml`.
+
+For new tags the wizard offers to add an empty style to each export profile. Empty definitions inherit the surrounding typography. If you skip this, define the style before exporting text that uses it. Edit [export typography](../docs/STYLE_SYSTEM.md) in the profile TOML.
+
+To rename a style, select it, edit **Tag name** and choose **Save**. Review the paths and use counts. Confirmation saves the listed files, including pending edits, and clears the listed undo histories. **Style changes cannot be undone.** Refactoring can reformat edited TOML sections and remove their comments. A tag in use cannot be deleted or switched between inline and block. Click a reference to open the source at the tag, including in disabled scenes.
+
+In a formatted scene, choose **Style → Insert image** at a paragraph boundary. Pick an existing image or import a PNG or JPEG. Enter alt text or leave it blank for a decorative picture. In-flow images offer percentage width and a caption. Full-page images need a top-level position and offer a print crop anchor. Imports keep the original bytes and filename under `assets/images/`. A name collision stops the import. Undo removes the directive. A copied file remains even if the insertion point was unsuitable.
+
+**Project → Approximate print preview** opens a read-only window that follows the current scene or dedication. Pick a PDF profile to preview styles and its image overrides while writing. The preview uses installed fonts and warns about substitutions. It shows whole images without print cropping. It cannot verify pagination, bleed, trim, headers, hyphenation or print readiness. Check the actual PDF before publishing.
+
 ## Find and replace
 
 Press **Ctrl+F** to find literal text or **Ctrl+H** to replace it. A single line of selected text fills the search field. You can keep editing while the window is open. Use **Match case** or **Whole words** to narrow results. Press Enter in the search field for the next match, choose **Previous** to go back, or click a result to select it in the editor.

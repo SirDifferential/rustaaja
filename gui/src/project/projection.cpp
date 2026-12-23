@@ -42,7 +42,8 @@ Registry Registry::read(const QByteArray &source) {
     return r;
 }
 namespace {
-QString directive(const QByteArray &token, bool nested, QStringList &assets) {
+QString directive(const QByteArray &token, bool nested, QStringList &assets,
+                  QMap<QString, QString> &properties) {
     auto text = QString::fromUtf8(token);
     static const QRegularExpression page(R"(^\[pagebreak[ \t\r\n]*/\]$)");
     if (page.match(text).hasMatch() && !nested)
@@ -67,6 +68,7 @@ QString directive(const QByteArray &token, bool nested, QStringList &assets) {
     for (; at < text.size() - 2; ++at)
         if (!QString(" \t\r\n").contains(text[at]))
             return {};
+    properties = fields;
     auto src = fields.take("src");
     if (!src.startsWith("assets/images/") || !fields.remove("alt"))
         return {};
@@ -109,7 +111,7 @@ int tokenEnd(const QByteArray &s, int at) {
     return -1;
 }
 } // namespace
-bool Projection::parse(const QByteArray &s, const Registry &registry) {
+bool Projection::parse(const QByteArray &s, const Registry &registry, QList<TagToken> *tokens) {
     *this = {};
     if (!registry.error.isEmpty()) {
         error = registry.error;
@@ -172,6 +174,8 @@ bool Projection::parse(const QByteArray &s, const Registry &registry) {
             QString name = decode(token.mid(prefix, token.size() - prefix - 1));
             if (tags.size() + blocks.size() >= 256 && !closing)
                 return fail("Nesting limit reached");
+            if (tokens && (registry.inlines.contains(name) || registry.blocks.contains(name)))
+                tokens->append({name, i + prefix, closing});
             if (registry.inlines.contains(name)) {
                 if (closing) {
                     if (tags.isEmpty() || tags.last() != name)
@@ -229,7 +233,10 @@ bool Projection::parse(const QByteArray &s, const Registry &registry) {
                 sourceLine = i;
                 continue;
             }
-            auto marker = directive(token, !blocks.isEmpty(), assets);
+            QMap<QString, QString> fields;
+            auto marker = directive(token, !blocks.isEmpty(), assets, fields);
+            if (!fields.isEmpty())
+                images.insert(text.size(), fields);
             if (marker.isEmpty())
                 return fail("Unknown style or invalid directive");
             add(u"\ufffc", next, marker);

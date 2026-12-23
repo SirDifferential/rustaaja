@@ -296,6 +296,7 @@ void Window::enter(QString path) {
     browser->layout()->addWidget(check);
     startEditor();
     attachStructure();
+    authorTools();
     browser->show();
     preview->show();
     if (!Settings::remember(root))

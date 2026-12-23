@@ -60,6 +60,8 @@ class Documents {
     Registry registry;
     explicit Documents(const ProjectFiles &files) : files(files) { refreshRegistry(); }
     void refreshRegistry();
+    void acceptStyleWrite(const QString &path, const Source &saved);
+    void clearStyleHistory(const QStringList &paths);
     bool hasAsset(const QString &path) const;
     bool pendingCount = false;
     bool uncertain() const;

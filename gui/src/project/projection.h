@@ -19,7 +19,13 @@ struct Cell {
     QStringList tags, blocks;
     QString marker;
 };
+struct TagToken {
+    QString name;
+    int offset;
+    bool closing;
+};
 struct Projection {
+    QMap<int, QMap<QString, QString>> images;
     QString text;
     QList<Cell> cells;
     QString error;
@@ -27,7 +33,8 @@ struct Projection {
     QStringList assets;
     QString prose(int from = 0, int to = -1) const;
     int location(const QByteArray &source, int line, int column = 1) const;
-    bool parse(const QByteArray &source, const Registry &registry);
+    bool parse(const QByteArray &source, const Registry &registry,
+               QList<TagToken> *tokens = nullptr);
     int position(int byte) const;
     int offset(int pos) const;
     bool boundary(int pos) const;

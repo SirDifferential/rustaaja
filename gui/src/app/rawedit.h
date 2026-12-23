@@ -55,7 +55,9 @@ class RawEdit : public QTextEdit {
     void remember();
     bool isProse() const { return buffer() && buffer()->manuscript; }
     Registry registry() const { return buffer() ? buffer()->registry : Registry{}; }
+    QMap<QString, QColor> colors;
     void pageBreak();
+    bool insertDirective(QByteArray bytes);
     void directiveProperties();
     bool isFormatted() const { return formatted; }
     bool mode(bool useFormatted);
@@ -78,6 +80,7 @@ class RawEdit : public QTextEdit {
     void modeChanged(QString reason);
     void edited();
     void saveRequested();
+    void imageRequested();
     void refused(QString reason);
 };
 } // namespace rustaaja

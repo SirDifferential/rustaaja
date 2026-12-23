@@ -12,12 +12,14 @@ class QPushButton;
 namespace rustaaja {
 struct Mutation;
 class Browser;
+class PrintView;
 class Window : public QMainWindow {
     Session session;
     Settings settings;
     QString overrideCli, root, pending;
     CliClient *client = nullptr;
     Browser *browser = nullptr;
+    PrintView *printView = nullptr;
     QSplitter *split;
     QLabel *emblem, *heading, *detail, *caption, *folder, *empty;
     QListWidget *recent;
@@ -39,6 +41,9 @@ class Window : public QMainWindow {
     void setupEditor(QMenu *file);
     void configureEditor();
     void startEditor();
+    void authorTools();
+    void manageStyles();
+    void insertImage();
     void watch();
     void updateCounts();
     void updateTime();

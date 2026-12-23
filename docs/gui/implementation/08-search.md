@@ -41,7 +41,7 @@ Coverage includes nested styles, Unicode, escaped brackets, raw mode, optional f
 
 Final disk checks and buffer changes run on the GUI thread. Slow storage can delay confirmation. Mixed physical displays and real desktop focus behavior remain unverified. The Rust suite and full publishing checks were outside this GUI milestone. No compiler, schema or public example changes were made.
 
-Await acceptance before [GUI-09](../../../tasks/gui/09_STYLES_PREVIEW.md).
+The author accepted GUI-08 and its follow-up and approved [GUI-09](../../../tasks/gui/09_STYLES_PREVIEW.md).
 
 ## Author follow-up on 2026-12-23
 

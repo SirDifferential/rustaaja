@@ -102,6 +102,7 @@ Preview::Preview() {
         add("Inline", tags.inlines);
         add("Paragraph", tags.blocks);
         menu->addSeparator();
+        menu->addAction("Insert image…", source, &RawEdit::imageRequested);
         menu->addAction("Insert page break", source, &RawEdit::pageBreak);
         menu->addAction("Directive properties…", source, &RawEdit::directiveProperties);
     });

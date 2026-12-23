@@ -1,7 +1,6 @@
 #include "project/documents.h"
+#include "project/art.h"
 #include "project/structure.h"
-#include <QBuffer>
-#include <QImageReader>
 #include <QStringDecoder>
 #include <algorithm>
 #include <unictype.h>
@@ -92,17 +91,22 @@ bool Documents::hasAsset(const QString &path) const {
     auto src = files.read(path, 64 * 1024 * 1024);
     if (!src.error.isEmpty() || src.missing)
         return false;
-    bool png = src.bytes.startsWith("\x89PNG\r\n\x1a\n");
-    if (!png && !src.bytes.startsWith("\xff\xd8"))
-        return false;
-    QBuffer buffer(&src.bytes);
-    buffer.open(QIODevice::ReadOnly);
-    QImageReader reader(&buffer, png ? "png" : "jpeg");
-    reader.setAutoDetectImageFormat(false);
-    reader.setAutoTransform(false);
-    auto size = reader.size();
-    return !size.isEmpty() && qint64(size.width()) * size.height() <= 32000000 &&
-           !reader.read().isNull();
+    return !artwork(src.bytes).isNull();
+}
+void Documents::acceptStyleWrite(const QString &path, const Source &saved) {
+    if (auto b = find(path)) {
+        committed += b->contribution();
+        reset(*b, saved);
+    }
+}
+void Documents::clearStyleHistory(const QStringList &paths) {
+    projectReplacement.clear();
+    separate();
+    for (const auto &path : paths)
+        if (auto b = find(path)) {
+            clear(b->undo);
+            clear(b->redo);
+        }
 }
 void Documents::refreshRegistry() {
     auto buffer = find("markup.toml");

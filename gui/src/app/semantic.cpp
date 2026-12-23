@@ -48,15 +48,16 @@ static QColor shade(const QString &tag) {
     static const QList<QColor> colors = {"#174639", "#493250", "#23465b", "#53442b", "#284333"};
     return colors[qHash(tag, 0) % colors.size()];
 }
-static QTextCharFormat cellFormat(const Cell &cell) {
+static QTextCharFormat cellFormat(const Cell &cell, const QMap<QString, QColor> &colors) {
     QTextCharFormat f;
     auto stack = cell.blocks + cell.tags;
     if (!stack.isEmpty()) {
-        f.setBackground(shade(stack.last()));
+        f.setBackground(colors.value(stack.last(), shade(stack.last())));
         f.setToolTip(stack.join(" › "));
         if (stack.size() > 1) {
             f.setUnderlineStyle(QTextCharFormat::SingleUnderline);
-            f.setUnderlineColor(shade(stack[stack.size() - 2]).lighter(260));
+            f.setUnderlineColor(
+                colors.value(stack[stack.size() - 2], shade(stack[stack.size() - 2])).lighter(260));
         }
     }
     if (!cell.marker.isEmpty()) {
@@ -76,7 +77,7 @@ void RawEdit::decorate(int from, int to) {
         if (!a.tags.isEmpty() || !a.blocks.isEmpty() || !a.marker.isEmpty()) {
             c.setPosition(i);
             c.setPosition(j, QTextCursor::KeepAnchor);
-            c.setCharFormat(cellFormat(a));
+            c.setCharFormat(cellFormat(a, colors));
         }
         i = j;
     }
@@ -243,7 +244,7 @@ bool RawEdit::edit(const Projection &insert, const QByteArray &bytes, bool typin
             map.cells.insert(a + j, extra[j]);
         QScopedValueRollback guard(replacing, true);
         auto c = textCursor();
-        c.insertText(insert.text, cellFormat(extra.first()));
+        c.insertText(insert.text, cellFormat(extra.first(), colors));
         setTextCursor(c);
         ensureCursorVisible();
         emit edited();
@@ -652,11 +653,11 @@ void RawEdit::inputMethodEvent(QInputMethodEvent *e) {
     e->accept();
 }
 
-void RawEdit::pageBreak() {
-    if (!formatted)
-        return;
+void RawEdit::pageBreak() { insertDirective("[pagebreak /]"); }
+bool RawEdit::insertDirective(QByteArray bytes) {
+    if (!formatted || isReadOnly())
+        return false;
     auto pos = textCursor().selectionStart();
-    auto bytes = QByteArray("[pagebreak /]");
     auto nl = buffer()->crlf ? "\r\n" : "\n";
     if (pos && map.text[pos - 1] != '\n')
         bytes.prepend(nl);
@@ -664,8 +665,9 @@ void RawEdit::pageBreak() {
     if (end < map.text.size() && map.text[end] != '\n')
         bytes.append(nl);
     Projection p;
-    if (p.parse(bytes, registry()))
-        edit(p, bytes, false);
+    pending.clear();
+    return p.parse(bytes, registry()) &&
+           p.text.trimmed() == QString(QChar::ObjectReplacementCharacter) && edit(p, bytes, false);
 }
 void RawEdit::directiveProperties() {
     auto pos = textCursor().selectionStart();
