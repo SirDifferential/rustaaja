@@ -2,6 +2,9 @@
 # checkout. Keep new files private unless a rule below includes them.
 *
 !/.gitignore
+!/.github
+!/.github/workflows
+!/.github/workflows/security-audit.yaml
 !/AGENTS.md
 !/README.md
 !/LICENSE
@@ -107,10 +110,9 @@
 !/examples/wanderers-journal-2/assets/images/plate-0[7-9].png
 !/examples/wanderers-journal-2/assets/images/plate-1[0-3].png
 
-# Exclude generated, hidden and private directories even in allowed trees.
+# Exclude generated and private directories even in allowed trees.
 build/
 target/
-.*/
 *.scriv/
 go.run
 
