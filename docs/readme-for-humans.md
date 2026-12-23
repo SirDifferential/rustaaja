@@ -1,3 +1,5 @@
+<img src="gui/rustaaja.png" alt="" width="64" align="left">
+
 # Rustaaja
 ## My novel writing software
 
@@ -155,14 +157,20 @@ epubcheck --version
 xmllint --nonet --noout "$ODF_SCHEMA_DIR/document.rng" "$ODF_SCHEMA_DIR/manifest.rng"
 ```
 
-Build & install
+Build
 
 ```
+# Cleans previous build artifacts, skip if not needed.
+rm -rf -- target/build
+
+# Compiles the CLI + GUI tool and makes a deployable .tar.gz package
 ./build.sh
-./target/build/package/rustaaja/start
+
+# You can also run the GUI binary directly and open the example project
+./target/build/package/rustaaja/start examples/wanderers-journal-2/
 ```
 
-Build all three formats of the "I Shouldn't Have Robbed a God" which is included as a sample project:
+Compile all three formats of the "I Shouldn't Have Robbed a God" which is included as a sample project:
 
 ```bash
 ./target/build/package/rustaaja/bin/rustaaja-cli --project examples/wanderers-journal-2 build all
@@ -268,4 +276,8 @@ Nerguiin counted the icicles in the ceiling, rolling the mushroom in her hands. 
 
 This shows how custom formatting is added to the text in the plaintext data, and how normal prose flows. The important engineering decision here is that paragraphs are broken by two newlines. The exception for this is custom block formatting for ie. poetry which can override this, but there must be a valid block style applied for the CLI tool to not complain about this during validation.
 
-The details of the markup language & its implementation are in [/architecture/cli/MARKUP_LANGUAGE.md](/architecture/cli/MARKUP_LANGUAGE.md). Note that this file was written by an LLM.
+And here's some LLM written documentation:
+
+* [Markup language details](/architecture/cli/MARKUP_LANGUAGE.md)
+* [GUI hotkeys](/docs/hotkeys.md)
+* [Using Rustaaja](/docs/using-rustaaja.md)
