@@ -40,6 +40,8 @@ class ClientTest : public QObject {
         QVERIFY(child.waitForFinished());
         QCOMPARE(child.exitCode(), 0);
         QCOMPARE(group.confirm(pid), QString());
+        // Final pipe data can request a stop before the job handles finished().
+        QVERIFY(group.signal(SIGTERM, false));
         QCOMPARE(group.descendants(), ProcessGroup::Empty);
     }
     void deniedSession() {
@@ -106,7 +108,13 @@ class ClientTest : public QObject {
                           "doubleTerminal", "trailing", "wrongExit"}) {
             writeFile(dir.filePath("scenario"), mode);
             auto result = run(cli, request);
-            QVERIFY2(result.outcome == Outcome::ProtocolError, mode);
+            QVERIFY2(result.outcome == Outcome::ProtocolError,
+                     qPrintable(QString("%1 (exit %2): %3")
+                                    .arg(mode)
+                                    .arg(result.exitCode)
+                                    .arg(result.message)));
+            if (QByteArray(mode) == "overflow")
+                QVERIFY(result.message.contains("1 MiB"));
             QVERIFY(!result.message.isEmpty());
             QVERIFY(result.events.isEmpty());
         }

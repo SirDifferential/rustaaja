@@ -68,14 +68,25 @@ ProcessGroup::State ProcessGroup::descendants() const {
 bool ProcessGroup::signal(int number, bool leaderFinished) {
     if (!id || id == ::getpgrp())
         return false;
-    // QProcess owns the leader until finished(). After that, only signal a
-    // group still pinned by a live, adopted child. No timer trusts a bare PID.
+    // Qt can drain final output after reaping the leader but before finished().
+    // A vanished leader needs the same ownership check as a finished one.
+    if (!leaderFinished) {
+        for (auto query : {::getsid, ::getpgid}) {
+            const auto actual = query(id);
+            if (actual < 0 && errno == ESRCH) {
+                leaderFinished = true;
+                break;
+            }
+            if (actual != id)
+                return false;
+        }
+    }
+    // Only signal a surviving group pinned by a live, adopted child.
     if (leaderFinished) {
         auto state = descendants();
         if (state != Alive)
             return state == Empty;
-    } else if (::getsid(id) != id || ::getpgid(id) != id)
-        return false;
+    }
     return ::kill(-id, number) == 0 || errno == ESRCH;
 }
 } // namespace rustaaja

@@ -16,6 +16,7 @@
 !/Cargo.lock
 !/CMakeLists.txt
 !/build.sh
+!/test.sh
 !/cmake/
 !/cmake/*.cmake
 !/cmake/start

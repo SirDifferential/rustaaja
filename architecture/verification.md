@@ -1,6 +1,18 @@
 # Verification
 
-The CLI was tested on Linux with the [export dependencies](../README.md#export-dependencies). Full tests also require LibreOffice Writer and python3-uno for `/usr/bin/python3`. Print tests use the [synthetic chart](../cli/tests/fixtures/proof.png) and the bundled example fonts. Keep private reference projects out of tests and distributions.
+## Testing dependency updates
+
+Install the [Linux build and export dependencies](../README.md#building), Qt Test, LibreOffice Writer and `python3-uno` for `/usr/bin/python3`. Then run the [test script](../test.sh) from the repository root.
+
+```sh
+./test.sh
+```
+
+Cargo runs the Rust workspace tests against the checked-in lockfile. It can fetch missing crates. For a populated cache, use `CARGO_NET_OFFLINE=true ./test.sh`. A Rust failure stops the script before packaging. The combined build then compiles the CLI and GUI, creates the Linux archive and runs CTest, including the extracted-package test. Any failed stage returns a nonzero exit status.
+
+The test build uses `target/tests` so it leaves the normal `target/build` cache and package alone. Set `RUSTAAJA_BUILD_DIR` to choose another build directory. Qt defaults to offscreen. Use `QT_QPA_PLATFORM=wayland ./test.sh` in a Wayland session. Extra arguments go to CMake, for example `./test.sh -DCMAKE_BUILD_TYPE=Debug` for a debug GUI.
+
+Print tests use the [synthetic chart](../cli/tests/fixtures/proof.png) and the bundled example fonts. Keep private reference projects out of tests and distributions.
 
 These results describe the 0.1.0 release candidate. Schema 1 and protocol 1 have not been frozen.
 
@@ -37,14 +49,14 @@ All test paths below are relative to `cli/tests/`.
 
 ## Combined build verification
 
-From the repository root, enable the Qt and package tests for this build directory.
+To run only the Qt and package suites in the normal build directory, enable testing explicitly.
 
 ```sh
 ./build.sh -DBUILD_TESTING=ON
 QT_QPA_PLATFORM=offscreen ctest --test-dir target/build --output-on-failure
 ```
 
-The bundle test unpacks the archive in a temporary directory, starts the GUI there, checks the selected CLI path and validates a new project. Run `cmake -P cmake/Exports.cmake` to repeat just the dependency report after changing PATH or ODF_SCHEMA_DIR. See [build reset instructions](../README.md#reset-the-build) for a clean rebuild.
+The bundle test unpacks the archive in a temporary directory, starts the GUI there, checks the selected CLI path and validates a new project. Run `cmake -P cmake/Exports.cmake` to repeat just the dependency report after changing PATH or ODF_SCHEMA_DIR.
 
 ## Reproduction
 
