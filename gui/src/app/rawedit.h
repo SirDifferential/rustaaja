@@ -41,6 +41,7 @@ class RawEdit : public QTextEdit {
     void render();
     int wheelDelta = 0;
     void zoomBy(int steps);
+    void paintEvent(QPaintEvent *event) override;
     void wheelEvent(QWheelEvent *event) override;
     void keyPressEvent(QKeyEvent *event) override;
     void mousePressEvent(QMouseEvent *event) override;

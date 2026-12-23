@@ -9,6 +9,7 @@
 #include <QKeyEvent>
 #include <QMessageBox>
 #include <QMimeData>
+#include <QPaintEvent>
 #include <QPainter>
 #include <QScopedValueRollback>
 #include <QScrollBar>
@@ -58,13 +59,49 @@ static QColor shade(const QString &tag, bool light) {
     static const QList<QColor> colors = {"#174639", "#493250", "#23465b", "#53442b", "#284333"};
     return colors[qHash(tag, 0) % colors.size()];
 }
+// Trim the highlight, leaving Qt's line metrics and glyphs untouched.
+static constexpr qreal highlightHeight = 0.90;
+static QBrush highlightBrush(QColor color) {
+    QLinearGradient fill(0, 0, 0, 1);
+    fill.setCoordinateMode(QGradient::ObjectBoundingMode);
+    fill.setColorAt(highlightHeight, color);
+    fill.setColorAt(highlightHeight + 0.001, Qt::transparent);
+    QBrush brush(fill);
+    brush.setColor(color); // Keep the style color available to format inspectors.
+    return brush;
+}
+void RawEdit::paintEvent(QPaintEvent *event) {
+    // A block brush spans the whole wrapped paragraph. Inset its bottom by
+    // a fraction of the last line only, before Qt paints text and selections.
+    if (formatted) {
+        QPainter painter(viewport());
+        auto layout = document()->documentLayout();
+        const QPoint offset(horizontalScrollBar()->value(), verticalScrollBar()->value());
+        auto block = cursorForPosition(event->rect().topLeft()).block();
+        for (; block.isValid(); block = block.next()) {
+            auto rect = layout->blockBoundingRect(block).translated(-offset);
+            if (rect.top() > event->rect().bottom())
+                break;
+            auto i = block.position();
+            if (i >= map.cells.size() || map.cells[i].blocks.empty())
+                continue;
+            const auto lines = block.layout();
+            if (!lines->lineCount())
+                continue;
+            const auto last = lines->lineAt(lines->lineCount() - 1);
+            rect.setBottom(rect.top() + last.y() + last.height() * highlightHeight);
+            painter.fillRect(rect, shade(map.cells[i].blocks.last(), light));
+        }
+    }
+    QTextEdit::paintEvent(event);
+}
 static QTextCharFormat cellFormat(const Cell &cell, const QMap<QString, QColor> &colors,
                                   bool light) {
     QTextCharFormat f;
     auto stack = cell.blocks + cell.tags;
     if (!stack.isEmpty()) {
         const auto background = colors.value(stack.last(), shade(stack.last(), light));
-        f.setBackground(background);
+        f.setBackground(highlightBrush(background));
         if (colors.contains(stack.last())) {
             const bool darkColor = qGray(background.rgb()) < 128;
             if (darkColor == light)
@@ -124,14 +161,6 @@ void RawEdit::showProjection(int anchor, int pos) {
     all.select(QTextCursor::Document);
     all.setCharFormat(QTextCharFormat());
     all.setBlockFormat(QTextBlockFormat());
-    for (auto block = document()->begin(); block.isValid(); block = block.next()) {
-        auto i = block.position();
-        if (i >= map.cells.size() || map.cells[i].blocks.empty())
-            continue;
-        QTextBlockFormat fmt;
-        fmt.setBackground(shade(map.cells[i].blocks.last(), light));
-        QTextCursor(block).mergeBlockFormat(fmt);
-    }
     decorate(0, map.text.size());
     document()->setLayoutEnabled(true);
     auto safe = [&](int at) {
