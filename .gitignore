@@ -4,6 +4,7 @@
 !/.gitignore
 !/AGENTS.md
 !/README.md
+!/LICENSE
 !/favicon.ico
 !/Cargo.toml
 !/Cargo.lock

@@ -15,6 +15,7 @@ cmake -E chdir "$work" cmake -E tar xzf "$1"
 export XDG_CONFIG_HOME="$work/config" XDG_RUNTIME_DIR="$work/runtime" QT_QPA_PLATFORM=offscreen
 mkdir -m 700 "$XDG_RUNTIME_DIR"
 cd "$work"
+test -s rustaaja/share/licenses/rustaaja/LICENSE
 ./rustaaja/start --new "Test Book" &
 pid=$!
 for i in $(seq 1 100); do

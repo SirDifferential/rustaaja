@@ -176,3 +176,9 @@ From the repository root, build all three formats of the illustrated example.
 ```
 
 The example writes `paperback.pdf`, `epub.epub` and `odt.odt` under `examples/wanderers-journal-2/build/`. Expect six `W0504` warnings for compact illustrations and one `W0503` for the ODT font. Leave off `--strict` for this demonstration. For a production print run, use an assigned ISBN, restore the 300 ppi minimum and supply high-resolution grayscale artwork.
+
+## License
+
+Rustaaja and its documentation are available under the [MIT License](LICENSE).
+
+The [Wanderer’s Journal 2 example novel and artwork](examples/wanderers-journal-2/README.md#attribution-and-license) are licensed under CC BY 4.0. The bundled [EB Garamond](examples/wanderers-journal-2/assets/fonts/OFL.txt) and [DejaVu](examples/example-novel/assets/fonts/LICENSE.txt) fonts retain their own licenses.

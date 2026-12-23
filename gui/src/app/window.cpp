@@ -68,7 +68,8 @@ QString newProjectFolder(QWidget *parent) {
     return dialog.exec() == QDialog::Accepted ? QDir(path->text()).path() : QString();
 }
 QString about() {
-    return QString("rustaaja %1\nBuild %2\n%3 · %4\n\nSoftware license unspecified.\n\nQt %5 · The "
+    return QString("rustaaja %1\nBuild %2\n%3 · %4\n\nMIT License\nCopyright (c) 2026 Jesse "
+                   "Kaukonen\n\nQt %5 · The "
                    "Qt Company and contributors\nLGPL v3, GPL or commercial terms.\n\ntoml++ · "
                    "Mark Gillard and contributors\nMIT license.")
         .arg(version, revision, QSysInfo::prettyProductName(), QSysInfo::currentCpuArchitecture(),

@@ -23,6 +23,7 @@ add_custom_target(bundle ALL
     COMMAND "${CMAKE_COMMAND}" -E chdir package "${CMAKE_COMMAND}" -E tar czf
             "${archive}"
             rustaaja/start rustaaja/bin/rustaaja rustaaja/bin/rustaaja-cli
+            rustaaja/share/licenses/rustaaja/LICENSE
             rustaaja/share/applications/rustaaja.desktop
             rustaaja/share/icons/hicolor/256x256/apps/rustaaja.png
     COMMAND "${CMAKE_COMMAND}" -E echo "Package: ${archive}"
