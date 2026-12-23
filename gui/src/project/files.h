@@ -33,6 +33,7 @@ class ProjectFiles {
     QString absolute;
     std::function<QString(QString)> beforeCommit;
     friend class FilePlan;
+    friend class Delivery;
     int parentOf(const QString &path) const;
 
   public:

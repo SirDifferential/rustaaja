@@ -5,6 +5,7 @@
 #include <QDropEvent>
 #include <QFutureWatcher>
 #include <QHeaderView>
+#include <QJsonObject>
 #include <QLabel>
 #include <QMimeData>
 #include <QScrollBar>
@@ -188,6 +189,8 @@ void Browser::populate(const Catalog &book, const QString &parent, QStandardItem
             font.setBold(true);
             row->setFont(font);
         }
+        row->setData(row->data(Qt::ForegroundRole), OriginalInk);
+        row->setData(row->toolTip(), OriginalTip);
         item->appendRow(row);
         items.insert(path, row);
         populate(book, path, row);
@@ -504,5 +507,50 @@ bool Browser::reveal(const QString &path) {
     tree->scrollTo(index);
     open(index);
     return preview->source->filename() == path;
+}
+} // namespace rustaaja
+
+namespace rustaaja {
+void Browser::diagnostics(const QList<QJsonObject> &events, bool validated) {
+    QMap<QString, State> states;
+    QMap<QString, QStringList> messages;
+    for (auto i = lastRegistered.cbegin(); i != lastRegistered.cend(); ++i)
+        if (i->active && i->scene)
+            states[i.key()] = validated ? Passed : Unknown;
+    for (const auto &event : events) {
+        if (event["event"] != "diagnostic")
+            continue;
+        auto path = event["file"].toString();
+        if (!items.contains(path))
+            continue;
+        messages[path] << event["code"].toString() + " · " + event["message"].toString();
+        if (!lastRegistered.value(path).active)
+            continue;
+        if (event["severity"] == "error")
+            states[path] = Error;
+        if (event["severity"] == "warning" && states.value(path) != Error)
+            states[path] = Warning;
+    }
+    const auto direct = states;
+    for (auto i = direct.cbegin(); i != direct.cend(); ++i)
+        for (auto parent = parentPath(i.key()); !parent.isEmpty(); parent = parentPath(parent))
+            states[parent] = qMax(states.value(parent), i.value());
+    Theme theme;
+    for (auto i = items.cbegin(); i != items.cend(); ++i) {
+        auto row = i.value();
+        auto state = states.value(i.key());
+        row->setData(int(state), Diagnostic);
+        row->setData(row->data(OriginalInk), Qt::ForegroundRole);
+        if (state == Error || state == Warning || state == Passed)
+            row->setForeground(state == Error     ? theme.error
+                               : state == Warning ? theme.warning
+                                                  : theme.success);
+        auto tip = row->data(OriginalTip).toString();
+        if (state == Passed)
+            tip += "\nValidated";
+        if (messages.contains(i.key()))
+            tip += "\n" + messages.value(i.key()).join("\n").toHtmlEscaped();
+        row->setToolTip(tip);
+    }
 }
 } // namespace rustaaja

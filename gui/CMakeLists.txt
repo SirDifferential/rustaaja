@@ -40,6 +40,7 @@ add_library(rustaaja_shell STATIC
     src/project/projection.cpp src/project/projection.h
     src/project/search.h src/project/search.cpp
     src/project/styles.cpp src/project/styles.h
+    src/project/delivery.cpp src/project/delivery.h
     src/project/art.cpp src/project/art.h src/app/tools.cpp src/app/printview.h src/app/printview.cpp
     src/project/documents.h src/project/documents.cpp src/project/time.cpp
     src/app/rawedit.h src/app/rawedit.cpp
@@ -48,6 +49,7 @@ add_library(rustaaja_shell STATIC
     src/app/browser.h src/app/browser.cpp src/app/preview.h src/app/preview.cpp
     src/app/actions.cpp
     src/app/find.h src/app/find.cpp
+    src/app/build.cpp src/app/build.h
     src/app/settings.h src/app/settings.cpp src/app/options.cpp
     src/app/session.h src/app/session.cpp src/app/window.h src/app/window.cpp src/app/workspace.cpp)
 target_include_directories(rustaaja_shell PUBLIC "${CMAKE_CURRENT_BINARY_DIR}/generated")
@@ -106,6 +108,12 @@ if(BUILD_TESTING)
     target_compile_definitions(tools-test PRIVATE REAL_CLI="${RUSTAAJA_CLI}" EXAMPLES="${CMAKE_CURRENT_SOURCE_DIR}/../examples")
     add_test(NAME tools COMMAND tools-test)
     set_tests_properties(tools PROPERTIES TIMEOUT 60)
+    add_executable(build-test tests/build.cpp)
+    target_link_libraries(build-test PRIVATE rustaaja_shell Qt6::Test)
+    target_compile_definitions(build-test PRIVATE REAL_CLI="${RUSTAAJA_CLI}" FAKE_CLI="$<TARGET_FILE:fake-cli>")
+    add_dependencies(build-test fake-cli)
+    add_test(NAME build COMMAND build-test)
+    set_tests_properties(build PROPERTIES TIMEOUT 90)
     add_test(NAME version COMMAND rustaaja --version)
     set_tests_properties(version PROPERTIES PASS_REGULAR_EXPRESSION "rustaaja ${PROJECT_VERSION} .${RUSTAAJA_REVISION}." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()

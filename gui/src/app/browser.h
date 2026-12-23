@@ -25,7 +25,17 @@ class Browser : public QWidget {
     void open(const QModelIndex &index);
 
   public:
-    enum Role { Path = Qt::UserRole + 1, Status, Heading, Kind };
+    enum Role {
+        Path = Qt::UserRole + 1,
+        Status,
+        Heading,
+        Kind,
+        Diagnostic,
+        OriginalInk,
+        OriginalTip
+    };
+    enum State { Inactive, Passed, Unknown, Warning, Error };
+    void diagnostics(const QList<QJsonObject> &events, bool validated);
     Preview *preview;
     Documents documents;
     ProjectTime clock;

@@ -1,6 +1,6 @@
 # rustaaja GUI
 
-The Linux desktop executable `rustaaja` opens each book in its own process. You can create a project, organize chapters and scenes, write in formatted or raw mode, edit notes and configuration, and view artwork. **Changes save automatically**, including when you close the window. Use a copy of the example book if you want to experiment. The [editor experiment](#try-the-editor-experiment) runs separately.
+The Linux desktop executable `rustaaja` opens each book in its own process. You can create a project, organize chapters and scenes, write in formatted or raw mode, edit notes and configuration, view artwork and export EPUB, ODT or PDF. **Changes save automatically**, including when you close the window. Use a copy of the example book if you want to experiment. The [editor experiment](#try-the-editor-experiment) runs separately.
 
 ## Build and run
 
@@ -96,9 +96,23 @@ To reverse the last project-wide Replace all, open **Ctrl+H** and click **Undo p
 
 The button needs the original undo entries and unchanged files on disk. A structural change clears the batch. Replacements and their reversal follow normal autosave rules.
 
+## Validate and build
+
+Open **File → Build** and choose a format and a matching profile from `export-profiles/`. Install the [export dependencies](../README.md#export-dependencies) for that format. **Validate** checks the entire active project against the selected profile. **Validate all profiles** broadens that check. **Strict** makes warnings stop validation or publication.
+
+- Leave every scene checked for a full book with the profile’s front matter and back matter.
+- Uncheck a part, chapter or scene to make a partial copy. Use **Partial even when all scenes are selected** for a narrative-only copy of the whole book. Partial builds keep chapter numbering and omit part headings, front matter, visible contents, back matter and cover. EPUB retains navigation.
+- Only enabled narrative scenes appear. Each selected scene counts once. An incomplete word total means at least one source could not be counted. Selection is temporary and leaves the manuscript structure unchanged. An error in any active scene can block even a partial build.
+
+Choose **Build…** and select a filename with the corresponding extension outside the project inputs and `build/`. Validation and building save pending edits first. If the structure changed, review the refreshed list and try again. Editing pauses while the compiler runs. **Cancel** stops the job. See **Log** for arguments, phases and compiler messages.
+
+Double-click a diagnostic to open its source. Hidden markup opens in raw mode. In the project tree, red indicates an error and yellow a warning. Only successful whole-project validation marks clean active scenes green. Unchecked or stale results remain neutral. Editing inputs or changing validation options invalidates the previous result.
+
+The compiler keeps its own output under `build/`. The GUI copies the verified artifact to the chosen destination. If copying fails, **Retry copy…** lets you choose another location while the original result is current. **Open saved copy** launches the system application for the file. Edit the saved ODT copy and leave the compiler’s output alone.
+
 ## Test
 
-The real compiler test creates a temporary project and exports an ODT. Install `zip`, `unzip`, `xmllint` and the [ODT schemas](../README.md#odt-schemas) and set `ODF_SCHEMA_DIR` before running
+The compiler tests use temporary projects and export ODT and EPUB files. Install the [ODT and EPUB dependencies](../README.md#export-dependencies), including EPUBCheck, and set `ODF_SCHEMA_DIR` before running
 
 ```sh
 ctest --test-dir target/gui --output-on-failure

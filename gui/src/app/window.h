@@ -13,7 +13,12 @@ namespace rustaaja {
 struct Mutation;
 class Browser;
 class PrintView;
+class BuildDialog;
 class Window : public QMainWindow {
+    friend class BuildDialog;
+    BuildDialog *buildDialog = nullptr;
+    QAction *buildAction;
+    bool compiling = false;
     Session session;
     Settings settings;
     QString overrideCli, root, pending;

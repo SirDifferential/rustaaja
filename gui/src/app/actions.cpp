@@ -177,7 +177,7 @@ void Window::attachStructure() {
     browser->onMove = [this](Mutation m) { mutate(m); };
 }
 void Window::mutate(Mutation m) {
-    if (!browser || syncing)
+    if (!browser || syncing || compiling)
         return;
     auto first = m.paths.value(0);
     auto op = m.action;

@@ -18,7 +18,7 @@ Start only task 00; each gate requires acceptance before next stage. Additive GU
 | [07](../../tasks/gui/07_SEMANTIC_EDITOR.md) | [Semantic editing and word counts](implementation/07-semantic.md) | 01, 06 |
 | [08](../../tasks/gui/08_SEARCH.md) | [Find and replace](implementation/08-search.md) | 07 |
 | [09](../../tasks/gui/09_STYLES_PREVIEW.md) | [Styles, images and print preview](implementation/09-author-tools.md) | 08 |
-| [10](../../tasks/gui/10_BUILD.md) | Build and diagnostics | 09, CLI amendments |
+| [10](../../tasks/gui/10_BUILD.md) | [Build and diagnostics](implementation/10-build.md) | 09, CLI amendments |
 | [11](../../tasks/gui/11_INTEGRATION.md) | Stats/real CLI/safety/Wayland performance | 10 |
 | [12](../../tasks/gui/12_RELEASE.md) | Linux release and acceptance | 11 |
 

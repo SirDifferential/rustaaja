@@ -1,4 +1,5 @@
 #include "app/browser.h"
+#include "app/build.h"
 #include "app/find.h"
 #include "app/window.h"
 #include <QApplication>
@@ -190,7 +191,7 @@ void Window::saveTime() {
     updateTime();
 }
 bool Window::sync(bool saving, bool closing) {
-    if (!browser || syncing)
+    if (!browser || syncing || compiling)
         return false;
     QScopedValueRollback guard(syncing, true);
     auto editor = browser->preview->source;
@@ -212,7 +213,7 @@ bool Window::sync(bool saving, bool closing) {
         browser->reload();
     if (changed || !report.saved.isEmpty() || !report.reloaded.isEmpty()) {
         watch();
-        if (!closing && client) {
+        if (!closing && client && !(buildDialog && buildDialog->isVisible())) {
             if (client->busy()) {
                 recheck = true;
                 client->invalidate();

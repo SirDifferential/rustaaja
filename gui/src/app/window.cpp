@@ -1,5 +1,6 @@
 #include "app/window.h"
 #include "app/browser.h"
+#include "app/build.h"
 #include "version.h"
 #include <QApplication>
 #include <QCloseEvent>
@@ -82,6 +83,14 @@ Window::Window(QString cli) : overrideCli(cli) {
     history = file->addMenu("&Recent projects");
     file->addSeparator();
     setupEditor(file);
+    buildAction = file->addAction("&Build…", this, [this] {
+        if (!browser)
+            return;
+        if (!buildDialog)
+            buildDialog = new BuildDialog(*this);
+        buildDialog->present();
+    });
+    buildAction->setEnabled(false);
     setupStructure();
     preferences = file->addAction("O&ptions…", QKeySequence("Ctrl+,"), this, [this] {
         if (options(this, settings))
@@ -295,6 +304,7 @@ void Window::enter(QString path) {
     browser->layout()->addWidget(detail);
     browser->layout()->addWidget(check);
     startEditor();
+    buildAction->setEnabled(true);
     attachStructure();
     authorTools();
     browser->show();
@@ -368,6 +378,10 @@ void Window::finished(const Result &result) {
     detail->setToolTip(detail->text().toHtmlEscaped());
 }
 void Window::closeEvent(QCloseEvent *event) {
+    if (compiling) {
+        event->ignore();
+        return;
+    }
     if (!pending.isEmpty()) {
         notice("Wait for project creation to finish or cancel it before closing.");
         event->ignore();

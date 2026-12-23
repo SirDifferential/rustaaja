@@ -45,4 +45,4 @@ Tests exercised the dialogs, clickable disabled references, stale revisions, inj
 
 Real desktop file chooser interaction and mixed physical displays remain unverified. No compiler or export format changed. Rust and full publishing suites were outside this GUI milestone.
 
-Await acceptance before [GUI-10](../../../tasks/gui/10_BUILD.md).
+The author accepted GUI-09 and the Enter-key fix and approved [GUI-10](../../../tasks/gui/10_BUILD.md).
