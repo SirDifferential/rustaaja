@@ -388,6 +388,37 @@ class SemanticTest : public QObject {
         QTest::keyClick(&split.e, Qt::Key_Return);
         QCOMPARE(split.b->bytes, "[voice]a[/voice]\n\n[voice]b[/voice]");
     }
+    void paragraphEnter_data() {
+        QTest::addColumn<bool>("raw");
+        QTest::addColumn<QByteArray>("nl");
+        QTest::newRow("formatted LF") << false << QByteArray("\n");
+        QTest::newRow("formatted CRLF") << false << QByteArray("\r\n");
+        QTest::newRow("raw LF") << true << QByteArray("\n");
+        QTest::newRow("raw CRLF") << true << QByteArray("\r\n");
+    }
+    void paragraphEnter() {
+        QFETCH(bool, raw);
+        QFETCH(QByteArray, nl);
+        Fixture f("First" + nl + nl + "Next");
+        auto &e = f.e;
+        if (raw)
+            QVERIFY(e.mode(false));
+        QTest::keyClick(&e, Qt::Key_End);
+        QCOMPARE(e.textCursor().position(), 5);
+        QTest::keyClick(&e, Qt::Key_Return);
+        QCOMPARE(f.b->bytes, "First" + nl + nl + nl + "Next");
+        QCOMPARE(e.textCursor().position(), 6);
+        QCOMPARE(e.textCursor().blockNumber(), 1);
+        QTest::keyClick(&e, Qt::Key_Enter);
+        QCOMPARE(e.textCursor().position(), 7);
+        e.remember();
+        e.bind(&f.docs, scene, false);
+        QCOMPARE(e.textCursor().position(), 7);
+        QTest::keyClicks(&e, "X");
+        QCOMPARE(f.b->bytes, "First" + nl + nl + "X" + nl + nl + "Next");
+        e.history(false);
+        QCOMPARE(e.textCursor().position(), 7);
+    }
     void typing() {
         Fixture f("Start");
         auto &e = f.e;

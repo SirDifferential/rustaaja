@@ -279,6 +279,10 @@ bool Projection::boundary(int p) const {
         return false;
     int start = text.lastIndexOf('\n', p - 1) + 1;
     int end = text.indexOf('\n', p);
+    // Qt reports no grapheme boundaries for an empty line, but the caret
+    // between its two surrounding newlines is a valid insertion point.
+    if (start == end)
+        return true;
     QTextBoundaryFinder finder(QTextBoundaryFinder::Grapheme,
                                QStringView(text).mid(start, end < 0 ? -1 : end - start));
     finder.setPosition(p - start);
