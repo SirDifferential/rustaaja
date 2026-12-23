@@ -11,7 +11,7 @@ use crate::{
 use crate::{stage, xml::escape};
 use std::{collections::BTreeMap, fmt::Write};
 pub(crate) use verify::verify;
-use xhtml::{Renderer, page, plate};
+use xhtml::{Renderer, page};
 
 const CONTAINER: &str = r#"<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="EPUB/package.opf" media-type="application/oebps-package+xml"/></rootfiles></container>"#;
 
@@ -159,10 +159,7 @@ impl Package {
         };
         for front in &doc.front {
             let body = match front {
-                Front::Cover(path) => {
-                    renderer.classes.plate = true;
-                    plate(&assets[path], &b.title)
-                }
+                Front::Cover(path) => renderer.plate(&assets[path], &b.title, "100%"),
                 Front::HalfTitle => title.clone(),
                 Front::Title => format!(
                     "{title}{}{}{}",

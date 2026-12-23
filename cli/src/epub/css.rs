@@ -125,7 +125,9 @@ impl Classes {
             css.push_str("img { max-width: 100%; height: auto; }\n");
         }
         if self.plate {
-            css.push_str(".plate { margin: 0; text-align: center; }\n.plate img { max-height: 100vh; object-fit: contain; }\n");
+            css.push_str("body.artwork { margin: 0; padding: 0; text-indent: 0; }\n");
+            css.push_str(".plate { display: flex; height: 100vh; align-items: center; justify-content: center; }\n");
+            css.push_str(".plate img { display: block; margin: auto; max-height: 100vh; object-fit: contain; }\n");
         }
         for (width, i) in &self.widths {
             writeln!(css, ".w{i} {{ width: {width}; }}").unwrap()

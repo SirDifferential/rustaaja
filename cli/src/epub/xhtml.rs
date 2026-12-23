@@ -10,17 +10,17 @@ use crate::{
 };
 use std::{collections::BTreeMap, fmt::Write, rc::Rc};
 
-pub(super) fn page(lang: &str, title: &str, content: &str) -> String {
-    format!(
-        r#"<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="{lang}" lang="{lang}"><head><title>{}</title><link rel="stylesheet" type="text/css" href="style.css"/></head><body>{content}</body></html>"#,
-        escape(title)
-    )
-}
+const PLATE_START: &str = r#"<div class="plate">"#;
 
-pub(super) fn plate(url: &str, alt: &str) -> String {
+pub(super) fn page(lang: &str, title: &str, content: &str) -> String {
+    let body_class = if content.starts_with(PLATE_START) {
+        r#" class="artwork""#
+    } else {
+        ""
+    };
     format!(
-        r#"<div class="plate"><img src="{url}" alt="{}"/></div>"#,
-        escape(alt)
+        r#"<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="{lang}" lang="{lang}"><head><title>{}</title><link rel="stylesheet" type="text/css" href="style.css"/></head><body{body_class}>{content}</body></html>"#,
+        escape(title)
     )
 }
 
@@ -69,6 +69,20 @@ pub(super) struct Renderer<'a> {
 }
 
 impl Renderer<'_> {
+    fn width_class(&mut self, width: &str) -> usize {
+        let next = self.classes.widths.len();
+        *self.classes.widths.entry(width.to_owned()).or_insert(next)
+    }
+
+    pub(super) fn plate(&mut self, url: &str, alt: &str, width: &str) -> String {
+        self.classes.plate = true;
+        let i = self.width_class(width);
+        format!(
+            r#"{PLATE_START}<img class="w{i}" src="{url}" alt="{}"/></div>"#,
+            escape(alt)
+        )
+    }
+
     fn block(&mut self, block: &Block) -> String {
         match &block.content {
             Content::Paragraph(runs) => {
@@ -111,22 +125,10 @@ impl Renderer<'_> {
             Content::Image(img) => {
                 let url = &self.assets[&img.src];
                 match &img.layout {
-                    Layout::FullPage { .. } => {
-                        self.classes.plate = true;
-                        plate(url, &img.alt)
-                    }
-                    Layout::FullPageFit { width } => {
-                        self.classes.plate = true;
-                        let next = self.classes.widths.len();
-                        let i = self.classes.widths.entry(width.clone()).or_insert(next);
-                        format!(
-                            r#"<div class="plate"><img class="w{i}" src="{url}" alt="{}"/></div>"#,
-                            escape(&img.alt)
-                        )
-                    }
+                    Layout::FullPage { .. } => self.plate(url, &img.alt, "100%"),
+                    Layout::FullPageFit { width } => self.plate(url, &img.alt, width),
                     Layout::Inline { width, caption } => {
-                        let next = self.classes.widths.len();
-                        let i = self.classes.widths.entry(width.clone()).or_insert(next);
+                        let i = self.width_class(width);
                         let caption = caption
                             .as_ref()
                             .map(|s| format!("<figcaption>{}</figcaption>", escape(s)))
@@ -182,7 +184,7 @@ impl Renderer<'_> {
                 let markup = self.block(block);
                 let art = block.content.is_plate();
                 // Keep the preceding divider with prose, outside any styled block.
-                if block.content.is_fitted_plate() && separator.is_some() {
+                if art && !body.is_empty() && separator.is_some() {
                     body.push_str(&"</div>".repeat(active.len()));
                     active.clear();
                     body.push_str(&self.separator(separator.take()));

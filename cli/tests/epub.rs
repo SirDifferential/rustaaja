@@ -252,8 +252,17 @@ Final words."#,
     assert_eq!(p.len(), 4);
     assert!(p[0].contains("Chapter Twenty-One</h1>"));
     assert!(p[1].contains("First &amp; last") && p[2].contains("Second"));
-    assert!(p[2].contains(r#"<div class="plate"><img class="w0""#));
-    assert!(read(&file, "style.css").contains(".w0 { width: 70%; }"));
+    assert!(p[1].contains(r#"<body class="artwork"><div class="plate"><img class="w0""#));
+    assert!(p[2].contains(r#"<body class="artwork"><div class="plate"><img class="w1""#));
+    assert!(!p[3].contains("artwork"));
+    let css = read(&file, "style.css");
+    assert!(css.contains(".w0 { width: 100%; }"));
+    assert!(css.contains(".w1 { width: 70%; }"));
+    assert!(css.contains("body.artwork { margin: 0; padding: 0;"));
+    assert!(css.contains(
+        ".plate { display: flex; height: 100vh; align-items: center; justify-content: center;"
+    ));
+    assert!(css.contains("max-height: 100vh; object-fit: contain;"));
     assert!(p[3].contains("<p>Final words.</p>"));
     assert_eq!(p.join("").matches("<h1").count(), 1);
     assert_eq!(read(&file, "nav.xhtml").matches("<a href=").count(), 1);
