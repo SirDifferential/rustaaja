@@ -22,6 +22,7 @@ class RawEdit : public QTextEdit {
     Projection map;
     quint64 generation = 0;
     bool formatted = false;
+    bool light = false;
     QString pending, continuation;
     Buffer *buffer() const { return store ? store->find(path) : nullptr; }
     void decorate(int from, int to);
@@ -52,6 +53,7 @@ class RawEdit : public QTextEdit {
 
   public:
     RawEdit();
+    void setLight(bool enabled);
     void remember();
     bool isProse() const { return buffer() && buffer()->manuscript; }
     Registry registry() const { return buffer() ? buffer()->registry : Registry{}; }

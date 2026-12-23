@@ -9,6 +9,20 @@ The project directory is the source of truth. A CLI invocation reads it into mem
 - [Linux build instructions](../README.md#build-and-run-on-linux) cover packaging and resetting the build. The [root CMake project](../CMakeLists.txt) lets Cargo track the CLI inputs and CMake track the GUI. A separate Cargo target directory keeps the combined build disposable. The archive includes the launch script, binaries, desktop assets and [MIT license](../LICENSE). The launcher uses absolute paths derived from its own location and preserves the caller’s working directory.
 - [Export checks](../cmake/Exports.cmake) report build-host tools at configuration time. Keep their version floors aligned with [CLI checks](../cli/src/versions.rs). A deployment host can have different tools. The CLI validates the selected project, profiles and generated files at export time.
 
+## Release versioning
+
+Every Rustaaja release must follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) and use the same `MAJOR.MINOR.PATCH` version for the GUI and CLI. Once published, a release is immutable. Publish corrections under a new version.
+
+During initial development (`0.y.z`), public interfaces may change. Document breaking changes in the release notes. Starting with `1.0.0`, choose the highest applicable increment.
+
+| Change | Increment |
+| --- | --- |
+| Incompatible change to a public interface | Major |
+| Backward-compatible feature or deprecation | Minor |
+| Backward-compatible bug fix | Patch |
+
+Public interfaces include the documented CLI commands, options and exit codes, NDJSON messages, project files and manuscript markup. The project schema and NDJSON protocol have separate version numbers. A software release does not automatically change either number.
+
 ## Client boundary
 
 The [desktop client](../gui/README.md) isolates Qt process control, Linux process groups and NDJSON decoding in separate modules. Each operation owns its parser, timers and output buffers. This keeps callbacks from an obsolete job out of later results. The GUI uses the system toml++ 3.4 parser for read access to TOML source locations and typed values. The [foundation tests](archive/gui/implementation/02-foundation.md) exercise it on the starter manifest. Rewriting entire tables could discard comments and formatting, so future edits must preserve the original source.

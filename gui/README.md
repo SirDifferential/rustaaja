@@ -1,4 +1,4 @@
-# rustaaja GUI
+# Rustaaja GUI
 
 The Linux desktop executable `rustaaja` opens each book in its own process. You can create a project, organize chapters and scenes, write in formatted or raw mode, edit other files and configuration, view artwork and export EPUB, ODT or PDF. **Changes save automatically**, including when you close the window. Use a copy of the example book if you want to experiment. The [editor experiment](#try-the-editor-experiment) runs separately.
 
@@ -17,7 +17,7 @@ cmake --build target/gui -j 3
 ./target/gui/rustaaja --cli "$PWD/target/debug/rustaaja-cli" examples/wanderers-journal-2
 ```
 
-Omit the project argument to choose a folder in the window. The optional `--cli` absolute path overrides the compiler location in **File → Options** for this session. With neither set, rustaaja looks beside its own executable and then on PATH.
+Omit the project argument to choose a folder in the window. The optional `--cli` absolute path overrides the compiler location in **File → Options** for this session. With neither set, Rustaaja looks beside its own executable and then on PATH.
 
 On KDE Wayland, the build places a local desktop entry and icon beside the executable so the taskbar can display the logo when you run directly from the build directory.
 
@@ -27,8 +27,8 @@ To install the GUI, desktop launcher and icon for your account, run `cmake --ins
 
 - **New project** (`Ctrl+N`) lets you type a path or use **Browse** to pick a parent folder and append a new name. Press **Create** to create the folder and initialize the book. The parent must exist. The new book opens with the cursor in its first scene, ready to type. You can also select an existing empty folder or pass `--new DIRECTORY` at startup.
 - **Open project** (`Ctrl+O`) accepts a folder containing `book.toml` and `structure.toml`. Double-click a recent book or choose it from **File → Recent projects**. Clearing the list leaves your books in place.
-- Opening a second book starts a separate window and process. If the same book is already open, rustaaja requests activation. Your compositor may require you to switch windows yourself. **Quit** closes only the current window.
-- **Options** (`Ctrl+,`) lets you preview green or amber prose on black, choose a typeface and adjust size, margins, wrapping and justification. Sitka Text is preferred if installed. You can also change the autosave interval and undo limits. Display preferences never change export profiles.
+- Opening a second book starts a separate window and process. If the same book is already open, Rustaaja requests activation. Your compositor may require you to switch windows yourself. **Quit** closes only the current window.
+- **File → Options → Editor → Theme** (`Ctrl+,` opens Options) offers **Green on black** (default), **Amber on black**, **Light** and **Dark**. Light uses a warm off-white page. Dark pairs a black page with near-black panels and soft gray text. The sample previews your choice. You can also adjust the typeface, size, margins, wrapping and justification. Sitka Text is preferred if installed. You can also change the autosave interval and undo limits. Display preferences never change export profiles.
 
 See the [GUI-03 report](../architecture/archive/gui/implementation/03-windows.md) for settings storage and desktop checks.
 
@@ -36,7 +36,7 @@ See the [GUI-03 report](../architecture/archive/gui/implementation/03-windows.md
 
 Parts, chapters and scenes initially use their folder or filename as the visual name. The tree can show the same visual name more than once. Custom names are stored by project-relative path in `.rustaaja-gui/names.toml`. Include that file when copying the book to keep the labels and saved registration settings. Active parts appear in amber, chapters in blue and scenes in the normal text color. Hover for the role, published heading, project-relative path and status. Enabled chapters use the CLI’s profile-independent numbering. Disabled and unregistered items stay visible. Additional files follow the registered ones in each manuscript folder.
 
-Click a file or press Enter to view it. Use Ctrl+click to select individual items or Shift+click for a range without switching the file on display. The window remembers the open file, selection and expanded folders locally. The window watches for external changes. **Check again** retries the disk and compiler checks.
+Click a file or press Enter to view it. Use Ctrl+click to select individual items or Shift+click for a range without switching the file on display. The window remembers the open file, selection and expanded folders locally. The window watches for external changes. Choose **Project → Refresh project** to check for external edits and rerun the compiler’s tree check. While the check runs, the menu item changes to **Cancel project check**.
 
 Assets stay read-only. PNG and JPEG images fit the available area. Unsupported files show their path, size and an explanation. If a configuration file is broken, open it in the tree to inspect the raw source. A missing compiler or failed check still allows local browsing. See the [GUI-04 report](../architecture/archive/gui/implementation/04-browser.md) for safety limits and verification.
 
@@ -67,7 +67,7 @@ Registered scenes and the dedication open in **formatted mode**. The colours sho
 
 - Use the buttons beside **Style** on the left of the formatting toolbar for the starter styles available in your project. Hover over a button for its tag name. The **Style** menu includes every registered style, including custom ones. Inline styles work on selected text or the next typing at the cursor. Paragraph styles expand to whole paragraphs. Applying the same style to fully styled text removes it. **Ctrl+I** and **Ctrl+B** use `emphasis` and `strong` if defined as inline styles.
 - **Show source** reveals the exact markup. **Show formatted** returns to the prose view. If the editor cannot safely interpret a scene, it opens the source with a reason. Correct the source and retry. Files in **Other files**, configuration and unregistered files stay in source mode.
-- In formatted mode, typing or pasting `[voice]` produces literal brackets. Copying formatted text within rustaaja also carries its style information. If a destination lacks a style or referenced image, you can paste the available plain text instead. Images are never copied between projects automatically. In raw mode you can type or paste actual markup.
+- In formatted mode, typing or pasting `[voice]` produces literal brackets. Copying formatted text within Rustaaja also carries its style information. If a destination lacks a style or referenced image, you can paste the available plain text instead. Images are never copied between projects automatically. In raw mode you can type or paste actual markup.
 - Images and page breaks appear as labelled markers. Select a marker and press Delete to remove it, or use **Style → Directive properties** to edit the single directive. **Style → Insert page break** adds a break. Use raw mode for changes across incompatible block boundaries.
 - **Ctrl+G** jumps to a source line. A hidden delimiter maps to nearby visible prose. Home and End follow wrapped lines. Ctrl+Up and Ctrl+Down move between actual lines. Hold Shift to extend the selection.
 

@@ -11,6 +11,7 @@ int main(int argc, char **argv) {
     QApplication app(argc, argv);
     app.setOrganizationName("rustaaja");
     app.setApplicationName("rustaaja");
+    app.setApplicationDisplayName("Rustaaja");
     // KWin also accepts the absolute path stem of a build-local desktop entry.
     const auto localEntry = app.applicationDirPath() + "/rustaaja";
     const auto desktops = qEnvironmentVariable("XDG_CURRENT_DESKTOP").split(':');
@@ -22,7 +23,7 @@ int main(int argc, char **argv) {
     app.setWindowIcon(QIcon(":/favicon.ico"));
     app.setApplicationVersion(QString("%1 (%2)").arg(version, revision));
     QCommandLineParser parser;
-    parser.setApplicationDescription("Open a rustaaja project in a separate window.");
+    parser.setApplicationDescription("Open a Rustaaja project in a separate window.");
     parser.addHelpOption();
     parser.addVersionOption();
     parser.addOption({"cli", "Absolute path to rustaaja-cli for this session.", "path"});

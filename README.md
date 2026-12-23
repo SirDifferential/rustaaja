@@ -177,6 +177,10 @@ From the repository root, build all three formats of the illustrated example.
 
 The example writes `paperback.pdf`, `epub.epub` and `odt.odt` under `examples/wanderers-journal-2/build/`. Expect six `W0504` warnings for compact illustrations and one `W0503` for the ODT font. Leave off `--strict` for this demonstration. For a production print run, use an assigned ISBN, restore the 300 ppi minimum and supply high-resolution grayscale artwork.
 
+## Versioning
+
+Rustaaja releases must follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). The GUI and CLI share one [release version](architecture/README.md#release-versioning).
+
 ## License
 
 Rustaaja and its documentation are available under the [MIT License](LICENSE).

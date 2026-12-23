@@ -22,6 +22,8 @@ class Browser : public QWidget {
     QLabel *selectedWords;
     QMap<QString, QPair<Entry, int>> cached;
     bool counting = false;
+    Theme theme;
+    void colorRow(QStandardItem *row) const;
     void populate(const Catalog &book, const QString &parent, QStandardItem *item);
     void open(const QModelIndex &index);
 
@@ -34,10 +36,11 @@ class Browser : public QWidget {
         Kind,
         HasProperties,
         Diagnostic,
-        OriginalInk,
+        IsScene,
         OriginalTip
     };
     enum State { Inactive, Passed, Unknown, Warning, Error };
+    void applyTheme(const Theme &value);
     void diagnostics(const QList<QJsonObject> &events, bool validated);
     Preview *preview;
     Documents documents;

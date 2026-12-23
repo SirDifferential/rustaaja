@@ -12,10 +12,10 @@
 namespace rustaaja {
 namespace {
 QVariantMap values(const Settings &s) {
-    return {{"cli", s.cli},       {"family", s.family},     {"size", s.size},
-            {"gutter", s.gutter}, {"autosave", s.autosave}, {"undo", s.undo},
-            {"budget", s.budget}, {"justify", s.justify},   {"wrap", s.wrap},
-            {"amber", s.amber}};
+    return {{"cli", s.cli},           {"family", s.family},     {"size", s.size},
+            {"gutter", s.gutter},     {"autosave", s.autosave}, {"undo", s.undo},
+            {"budget", s.budget},     {"justify", s.justify},   {"wrap", s.wrap},
+            {"scheme", int(s.scheme)}};
 }
 // A list update must see the latest disk contents inside the lock. Avoid
 // QSettings' per-process cache and unrelated preference writes for this list.
@@ -98,7 +98,16 @@ Settings Settings::load(QString &warning) {
     number("budget", s.budget, 1, 8192);
     flag("wrap", s.wrap);
     flag("justify", s.justify);
-    flag("amber", s.amber);
+    if (store.contains("scheme")) {
+        int scheme = int(s.scheme);
+        number("scheme", scheme, int(Scheme::Green), int(Scheme::Dark));
+        s.scheme = Scheme(scheme);
+    } else {
+        bool amber = false;
+        flag("amber", amber);
+        if (amber)
+            s.scheme = Scheme::Amber;
+    }
     auto family = store.value("family", s.family).toString();
     if (!family.trimmed().isEmpty())
         s.family = family;
@@ -134,10 +143,49 @@ QFont Settings::font() const {
 }
 Theme Settings::theme() const {
     Theme t;
-    if (amber) {
+    t.scheme = scheme;
+    if (scheme == Scheme::Amber) {
         t.ink = QColor("#e6bc82");
         t.selected = QColor("#ffebcf");
         t.selection = QColor("#634723");
+    } else if (scheme == Scheme::Light) {
+        t.page = "#faf7ef";
+        t.ink = "#292f31";
+        t.selection = "#345f75";
+        t.selected = "#f6f7fa";
+        t.window = "#edeae2";
+        t.text = "#252c30";
+        t.base = "#f7f5ef";
+        t.alternate = "#e5e3db";
+        t.button = "#e4e3da";
+        t.control = "#e3e3da";
+        t.border = "#bbc6c5";
+        t.hover = "#cedddd";
+        t.muted = "#495658";
+        t.primaryText = "#faf7ef";
+        t.focus = "#246185";
+        t.divider = "#c8cec9";
+        t.part = "#8b4617";
+        t.chapter = "#225b86";
+        t.dim = t.stale = "#60686a";
+        t.error = "#a12534";
+        t.warning = "#805300";
+        t.success = "#206839";
+    } else if (scheme == Scheme::Dark) {
+        t.ink = "#c4c9d2";
+        t.selected = "#eef1fa";
+        t.selection = "#36496c";
+        t.window = "#08090b";
+        t.text = "#c7cbd4";
+        t.base = "#030405";
+        t.alternate = "#111318";
+        t.button = "#14171c";
+        t.control = "#15181d";
+        t.border = "#343942";
+        t.hover = "#242934";
+        t.muted = "#9ca4b0";
+        t.primaryText = "#08090b";
+        t.divider = "#20242a";
     }
     return t;
 }
@@ -145,12 +193,12 @@ void Theme::apply() const {
     QPalette p;
     for (auto role :
          {QPalette::WindowText, QPalette::Text, QPalette::ButtonText, QPalette::ToolTipText})
-        p.setColor(role, QColor("#d4dfd8"));
-    p.setColor(QPalette::Window, QColor("#151b19"));
-    p.setColor(QPalette::Base, QColor("#0d1210"));
-    p.setColor(QPalette::AlternateBase, QColor("#1a231e"));
-    p.setColor(QPalette::Button, QColor("#23302b"));
-    p.setColor(QPalette::ToolTipBase, QColor("#23302b"));
+        p.setColor(role, text);
+    p.setColor(QPalette::Window, window);
+    p.setColor(QPalette::Base, base);
+    p.setColor(QPalette::AlternateBase, alternate);
+    p.setColor(QPalette::Button, button);
+    p.setColor(QPalette::ToolTipBase, button);
     p.setColor(QPalette::Highlight, selection);
     p.setColor(QPalette::HighlightedText, selected);
     p.setColor(QPalette::Link, ink);
@@ -158,26 +206,40 @@ void Theme::apply() const {
     for (auto role : {QPalette::WindowText, QPalette::Text, QPalette::ButtonText})
         p.setColor(QPalette::Disabled, role, stale);
     qApp->setPalette(p);
-    qApp->setStyleSheet(QString(R"(
-        QMainWindow, QDialog, QMenuBar, QStatusBar, #rail { background:#151b19; }
+    const auto preview =
+        scheme == Scheme::Green || scheme == Scheme::Amber
+            ? QStringLiteral(
+                  "QTextEdit#printPreviewText { background:#242520; color:#e4ddc9; padding:24px; }")
+            : QStringLiteral("QTextEdit#printPreviewText { background:palette(base); "
+                             "color:palette(text); padding:24px; }");
+    qApp->setStyleSheet(preview + QString(R"(
+        QMainWindow, QDialog, QMenuBar, QStatusBar, #rail { background:palette(window); }
         QMenuBar::item { padding:5px 10px; }
-        QMenuBar::item:selected, QMenu::item:selected { background:#304039; }
-        QSplitter::handle { background:#29372f; }
+        QMenuBar::item:selected, QMenu::item:selected { background:%4; }
+        QSplitter::handle { background:%5; }
         QWidget#page { background:%1; }
         QLabel#heading, QLabel#mark { color:%2; }
-        QLabel#muted, QStatusBar { color:#a0b1a6; }
+        QLabel#muted, QStatusBar { color:%6; }
         QLabel#section { color:%2; font-weight:600; }
-        QPushButton { background:#26362e; padding:8px 14px; border:1px solid #354c3e; border-radius:5px; }
-        QPushButton:hover { background:#354c3e; }
-        QPushButton#primary { background:%2; color:#0a1a0e; font-weight:600; }
-        QPushButton#primary:hover { background:%3; }
-        QPushButton:focus { border:1px solid #93b7de; }
+        QPushButton { background:%7; padding:8px 14px; border:1px solid %8; border-radius:5px; }
+        QPushButton:hover { background:%8; }
+        QPushButton#primary { background:%2; color:%9; font-weight:600; }
+        QPushButton#primary:hover { background:%3; color:%9; }
+        QPushButton:focus { border:1px solid %10; }
         QPushButton:pressed { padding-top:9px; padding-bottom:7px; }
         QListWidget#recent { background:transparent; border:none; }
         QListWidget#recent::item { padding:8px 2px; }
-        QListWidget#recent::item:hover { background:#26362e; }
+        QListWidget#recent::item:hover { background:%7; }
+        QTreeView#projectTree::item:hover:!selected { background:%7; }
+        QToolBar#formatBar QToolButton:hover { background:%4; }
+        QToolBar#formatBar QToolButton:pressed { background:%8; }
+        QLabel#warning { color:%11; }
         QLineEdit, QSpinBox, QComboBox { padding:4px; }
     )")
-                            .arg(page.name(), ink.name(), selected.name()));
+                                      .arg(page.name(), ink.name(),
+                                           scheme == Scheme::Light ? focus.name() : selected.name(),
+                                           hover.name(), divider.name(), muted.name(),
+                                           control.name(), border.name(), primaryText.name())
+                                      .arg(focus.name(), warning.name()));
 }
 } // namespace rustaaja

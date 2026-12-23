@@ -38,7 +38,17 @@ void RawEdit::select(int from, int to) {
     c.setPosition(to, QTextCursor::KeepAnchor);
     setTextCursor(c);
 }
-static QColor shade(const QString &tag) {
+static QColor shade(const QString &tag, bool light) {
+    if (light) {
+        if (tag == "epigraph")
+            return QColor("#dce6f3");
+        if (tag == "verse")
+            return QColor("#e6def0");
+        if (tag == "strong")
+            return QColor("#f4dcc0");
+        static const QList<QColor> colors = {"#cee8df", "#efd9ea", "#d4e6f4", "#efe4c8", "#dce9d5"};
+        return colors[qHash(tag, 0) % colors.size()];
+    }
     if (tag == "epigraph")
         return QColor("#253044");
     if (tag == "verse")
@@ -48,16 +58,24 @@ static QColor shade(const QString &tag) {
     static const QList<QColor> colors = {"#174639", "#493250", "#23465b", "#53442b", "#284333"};
     return colors[qHash(tag, 0) % colors.size()];
 }
-static QTextCharFormat cellFormat(const Cell &cell, const QMap<QString, QColor> &colors) {
+static QTextCharFormat cellFormat(const Cell &cell, const QMap<QString, QColor> &colors,
+                                  bool light) {
     QTextCharFormat f;
     auto stack = cell.blocks + cell.tags;
     if (!stack.isEmpty()) {
-        f.setBackground(colors.value(stack.last(), shade(stack.last())));
+        const auto background = colors.value(stack.last(), shade(stack.last(), light));
+        f.setBackground(background);
+        if (colors.contains(stack.last())) {
+            const bool darkColor = qGray(background.rgb()) < 128;
+            if (darkColor == light)
+                f.setForeground(darkColor ? QColor("#faf7ef") : QColor("#252c30"));
+        }
         f.setToolTip(stack.join(" › "));
         if (stack.size() > 1) {
             f.setUnderlineStyle(QTextCharFormat::SingleUnderline);
-            f.setUnderlineColor(
-                colors.value(stack[stack.size() - 2], shade(stack[stack.size() - 2])).lighter(260));
+            const auto &outer = stack[stack.size() - 2];
+            auto underline = colors.value(outer, shade(outer, light));
+            f.setUnderlineColor(light ? underline.darker(180) : underline.lighter(260));
         }
     }
     if (!cell.marker.isEmpty()) {
@@ -77,7 +95,7 @@ void RawEdit::decorate(int from, int to) {
         if (!a.tags.isEmpty() || !a.blocks.isEmpty() || !a.marker.isEmpty()) {
             c.setPosition(i);
             c.setPosition(j, QTextCursor::KeepAnchor);
-            c.setCharFormat(cellFormat(a, colors));
+            c.setCharFormat(cellFormat(a, colors, light));
         }
         i = j;
     }
@@ -111,7 +129,7 @@ void RawEdit::showProjection(int anchor, int pos) {
         if (i >= map.cells.size() || map.cells[i].blocks.empty())
             continue;
         QTextBlockFormat fmt;
-        fmt.setBackground(shade(map.cells[i].blocks.last()));
+        fmt.setBackground(shade(map.cells[i].blocks.last(), light));
         QTextCursor(block).mergeBlockFormat(fmt);
     }
     decorate(0, map.text.size());
@@ -244,7 +262,7 @@ bool RawEdit::edit(const Projection &insert, const QByteArray &bytes, bool typin
             map.cells.insert(a + j, extra[j]);
         QScopedValueRollback guard(replacing, true);
         auto c = textCursor();
-        c.insertText(insert.text, cellFormat(extra.first(), colors));
+        c.insertText(insert.text, cellFormat(extra.first(), colors, light));
         setTextCursor(c);
         ensureCursorVisible();
         emit edited();

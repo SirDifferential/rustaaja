@@ -16,14 +16,16 @@ namespace rustaaja {
 namespace {
 class Highlight : public QSyntaxHighlighter {
   public:
-    explicit Highlight(QTextDocument *document) : QSyntaxHighlighter(document) {}
+    const bool &light;
+    Highlight(QTextDocument *document, const bool &light)
+        : QSyntaxHighlighter(document), light(light) {}
     void highlightBlock(const QString &line) override {
         static const QRegularExpression token(
             R"(\[/?[A-Za-z][^\]\n]*\]|^\s*[A-Za-z0-9_-]+(?=\s*=)|^\s*#.*$)");
         auto matches = token.globalMatch(line);
         while (matches.hasNext()) {
             auto m = matches.next();
-            setFormat(m.capturedStart(), m.capturedLength(), QColor("#91bde6"));
+            setFormat(m.capturedStart(), m.capturedLength(), QColor(light ? "#225b86" : "#91bde6"));
         }
     }
 };
@@ -35,7 +37,7 @@ RawEdit::RawEdit() {
     setUndoRedoEnabled(false);
     setReadOnly(true);
     setAccessibleName("Raw source");
-    highlight = new Highlight(document());
+    highlight = new Highlight(document(), light);
     document()->documentLayout()->registerHandler(QTextFormat::UserObject + 1, new Marker(this));
     connect(this, &QTextEdit::cursorPositionChanged, this, [this] {
         if (formatted && !replacing) {
@@ -60,6 +62,16 @@ void RawEdit::remember() {
         b->scroll = verticalScrollBar()->value();
     }
     store->separate();
+}
+void RawEdit::setLight(bool enabled) {
+    if (light == enabled)
+        return;
+    light = enabled;
+    if (formatted) {
+        const auto cursor = textCursor();
+        showProjection(cursor.anchor(), cursor.position());
+    } else
+        highlight->rehighlight();
 }
 void RawEdit::bind(Documents *documents, const QString &name, bool locked) {
     store = documents;

@@ -68,18 +68,22 @@ QString newProjectFolder(QWidget *parent) {
     return dialog.exec() == QDialog::Accepted ? QDir(path->text()).path() : QString();
 }
 QString about() {
-    return QString("rustaaja %1\nBuild %2\n%3 · %4\n\nMIT License\nCopyright (c) 2026 Jesse "
-                   "Kaukonen\n\nQt %5 · The "
-                   "Qt Company and contributors\nLGPL v3, GPL or commercial terms.\n\ntoml++ · "
-                   "Mark Gillard and contributors\nMIT license.")
-        .arg(version, revision, QSysInfo::prettyProductName(), QSysInfo::currentCpuArchitecture(),
-             qVersion());
+    return QString("Rustaaja by Jesse Kaukonen<br>"
+                   "<a href=\"https://jessekaukonen.net\">https://jessekaukonen.net</a><br>"
+                   "MIT License<br>Copyright (c) 2026 Jesse Kaukonen<br><br>"
+                   "AI was used in the development of this project.<br><br>"
+                   "Version %1<br>Build %2<br>%3 · %4<br><br>"
+                   "Qt %5 · The Qt Company and contributors<br>LGPL v3, GPL or commercial "
+                   "terms.<br><br>"
+                   "toml++ · Mark Gillard and contributors<br>MIT license.")
+        .arg(version, revision, QSysInfo::prettyProductName().toHtmlEscaped(),
+             QSysInfo::currentCpuArchitecture().toHtmlEscaped(), qVersion());
 }
 } // namespace
 Window::Window(QString cli) : overrideCli(cli) {
     QString warning;
     settings = Settings::load(warning);
-    setWindowTitle("rustaaja");
+    setWindowTitle("Rustaaja");
     auto file = menuBar()->addMenu("&File");
     createAction = file->addAction("&New project…", QKeySequence::New, this, [this] {
         auto dir = newProjectFolder(this);
@@ -111,7 +115,7 @@ Window::Window(QString cli) : overrideCli(cli) {
     file->addSeparator();
     file->addAction("&Quit", QKeySequence::Quit, this, &QWidget::close);
     menuBar()->addMenu("&Help")->addAction(
-        "&About rustaaja", this, [this] { QMessageBox::about(this, "About rustaaja", about()); });
+        "&About Rustaaja", this, [this] { QMessageBox::about(this, "About Rustaaja", about()); });
     split = new QSplitter;
     split->setChildrenCollapsible(false);
     split->setHandleWidth(3);
@@ -122,7 +126,7 @@ Window::Window(QString cli) : overrideCli(cli) {
     auto left = new QVBoxLayout(rail);
     left->setContentsMargins(18, 24, 18, 18);
     left->setSpacing(12);
-    auto brand = label("rustaaja", "mark");
+    auto brand = label("Rustaaja", "mark");
     auto font = brand->font();
     font.setBold(true);
     font.setPointSize(17);
@@ -171,19 +175,10 @@ Window::Window(QString cli) : overrideCli(cli) {
         line->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
         right->addWidget(line);
     }
-    check = new QPushButton("Check again");
-    check->setVisible(false);
-    connect(check, &QPushButton::clicked, this, [this] {
-        if (client && client->busy())
-            client->cancel();
-        else {
-            if (browser)
-                sync(false);
-            if (!client || !client->busy())
-                run(false);
-        }
-    });
-    right->addWidget(check, 0, Qt::AlignHCenter);
+    cancelCreation = new QPushButton("Cancel");
+    cancelCreation->hide();
+    connect(cancelCreation, &QPushButton::clicked, this, [this] { client->cancel(); });
+    right->addWidget(cancelCreation, 0, Qt::AlignHCenter);
     right->addStretch();
     split->addWidget(page);
     split->setStretchFactor(1, 1);
@@ -217,8 +212,10 @@ void Window::notice(QString text) {
     qInfo().noquote() << text;
 }
 void Window::apply() {
-    settings.theme().apply();
+    auto theme = settings.theme();
+    theme.apply();
     if (browser) {
+        browser->applyTheme(theme);
         browser->preview->apply(settings);
         configureEditor();
     }
@@ -259,7 +256,7 @@ void Window::changeEvent(QEvent *event) {
         refresh();
 }
 void Window::setDirty(bool dirty) {
-    setWindowTitle(root.isEmpty() ? "rustaaja" : root + " — rustaaja" + (dirty ? "*" : ""));
+    setWindowTitle(root.isEmpty() ? "Rustaaja" : root + " — Rustaaja" + (dirty ? "*" : ""));
 }
 bool Window::openProject(QString path, bool create) {
     if (!pending.isEmpty())
@@ -282,7 +279,7 @@ bool Window::openProject(QString path, bool create) {
             args << "--new";
         args << path;
         if (!Session::spawn(args)) {
-            notice("Could not start another rustaaja window.");
+            notice("Could not start another Rustaaja window.");
             return false;
         }
         return true;
@@ -306,6 +303,7 @@ void Window::enter(QString path, bool created) {
     auto preview = new Preview;
     preview->apply(settings);
     browser = new Browser(root, preview, created);
+    browser->applyTheme(settings.theme());
     for (auto old : {split->replaceWidget(0, browser), split->replaceWidget(1, preview)}) {
         old->hide();
         old->setParent(this);
@@ -313,11 +311,19 @@ void Window::enter(QString path, bool created) {
     detail->setAlignment(Qt::AlignLeft);
     detail->setMaximumHeight(detail->fontMetrics().height() * 4);
     browser->layout()->addWidget(detail);
-    browser->layout()->addWidget(check);
     startEditor();
     buildAction->setEnabled(true);
     attachStructure();
     authorTools();
+    refreshProject = projectMenu->addAction("Refresh project", this, [this] {
+        if (client->busy()) {
+            client->cancel();
+            return;
+        }
+        sync(false);
+        if (!client->busy())
+            run(false);
+    });
     browser->show();
     preview->show();
     if (created)
@@ -339,9 +345,13 @@ void Window::run(bool create) {
     history->setEnabled(!create);
     preferences->setEnabled(false);
     caption->setText(create ? "NEW PROJECT" : "PROJECT");
+    detail->show();
+    detail->setToolTip({});
     detail->setText(create ? "Creating project…" : "Reading project structure…");
-    check->show();
-    check->setText("Cancel");
+    if (create)
+        cancelCreation->show();
+    else
+        refreshProject->setText("Cancel project check");
     client->start({create ? pending : root, {create ? "init" : "tree"}});
 }
 void Window::finished(const Result &result) {
@@ -355,28 +365,29 @@ void Window::finished(const Result &result) {
     recent->setEnabled(true);
     history->setEnabled(true);
     preferences->setEnabled(true);
-    check->setText("Check again");
-    QString message = result.message;
-    int enabled = 0, count = 0;
-    for (const auto &event : result.events) {
-        if (event["event"] == "tree_node" && event["kind"] == "scene") {
-            ++count;
-            if (event["effective_enabled"].toBool())
-                ++enabled;
+    if (!pending.isEmpty())
+        cancelCreation->hide();
+    else
+        refreshProject->setText("Refresh project");
+    if (result.outcome == Outcome::Success) {
+        if (!pending.isEmpty())
+            enter(std::exchange(pending, {}), true);
+        else {
+            detail->clear();
+            detail->hide();
         }
+        return;
+    }
+    QString message = result.message;
+    for (const auto &event : result.events) {
         if (event["event"] == "diagnostic" && event["severity"] == "error") {
             message = event["code"].toString() + " · " + event["message"].toString();
             break;
         }
     }
     if (!pending.isEmpty()) {
-        auto path = std::exchange(pending, {});
-        if (result.outcome == Outcome::Success) {
-            enter(path, true);
-            return;
-        }
+        pending.clear();
         session.release();
-        check->hide();
         if (result.outcome == Outcome::Cancelled) {
             caption->setText("CREATION CANCELLED");
             message =
@@ -384,10 +395,7 @@ void Window::finished(const Result &result) {
         } else
             caption->setText("CREATION FAILED");
     }
-    if (result.outcome == Outcome::Success) {
-        detail->setText(QString("%1 of %2 registered scenes enabled").arg(enabled).arg(count));
-    } else
-        detail->setText(message);
+    detail->setText(message);
     detail->setToolTip(detail->text().toHtmlEscaped());
 }
 void Window::closeEvent(QCloseEvent *event) {

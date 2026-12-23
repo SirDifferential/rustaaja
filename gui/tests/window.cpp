@@ -1,6 +1,7 @@
 #include "app/window.h"
 #include "app/browser.h"
 #include "version.h"
+#include <QComboBox>
 #include <QDialogButtonBox>
 #include <QLabel>
 #include <QLineEdit>
@@ -13,6 +14,7 @@
 #include <QSplitter>
 #include <QStatusBar>
 #include <QTabWidget>
+#include <QTextDocument>
 #include <QTextEdit>
 #include <QtTest>
 using namespace rustaaja;
@@ -64,7 +66,7 @@ class ShellTest : public QObject {
         s.justify = true;
         QVERIFY(s.saveChanges(old));
         auto other = old;
-        other.amber = true;
+        other.scheme = Scheme::Amber;
         other.wrap = false;
         QVERIFY(other.saveChanges(old));
         QSettings().setValue("preferences/autosave", -1);
@@ -72,8 +74,56 @@ class ShellTest : public QObject {
         QCOMPARE(loaded.autosave, 120);
         QCOMPARE(loaded.undo, 15);
         QCOMPARE(loaded.cli, REAL_CLI);
-        QVERIFY(loaded.justify && !loaded.wrap && loaded.amber);
+        QVERIFY(loaded.justify && !loaded.wrap && loaded.scheme == Scheme::Amber);
         QVERIFY(!warning.isEmpty());
+    }
+    void themes() {
+        QSettings().setValue("preferences/amber", true);
+        QString warning;
+        QCOMPARE(Settings::load(warning).scheme, Scheme::Amber);
+        QTemporaryDir d;
+        Window w(REAL_CLI);
+        w.show();
+        QVERIFY(w.openProject(d.filePath("book"), true));
+        QTRY_VERIFY_WITH_TIMEOUT(action(w, "Refresh project"), 10000);
+        auto editor = w.findChild<RawEdit *>();
+        QVERIFY(editor && editor->isFormatted());
+        QCOMPARE(editor->palette().color(QPalette::Text), QColor("#e6bc82"));
+        QTest::keyClicks(editor, "Test");
+        auto cursor = editor->textCursor();
+        cursor.setPosition(1);
+        cursor.setPosition(3, QTextCursor::KeepAnchor);
+        editor->setTextCursor(cursor);
+        for (auto scheme : {Scheme::Light, Scheme::Dark, Scheme::Green, Scheme::Amber}) {
+            bool found = false;
+            QTimer::singleShot(0, &w, [&] {
+                auto dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+                if (!dialog)
+                    return;
+                auto choices = dialog->findChild<QComboBox *>("theme");
+                if (!choices)
+                    return dialog->reject();
+                found = choices->count() == 4 && choices->itemText(0) == "Green on black" &&
+                        choices->itemText(1) == "Amber on black" &&
+                        choices->itemText(2) == "Light" && choices->itemText(3) == "Dark";
+                choices->setCurrentIndex(int(scheme));
+                dialog->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok)->click();
+            });
+            action(w, "Options")->trigger();
+            QVERIFY(found);
+            const auto saved = Settings::load(warning);
+            QCOMPARE(saved.scheme, scheme);
+            QCOMPARE(editor->palette().color(QPalette::Base), saved.theme().page);
+            QCOMPARE(editor->palette().color(QPalette::Text), saved.theme().ink);
+            QCOMPARE(editor->toPlainText(), "Test");
+            QCOMPARE(editor->textCursor().selectedText(), "es");
+            QVERIFY(w.windowTitle().endsWith('*'));
+            if (scheme == Scheme::Light)
+                QVERIFY(saved.theme().page.lightness() > 220);
+            if (scheme == Scheme::Dark)
+                QVERIFY(saved.theme().window.lightness() < Theme{}.window.lightness());
+        }
+        QVERIFY(w.close());
     }
     void ownership() {
         QTemporaryDir d;
@@ -146,7 +196,8 @@ class ShellTest : public QObject {
             QVERIFY(Settings::recent().isEmpty());
             return;
         }
-        QTRY_VERIFY_WITH_TIMEOUT(contains(w, "registered scenes enabled"), 10000);
+        QTRY_VERIFY_WITH_TIMEOUT(action(w, "Refresh project"), 10000);
+        QVERIFY(!contains(w, "registered scenes enabled"));
         QVERIFY(QFileInfo::exists(path + "/book.toml"));
         auto editor = w.findChild<RawEdit *>();
         QVERIFY(editor);
@@ -156,29 +207,30 @@ class ShellTest : public QObject {
         QCOMPARE(tree->currentIndex().data(Browser::Path).toString(), editor->filename());
         QVERIFY(editor->isVisible());
         QVERIFY(!editor->isReadOnly());
-        QCOMPARE(w.windowTitle(), path + " — rustaaja");
+        QCOMPARE(w.windowTitle(), path + " — Rustaaja");
         QCOMPARE(w.focusWidget(), editor);
         QTest::keyClicks(w.focusWidget(), "Once");
         QCOMPARE(editor->toPlainText(), "Once");
-        QCOMPARE(w.windowTitle(), path + " — rustaaja*");
+        QCOMPARE(w.windowTitle(), path + " — Rustaaja*");
     }
     void window() {
         QTemporaryDir d;
         auto path = d.filePath("my book Ω");
         Window w(REAL_CLI);
         w.show();
-        QCOMPARE(w.windowTitle(), "rustaaja");
+        QCOMPARE(w.windowTitle(), "Rustaaja");
         QVERIFY(!w.windowFlags().testFlag(Qt::FramelessWindowHint));
         for (auto text : {"New project", "Open project", "Recent projects", "Options", "Quit",
-                          "About rustaaja"})
+                          "About Rustaaja"})
             QVERIFY2(action(w, text), text);
         QVERIFY(w.openProject(path, true));
-        QTRY_VERIFY_WITH_TIMEOUT(contains(w, "registered scenes enabled"), 10000);
-        QCOMPARE(w.windowTitle(), path + " — rustaaja");
+        QTRY_VERIFY_WITH_TIMEOUT(action(w, "Refresh project"), 10000);
+        QVERIFY(!contains(w, "registered scenes enabled"));
+        QCOMPARE(w.windowTitle(), path + " — Rustaaja");
         w.setDirty(true);
-        QCOMPARE(w.windowTitle(), path + " — rustaaja*");
+        QCOMPARE(w.windowTitle(), path + " — Rustaaja*");
         w.setDirty(false);
-        QCOMPARE(w.windowTitle(), path + " — rustaaja");
+        QCOMPARE(w.windowTitle(), path + " — Rustaaja");
         QVERIFY(Settings::remember(path));
         QCOMPARE(Settings::recent(), QStringList{path});
         auto file = path + "/book.toml";
@@ -226,14 +278,26 @@ class ShellTest : public QObject {
         QString warning;
         QCOMPARE(Settings::load(warning).autosave, 234);
         QString about;
+        bool clickable = false;
         QTimer::singleShot(50, &w, [&] {
             auto box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget());
             if (box) {
-                about = box->text();
+                QTextDocument text;
+                text.setHtml(box->text());
+                about = text.toPlainText();
+                for (auto label : box->findChildren<QLabel *>())
+                    if (label->text().contains("href=\"https://jessekaukonen.net\""))
+                        clickable =
+                            label->openExternalLinks() &&
+                            label->textInteractionFlags().testFlag(Qt::LinksAccessibleByMouse);
                 QTest::keyClick(box, Qt::Key_Escape);
             }
         });
-        action(w, "About rustaaja")->trigger();
+        action(w, "About Rustaaja")->trigger();
+        QVERIFY(clickable);
+        QVERIFY(about.startsWith(
+            "Rustaaja by Jesse Kaukonen\nhttps://jessekaukonen.net\nMIT License\n"));
+        QVERIFY(about.contains("AI was used in the development of this project."));
         QVERIFY(about.contains(version) && about.contains(revision));
         QVERIFY(about.contains(QSysInfo::prettyProductName()) && about.contains("license"));
     }
@@ -259,7 +323,7 @@ class ShellTest : public QObject {
         QTRY_VERIFY(contains(w, "CREATION FAILED"));
         QVERIFY(w.openProject(d.path()));
         QTRY_VERIFY(action(w, "Options")->isEnabled());
-        QCOMPARE(w.windowTitle(), d.path() + " — rustaaja");
+        QCOMPARE(w.windowTitle(), d.path() + " — Rustaaja");
         QVERIFY(!contains(w, "registered scenes enabled"));
     }
     void repair() {
@@ -268,7 +332,15 @@ class ShellTest : public QObject {
         Window w(d.filePath("missing"));
         QVERIFY(w.openProject(d.path()));
         QTRY_VERIFY(contains(w, "Cannot find rustaaja-cli"));
-        QCOMPARE(w.windowTitle(), d.path() + " — rustaaja");
+        for (auto button : w.findChildren<QPushButton *>())
+            QVERIFY(button->text() != "Check again");
+        auto refresh = action(w, "Refresh project");
+        QVERIFY(refresh);
+        refresh->trigger();
+        QCOMPARE(refresh->text(), "Cancel project check");
+        QTRY_COMPARE(refresh->text(), "Refresh project");
+        QVERIFY(contains(w, "Cannot find rustaaja-cli"));
+        QCOMPARE(w.windowTitle(), d.path() + " — Rustaaja");
         QVERIFY(!w.openProject(d.path()));
         QVERIFY(w.statusBar()->currentMessage().contains("already open"));
     }

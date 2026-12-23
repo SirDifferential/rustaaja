@@ -40,7 +40,7 @@ bool options(QWidget *parent, Settings &settings) {
     };
     auto general = page("&General");
     auto cli = new QLineEdit(settings.cli);
-    cli->setPlaceholderText("Beside rustaaja or on PATH");
+    cli->setPlaceholderText("Beside Rustaaja or on PATH");
     auto browse = new QPushButton("Browse…");
     auto row = new QHBoxLayout;
     row->addWidget(cli);
@@ -60,8 +60,9 @@ bool options(QWidget *parent, Settings &settings) {
     general->addRow(note);
     auto editor = page("&Editor");
     auto theme = new QComboBox;
-    theme->addItems({"Green on black", "Amber on black"});
-    theme->setCurrentIndex(settings.amber);
+    theme->setObjectName("theme");
+    theme->addItems({"Green on black", "Amber on black", "Light", "Dark"});
+    theme->setCurrentIndex(int(settings.scheme));
     editor->addRow("Theme", theme);
     auto family = new QFontComboBox;
     family->setCurrentFont(settings.font());
@@ -91,7 +92,7 @@ bool options(QWidget *parent, Settings &settings) {
         s.gutter = gutter->value();
         s.wrap = wrap->isChecked();
         s.justify = justify->isChecked();
-        s.amber = theme->currentIndex();
+        s.scheme = Scheme(theme->currentIndex());
         return s;
     };
     auto preview = [&] {

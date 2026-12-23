@@ -254,9 +254,10 @@ class ToolTest : public QObject {
         auto menu = qobject_cast<QMenu *>(viewAction->parent());
         QVERIFY(menu);
         QCOMPARE(menu->title(), "&Project");
-        QCOMPARE(menu->actions().size(), 2);
+        QCOMPARE(menu->actions().size(), 3);
         QCOMPARE(menu->actions().first()->text(), "Manage styles…");
-        QCOMPARE(menu->actions().last(), viewAction);
+        QCOMPARE(menu->actions().at(1), viewAction);
+        QTRY_COMPARE(menu->actions().last()->text(), "Refresh project");
         w.show();
         QVERIFY(QTest::qWaitForWindowExposed(&w));
         auto bar = w.findChild<QToolBar *>("formatBar");

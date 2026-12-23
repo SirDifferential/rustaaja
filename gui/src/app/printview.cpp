@@ -168,7 +168,7 @@ PrintView::PrintView(Browser &owner, QWidget *parent) : QDialog(parent), browser
     view = new QTextEdit;
     view->setReadOnly(true);
     view->setAcceptDrops(false);
-    view->setStyleSheet("QTextEdit { background:#242520; color:#e4ddc9; padding:24px; }");
+    view->setObjectName("printPreviewText");
     layout->addWidget(view);
     debounce.setSingleShot(true);
     connect(&debounce, &QTimer::timeout, this, [this] {

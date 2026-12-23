@@ -28,7 +28,8 @@ class Window : public QMainWindow {
     QSplitter *split;
     QLabel *emblem, *heading, *detail, *caption, *folder, *empty;
     QListWidget *recent;
-    QPushButton *check;
+    QPushButton *cancelCreation;
+    QAction *refreshProject = nullptr;
     QMenu *history;
     QAction *createAction, *openAction, *preferences;
     QMenu *editMenu;

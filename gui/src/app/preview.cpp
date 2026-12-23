@@ -75,8 +75,6 @@ Preview::Preview() {
         QToolBar { border: none; padding: 0 10px 8px; spacing: 2px; }
         QToolBar::separator { background: #527060; width: 1px; margin: 5px 4px; }
         QToolButton { border: 1px solid transparent; border-radius: 4px; padding: 6px 4px; min-width: 14px; }
-        QToolButton:hover { background: #304039; }
-        QToolButton:pressed { background: #354c3e; }
     )");
     formats->setToolButtonStyle(Qt::ToolButtonTextOnly);
     formats->addWidget(style);
@@ -116,7 +114,8 @@ Preview::Preview() {
 
     auto error = label();
     error->setWordWrap(true);
-    error->setStyleSheet("color:#e4c347;padding:4px 14px");
+    error->setObjectName("warning");
+    error->setStyleSheet("padding:4px 14px");
     layout->insertWidget(1, error);
     error->hide();
     formats->hide();
@@ -168,6 +167,7 @@ void Preview::addPrintPreview(QAction *action) {
 void Preview::updateSize(qint64 bytes) { sizeLabel->setText(sizeText(bytes)); }
 void Preview::apply(const Settings &s) {
     auto theme = s.theme();
+    source->setLight(s.scheme == Scheme::Light);
     source->setFont(s.font());
     source->justify(s.justify);
     source->setLineWrapMode(s.wrap ? QTextEdit::WidgetWidth : QTextEdit::NoWrap);

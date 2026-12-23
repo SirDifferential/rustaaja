@@ -137,7 +137,7 @@ Browser::Browser(const QString &root, Preview *viewer, bool created)
     warning = new QLabel;
     warning->setTextFormat(Qt::PlainText);
     warning->setWordWrap(true);
-    warning->setStyleSheet("color:#e4c347;");
+    warning->setObjectName("warning");
     warning->setMaximumHeight(warning->fontMetrics().height() * 4);
     layout->addWidget(warning);
     tree = new ProjectTree(*this);
@@ -151,8 +151,7 @@ Browser::Browser(const QString &root, Preview *viewer, bool created)
     tree->setEditTriggers(QAbstractItemView::SelectedClicked);
     tree->setIndentation(14);
     tree->setFrameShape(QFrame::NoFrame);
-    tree->setStyleSheet("QTreeView {background:transparent;} QTreeView::item {padding:5px 2px;} "
-                        "QTreeView::item:hover:!selected {background:#26362e;}");
+    tree->setStyleSheet("QTreeView {background:transparent;} QTreeView::item {padding:5px 2px;}");
     tree->setAccessibleName("Project files");
     layout->addWidget(tree, 1);
     selectedWords = new QLabel;
@@ -171,6 +170,28 @@ Browser::Browser(const QString &root, Preview *viewer, bool created)
             open(index);
     });
     reload(!created);
+}
+void Browser::applyTheme(const Theme &value) {
+    theme = value;
+    for (auto row : std::as_const(items))
+        colorRow(row);
+}
+void Browser::colorRow(QStandardItem *row) const {
+    const auto state = row->data(Diagnostic).toInt();
+    const auto status = row->data(Status).toString();
+    if (state == Error || state == Warning || state == Passed)
+        row->setForeground(state == Error     ? theme.error
+                           : state == Warning ? theme.warning
+                                              : theme.success);
+    else if (!status.isEmpty() && status != "Active") {
+        const bool dim =
+            status == "Disabled" || status == "Inherited disabled" || status == "Unregistered";
+        row->setForeground(dim ? theme.dim : theme.warning);
+    } else if (row->data(HasProperties).toBool() && !row->data(IsScene).toBool())
+        row->setForeground(parentPath(row->data(Path).toString()) == "manuscript" ? theme.part
+                                                                                  : theme.chapter);
+    else
+        row->setData({}, Qt::ForegroundRole);
 }
 void Browser::populate(const Catalog &book, const QString &parent, QStandardItem *item) {
     for (const auto &path : book.disk.children.value(parent)) {
@@ -218,8 +239,7 @@ void Browser::populate(const Catalog &book, const QString &parent, QStandardItem
                                                     : "Chapter";
             tip.prepend(role + " — ");
             row->setData(role, Qt::AccessibleDescriptionRole);
-            if (!reg.scene)
-                row->setForeground(part ? QColor("#efbc85") : QColor("#91c9ef"));
+            row->setData(reg.scene, IsScene);
         }
         if (!reg.heading.isEmpty())
             tip.prepend(reg.heading + "\n");
@@ -228,17 +248,12 @@ void Browser::populate(const Catalog &book, const QString &parent, QStandardItem
         if (book.errors.contains(path))
             tip += "\n" + book.errors.value(path);
         row->setToolTip(tip.toHtmlEscaped());
-        if (!status.isEmpty() && status != "Active") {
-            const bool dim =
-                status == "Disabled" || status == "Inherited disabled" || status == "Unregistered";
-            row->setForeground(dim ? QColor("#95a099") : QColor("#e4c347"));
-        }
         if (parent.isEmpty()) {
             auto font = tree->font();
             font.setBold(true);
             row->setFont(font);
         }
-        row->setData(row->data(Qt::ForegroundRole), OriginalInk);
+        colorRow(row);
         row->setData(row->toolTip(), OriginalTip);
         item->appendRow(row);
         items.insert(path, row);
@@ -634,16 +649,11 @@ void Browser::diagnostics(const QList<QJsonObject> &events, bool validated) {
     for (auto i = direct.cbegin(); i != direct.cend(); ++i)
         for (auto parent = parentPath(i.key()); !parent.isEmpty(); parent = parentPath(parent))
             states[parent] = qMax(states.value(parent), i.value());
-    Theme theme;
     for (auto i = items.cbegin(); i != items.cend(); ++i) {
         auto row = i.value();
         auto state = states.value(i.key());
         row->setData(int(state), Diagnostic);
-        row->setData(row->data(OriginalInk), Qt::ForegroundRole);
-        if (state == Error || state == Warning || state == Passed)
-            row->setForeground(state == Error     ? theme.error
-                               : state == Warning ? theme.warning
-                                                  : theme.success);
+        colorRow(row);
         auto tip = row->data(OriginalTip).toString();
         if (state == Passed)
             tip += "\nValidated";

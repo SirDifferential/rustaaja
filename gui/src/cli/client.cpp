@@ -137,7 +137,7 @@ class Job final : public QObject {
         auto args = request.arguments;
         QString cmd = args.value(0);
         if (program.isEmpty()) {
-            fail(Outcome::LaunchError, "Cannot find rustaaja-cli. Install it beside rustaaja, add "
+            fail(Outcome::LaunchError, "Cannot find rustaaja-cli. Install it beside Rustaaja, add "
                                        "it to PATH or specify its absolute path.");
         } else if (!QStringList{"init", "validate", "tree", "stats", "build", "clean"}.contains(
                        cmd) ||

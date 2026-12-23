@@ -494,7 +494,7 @@ void BuildDialog::finish(const Result &result) {
         return;
     }
     current = true;
-    Theme theme;
+    const auto theme = window.settings.theme();
     int warnings = 0, errors = 0;
     for (const auto &event : result.events) {
         if (event["event"] != "diagnostic")

@@ -8,7 +8,7 @@ int main(int argc, char **argv) {
     QApplication app(argc, argv);
     probe::Buffer buf(probe::sample);
     QWidget w;
-    w.setWindowTitle("rustaaja · Editor experiment");
+    w.setWindowTitle("Rustaaja · Editor experiment");
     w.setStyleSheet("QWidget{background:#161c20;color:#bfdbcc} QToolButton{padding:7px;} "
                     "QToolButton:hover,QToolButton:checked{background:#25453c;}");
     QVBoxLayout layout(&w);
