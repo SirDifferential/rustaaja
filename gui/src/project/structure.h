@@ -16,10 +16,17 @@ enum class Action {
     Remove,
     Reveal
 };
+struct SavedRegistration {
+    int position = 0;
+    bool enabled = true, numbered = false;
+    std::optional<QString> partTitle, chapterTitle, separator;
+    bool operator==(const SavedRegistration &) const = default;
+};
 struct TreeNames {
     static inline const QString path = ".rustaaja-gui/names.toml";
     Source source;
     QMap<QString, QString> labels;
+    QMap<QString, SavedRegistration> saved;
     QString error;
     TreeNames() = default;
     explicit TreeNames(const ProjectFiles &files);
@@ -29,6 +36,11 @@ struct Mutation {
     Action action;
     QStringList paths;
     QString parent, before, name, title;
+    struct FolderSettings {
+        QString title;
+        bool numbered;
+    };
+    QMap<QString, FolderSettings> folders;
     std::optional<QString> visualName;
     bool numbered = false;
     QString separator = "default";

@@ -94,6 +94,10 @@ The GUI checks session ownership before accepting compiler results. Querying the
 
 ## Visual names in the project tree
 
-The desktop stores visual names in `.rustaaja-gui/names.toml` as a TOML map from project-relative paths to labels. The filename is the fallback. Duplicate labels are valid. The compiler continues to identify items by the paths in `structure.toml`, and heading generation is independent of visual names.
+The desktop stores visual names as top-level strings in `.rustaaja-gui/names.toml` keyed by project-relative paths. The filename is the fallback. Duplicate labels are valid. The compiler continues to identify items by the paths in `structure.toml`, and heading generation is independent of visual names.
+
+The optional `[registrations]` table in the same GUI file remembers settings removed from the manifest by moves. A relative path identifies a saved part title, chapter title and numbering, or scene separator, plus the local enabled flag and sibling position. A folder may retain settings for an alternate role. Storing both labels and registration history in one file lets the existing revision check, atomic write and rollback cover both. GUI moves remap descendant keys and deletion discards them. External renames bypass that mapping.
+
+Registration walks only the two legal levels below a part. It restores compatible settings and orders remembered children by saved position, then new children by numeric filename collation. A role conversion cannot discard registered children. Once restored, the manifest owns the active settings. The CLI has no dependency on GUI metadata.
 
 When moving into another folder, the GUI reserves unused destination names before writing. It adds a numeric suffix to incoming names that conflict in the manuscript or **Other files** and retains the original label. Explicit filename edits still reject an occupied destination. The file plan uses exclusive renames. The GUI remaps descendant labels and open files according to the final paths. It writes the names file last and attempts to restore the manifest and physical paths on ordinary write failure. This does not provide crash recovery. External renames cannot carry labels automatically because the project has no stable item IDs.

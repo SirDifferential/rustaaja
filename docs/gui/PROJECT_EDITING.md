@@ -9,12 +9,13 @@ Use existing canonical book/structure/markup/export profile TOML and assets dire
 | New part/chapter/scene | Validate name, create physical directory/file, append/insert metadata at chosen position; allow temporary empty container (CLI reports error). No auto-scene. |
 | Other files | The tree always offers an **Other files** drop target. The first drop creates the directory if needed. |
 | Rename/F2 | Edit visual and disk names independently. A delayed second click edits the visual name only. Update manifest references, open buffers and selection on rename. Preserve published titles. |
-| Properties | Published part/chapter title and numbered flag. A registered scene exposes only Separator after, including when disabled. Creating or registering a scene still uses the default without a prompt. |
+| Properties | Published part/chapter title and numbered flag. A registered scene exposes only Separator after, including when disabled. New scenes use the default without a prompt. Restored scenes recover the saved separator. |
 | Reorder siblings | Manifest reorder only, no filename numbering. |
 | Move scene across chapters / chapter across parts | Move the item and its manifest entry, preserving properties and visual names. Suffix conflicting incoming names before the extension starting at -2. |
 | Build flags | Edit enabled in structure.toml to keep an excluded item registered. Dragging into **Other files** unregisters it. |
-| Move to Other files | Move immediately without a confirmation dialog. Remove registration and published settings for the selection and its descendants. |
-| Register items from Other files or excluded items | Register compatible scene files immediately with the default separator. Collect published metadata for folders. Reject invalid names, extensions and layouts. |
+| Move to Other files | Move immediately without a confirmation dialog. Remove the subtree from the manifest and save published settings and descendant order in the GUI metadata. |
+| Register items from Other files or excluded items | Restore saved settings and ask for missing folder properties. Register immediate chapter directories under a part and immediate UTF-8 `.txt` scenes under chapters. Append new children after remembered ones in natural filename order. |
+| Convert a part or chapter | Drop a folder on Manuscript for a part or on a part for a chapter. Refuse conversion if any registered children would lose registration. Leave incompatible descendants unregistered. Back matter still requires named unnumbered chapters. |
 | Delete | Confirm exact file/folder and descendants, local disk delete only, remove registration; prefer platform trash where reliably supported, no hidden recovery store, no undo. |
 | Open in file browser | Open the folder or the containing directory in the native file manager. |
 

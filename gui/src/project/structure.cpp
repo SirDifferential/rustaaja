@@ -2,6 +2,7 @@
 #include "project/documents.h"
 #include "project/manifest.h"
 #include "project/plan.h"
+#include <QCollator>
 #include <QSet>
 #include <algorithm>
 #include <sstream>
@@ -19,11 +20,43 @@ QString mapped(const QString &path, const QMap<QString, QString> &moves) {
 TreeNames::TreeNames(const ProjectFiles &files) : source(files.read(path, 8388608)) {
     if (source.missing)
         return;
-    error = "Cannot read " + path + ". Check the visual names before changing the tree.";
+    error = "Cannot read " + path +
+            ". Check the visual names and saved registrations before changing the tree.";
     if (!source.error.isEmpty() || !source.bytes.isValidUtf8())
         return;
     try {
         auto table = toml::parse(source.bytes.toStdString());
+        if (table.contains("registrations")) {
+            auto history = table.get_as<toml::table>("registrations");
+            if (!history)
+                return;
+            for (auto &[key, value] : *history) {
+                auto row = value.as_table();
+                if (!row)
+                    return;
+                SavedRegistration r;
+                auto pos = row->get_as<int64_t>("position");
+                auto enabled = row->get_as<bool>("enabled");
+                auto numbered = row->get_as<bool>("numbered");
+                if (!pos || pos->get() < 0 || pos->get() > INT_MAX || !enabled || !numbered)
+                    return;
+                r.position = int(pos->get());
+                r.enabled = enabled->get();
+                r.numbered = numbered->get();
+                auto read = [&](const char *name, std::optional<QString> &field) {
+                    if (auto str = row->get_as<std::string>(name))
+                        field = QString::fromStdString(str->get());
+                };
+                read("part", r.partTitle);
+                read("chapter", r.chapterTitle);
+                read("separator", r.separator);
+                if (row->size() != size_t(3 + !!r.partTitle + !!r.chapterTitle + !!r.separator) ||
+                    r.separator.has_value() == (r.partTitle || r.chapterTitle))
+                    return;
+                saved.insert(QString::fromStdString(std::string(key.str())), r);
+            }
+            table.erase("registrations");
+        }
         QMap<QString, QString> loaded;
         for (auto &[key, value] : table) {
             if (!value.is_string())
@@ -86,10 +119,26 @@ QMap<QString, QString> remapNames(const TreeNames &names, const Inventory &disk,
     }
     return labels;
 }
-QByteArray encodeNames(const QMap<QString, QString> &labels) {
+QByteArray encodeNames(const QMap<QString, QString> &labels,
+                       const QMap<QString, SavedRegistration> &saved) {
     toml::table out;
     for (auto it = labels.cbegin(); it != labels.cend(); ++it)
         out.insert(it.key().toStdString(), it.value().toStdString());
+    toml::table history;
+    for (auto i = saved.cbegin(); i != saved.cend(); ++i) {
+        toml::table row{
+            {"position", i->position}, {"enabled", i->enabled}, {"numbered", i->numbered}};
+        if (i->partTitle)
+            row.insert("part", i->partTitle->toStdString());
+        if (i->chapterTitle)
+            row.insert("chapter", i->chapterTitle->toStdString());
+        if (i->separator)
+            row.insert("separator", i->separator->toStdString());
+        row.is_inline(true);
+        history.insert(i.key().toStdString(), std::move(row));
+    }
+    if (!history.empty())
+        out.insert("registrations", std::move(history));
     std::ostringstream stream;
     stream << toml::toml_formatter{out};
     auto bytes = QByteArray::fromStdString(stream.str());
@@ -189,6 +238,104 @@ void append(toml::array &a, Kind k, const QString &name, const Mutation &m) {
     t.insert(k == Part ? "chapters" : "scenes", toml::array{});
     a.push_back(std::move(t));
 }
+// Save paths before remapping them, so split subtrees retain their own settings.
+void remember(const Catalog &book, QMap<QString, SavedRegistration> &saved, const QString &path,
+              int position = 0) {
+    auto reg = book.registered.constFind(path);
+    if (reg == book.registered.cend())
+        return;
+    auto &r = saved[path];
+    r.enabled = reg->enabled;
+    r.position = position;
+    if (reg->scene) {
+        r.separator = reg->separator;
+        return;
+    }
+    if (kind(book, path) == Part)
+        r.partTitle = reg->title;
+    else {
+        r.chapterTitle = reg->title;
+        r.numbered = reg->numbered;
+    }
+    int index = 0;
+    for (const auto &child : book.disk.children.value(path))
+        remember(book, saved, child, index++);
+}
+
+struct Registrar {
+    const ProjectFiles &files;
+    const Inventory &disk;
+    QMap<QString, SavedRegistration> &saved;
+    QCollator natural{QLocale(QLocale::English)};
+
+    void add(toml::array &list, Kind role, const QString &path, const QString &name,
+             const Mutation *request = nullptr) const {
+        auto r = saved.value(path);
+        Mutation settings(Action::Move);
+        if (request) {
+            auto folder = request->folders.value(path, {request->title, request->numbered});
+            settings.title = folder.title;
+            settings.numbered = folder.numbered;
+        } else {
+            settings.numbered = role == Chapter;
+        }
+        if (role == Scene) {
+            auto src = files.read(path, 8388608);
+            require(src.error.isEmpty() && !src.missing && editableText(src.bytes),
+                    "Cannot register " + path + " as a UTF-8 scene.");
+            settings.separator = r.separator.value_or(request ? request->separator : "default");
+        } else if (role == Part) {
+            settings.title = r.partTitle.value_or(settings.title);
+            if (settings.title.isEmpty() && r.chapterTitle)
+                settings.title = *r.chapterTitle;
+        } else if (role == Back) {
+            if (r.chapterTitle && !r.chapterTitle->isEmpty())
+                settings.title = *r.chapterTitle;
+            settings.numbered = false;
+        } else if (r.chapterTitle) {
+            settings.title = *r.chapterTitle;
+            settings.numbered = r.numbered;
+        } else if (r.partTitle) {
+            settings.title = *r.partTitle;
+            settings.numbered = true;
+        }
+        append(list, role, name, settings);
+        if (!r.enabled)
+            metadata(list, int(list.size() - 1)).insert("enabled", false);
+        // The manifest owns active settings. Keep only a different role's history.
+        if (role == Part)
+            r.partTitle.reset();
+        else if (role != Scene)
+            r.chapterTitle.reset();
+        if (r.partTitle || r.chapterTitle)
+            saved.insert(path, r);
+        else
+            saved.remove(path);
+        if (role == Scene)
+            return;
+
+        auto &children =
+            *list.back().as_table()->get_as<toml::array>(role == Part ? "chapters" : "scenes");
+        auto paths = disk.children.value(path);
+        auto rank = [&](const QString &child) {
+            auto found = saved.constFind(child);
+            return found == saved.cend() ? INT_MAX : found->position;
+        };
+        std::stable_sort(paths.begin(), paths.end(), [&](const QString &a, const QString &b) {
+            if (rank(a) != rank(b))
+                return rank(a) < rank(b);
+            return natural.compare(a, b) < 0;
+        });
+        for (const auto &child : paths) {
+            auto type = disk.entries.value(child).type;
+            if (role == Part && type == Entry::Directory)
+                add(children, Chapter, child, nameOf(child));
+            else if (role != Part && type == Entry::File && child.endsWith(".txt"))
+                add(children, Scene, child, nameOf(child));
+        }
+    }
+};
+
 bool references(const toml::node &node, const std::string &path) {
     if (node.is_string())
         return node.as_string()->get().find(path) != std::string::npos;
@@ -281,6 +428,9 @@ MutationResult Structure::apply(const Mutation &m) const {
         };
         auto dest = (creating || op == Action::Move) ? accepts(book, m.parent) : Generic;
         toml::array incoming;
+        auto saved = names.saved;
+        Registrar registrar{files, book.disk, saved};
+        registrar.natural.setNumericMode(true);
         if (creating) {
             require((op == Action::Part && dest == Part) ||
                         (op == Action::Chapter && (dest == Chapter || dest == Back)) ||
@@ -398,21 +548,32 @@ MutationResult Structure::apply(const Mutation &m) const {
                 if (dest != Generic) {
                     require(m.confirmed, "Registration requires confirmation.");
                     require((dest == Scene) == (item.type == Entry::File),
-                            "Choose a compatible destination.");
-                    if (dest == Scene) {
-                        auto src = files.read(path, 8388608);
-                        require(src.error.isEmpty() && !src.missing && editableText(src.bytes),
-                                "Choose a UTF-8 scene.");
-                    }
-                    append(incoming, dest, nameOf(to), m);
+                            dest == Scene ? "A chapter accepts only .txt scene files."
+                                          : "Drop a scene file onto a chapter.");
+                    registrar.add(incoming, dest, path, nameOf(to), &m);
                 } else
                     require(base != m.parent, "This item is already there.");
             } else {
                 auto &a = children(tree, base);
                 int i = indexOf(a, path);
-                if (dest == Generic)
+                if (dest == Generic) {
                     require(inside(m.parent, "other-files"), "Incompatible destination.");
-                else {
+                    remember(book, saved, path);
+                } else if ((type == Part && dest == Chapter) || (type == Chapter && dest == Part)) {
+                    const auto *registered =
+                        a[i].as_table()->get_as<toml::array>(type == Part ? "chapters" : "scenes");
+                    require(!registered || registered->empty(),
+                            type == Part ? "Move the registered chapters out of this part before "
+                                           "converting it to a chapter."
+                                         : "Move the registered scenes out of this chapter before "
+                                           "converting it to a part.");
+                    remember(book, saved, path);
+                    registrar.add(incoming, dest, path, nameOf(to), &m);
+                } else {
+                    require(type != Scene || dest == Scene,
+                            "Move scenes into a chapter or Other files.");
+                    require(dest != Scene || type == Scene,
+                            "A chapter cannot contain another folder.");
                     require(type == dest || ((type == Chapter || type == Back) &&
                                              (dest == Chapter || dest == Back) && m.confirmed),
                             "Incompatible destination.");
@@ -457,14 +618,20 @@ MutationResult Structure::apply(const Mutation &m) const {
         result.manifestChanged = candidate != manifest.bytes;
         bool writeNames = false;
         QByteArray encoded;
-        if (!result.moved.isEmpty() || m.visualName || creating) {
+        if (!result.moved.isEmpty() || m.visualName || creating || saved != names.saved) {
             require(names.error.isEmpty(), names.error);
             require(files.read(TreeNames::path, 8388608) == names.source,
-                    "Visual names changed. Refresh the tree and retry.");
+                    "Tree metadata changed. Refresh the tree and retry.");
             auto labels = remapNames(names, book.disk, m, result);
-            writeNames = labels != names.labels;
+            QMap<QString, SavedRegistration> remapped;
+            for (auto it = saved.cbegin(); it != saved.cend(); ++it) {
+                auto to = mapped(it.key(), result.moved);
+                if (!to.isEmpty() && entries.contains(it.key()))
+                    remapped.insert(to, it.value());
+            }
+            writeNames = labels != names.labels || remapped != names.saved;
             if (writeNames) {
-                encoded = encodeNames(labels);
+                encoded = encodeNames(labels, remapped);
                 auto problem = files.ensureStatsDirectory();
                 require(problem.isEmpty(), problem);
             }

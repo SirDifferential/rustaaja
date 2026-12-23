@@ -42,10 +42,10 @@ bool form(QWidget *owner, Mutation &m, const Catalog &book, QString heading) {
     QDialog dialog(owner);
     dialog.setWindowTitle(heading);
     QFormLayout layout(&dialog);
-    auto path = new QLabel(edit || m.action == Action::Rename ? first : m.parent);
+    auto path = new QLabel(edit || registration || m.action == Action::Rename ? first : m.parent);
     path->setTextFormat(Qt::PlainText);
     path->setWordWrap(true);
-    layout.addRow(edit || m.action == Action::Rename ? "Item" : "Folder", path);
+    layout.addRow(edit || registration || m.action == Action::Rename ? "Item" : "Folder", path);
     QLineEdit *name = nullptr, *title = nullptr, *visual = nullptr;
     QCheckBox *number = nullptr;
     QComboBox *separator = nullptr;
@@ -103,17 +103,45 @@ bool form(QWidget *owner, Mutation &m, const Catalog &book, QString heading) {
         m.numbered = number->isChecked();
     return true;
 }
-bool prepareMove(QWidget *owner, Mutation &m, const Catalog &book) {
+bool prepareMove(QWidget *owner, Mutation &m, const Structure &snapshot) {
+    const auto &book = snapshot.book;
     auto path = m.paths.first();
     if (m.parent.isEmpty())
         return false;
     if (inside(m.parent, "other-files"))
         return true;
     auto registered = book.registered.contains(path);
-    if (!registered && !inside(m.parent, "assets")) {
-        m.confirmed = book.disk.entries.value(path).type == Entry::File ||
-                      form(owner, m, book, "Register in manuscript");
-        return m.confirmed;
+    if (!registered && !inside(m.parent, "assets"))
+        m.confirmed = true;
+    const bool chapterTarget =
+        parentPath(m.parent) == "manuscript" && book.registered.contains(m.parent);
+    if (m.parent == "manuscript" || m.parent == "backmatter" || chapterTarget) {
+        for (const auto &item : m.paths) {
+            if (book.disk.entries.value(item).type != Entry::Directory)
+                continue;
+            const auto saved = snapshot.names.saved.value(item);
+            const auto current = book.registered.constFind(item);
+            if (current != book.registered.cend()) {
+                // Only an untitled chapter promoted to a part needs a new title.
+                if (m.parent != "manuscript" || parentPath(parentPath(item)) != "manuscript" ||
+                    !current->title.isEmpty() || saved.partTitle)
+                    continue;
+                const auto children = book.disk.children.value(item);
+                if (std::any_of(children.cbegin(), children.cend(), [&](const QString &child) {
+                        return book.registered.contains(child);
+                    }))
+                    continue;
+            } else if (chapterTarget ? (saved.chapterTitle || saved.partTitle)
+                                     : (!saved.chapterTitle.value_or(QString()).isEmpty() ||
+                                        (m.parent == "manuscript" && saved.partTitle))) {
+                continue;
+            }
+            Mutation entry(Action::Move, {item});
+            entry.parent = m.parent;
+            if (!form(owner, entry, book, "Register in manuscript"))
+                return false;
+            m.folders.insert(item, {entry.title, entry.numbered});
+        }
     }
     if (registered && (inside(path, "backmatter") != inside(m.parent, "backmatter")))
         return m.confirmed = confirm(
@@ -249,7 +277,7 @@ void Window::mutate(Mutation m) {
         }
         break;
     case Action::Move:
-        if (first.isEmpty() || !prepareMove(this, m, book))
+        if (first.isEmpty() || !prepareMove(this, m, snapshot))
             return;
         break;
     case Action::Remove: {

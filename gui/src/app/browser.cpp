@@ -210,6 +210,17 @@ void Browser::populate(const Catalog &book, const QString &parent, QStandardItem
         row->setData(int(entry.type), Kind);
         row->setData(book.registered.contains(path), HasProperties);
         QString tip = path;
+        if (book.registered.contains(path)) {
+            const bool part = parent == "manuscript";
+            QString role = reg.scene                ? "Scene"
+                           : part                   ? "Part"
+                           : parent == "backmatter" ? "Back matter chapter"
+                                                    : "Chapter";
+            tip.prepend(role + " — ");
+            row->setData(role, Qt::AccessibleDescriptionRole);
+            if (!reg.scene)
+                row->setForeground(part ? QColor("#efbc85") : QColor("#91c9ef"));
+        }
         if (!reg.heading.isEmpty())
             tip.prepend(reg.heading + "\n");
         if (!status.isEmpty())
