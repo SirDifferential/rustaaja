@@ -1,7 +1,9 @@
 #include "app/window.h"
+#include "app/browser.h"
 #include "version.h"
 #include <QDialogButtonBox>
 #include <QLabel>
+#include <QLineEdit>
 #include <QListWidget>
 #include <QMenuBar>
 #include <QMessageBox>
@@ -92,6 +94,73 @@ class ShellTest : public QObject {
         QVERIFY(QFile::link(path + "/structure.toml", path + "/book.toml"));
         QVERIFY(Session::resolve(path, false, error).isEmpty());
         QVERIFY(!error.isEmpty());
+    }
+    void newProjectDialog_data() {
+        QTest::addColumn<bool>("existing");
+        QTest::addColumn<bool>("cancel");
+        QTest::newRow("new folder") << false << false;
+        QTest::newRow("empty folder") << true << false;
+        QTest::newRow("cancel") << false << true;
+    }
+    void newProjectDialog() {
+        QFETCH(bool, existing);
+        QFETCH(bool, cancel);
+        QTemporaryDir d;
+        auto path = d.filePath("New book Ω");
+        if (existing) {
+            QVERIFY(QDir().mkdir(path));
+            // Simulate a previous book at the same path with its configuration open.
+            auto key = "browser/" +
+                       QCryptographicHash::hash(path.toUtf8(), QCryptographicHash::Sha256).toHex();
+            QSettings store;
+            store.beginGroup(key);
+            store.setValue("expanded", QStringList{});
+            store.setValue("file", "book.toml");
+        }
+        Window w(REAL_CLI);
+        w.show();
+        bool inspected = false;
+        QTimer::singleShot(0, &w, [&] {
+            auto dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+            if (!dialog)
+                return;
+            auto edit = dialog->findChild<QLineEdit *>();
+            auto buttons = dialog->findChild<QDialogButtonBox *>();
+            auto submit = buttons ? buttons->button(QDialogButtonBox::Ok) : nullptr;
+            if (edit && submit) {
+                edit->setText("   ");
+                inspected = !submit->isEnabled();
+                edit->setText(existing ? path + "/" : path);
+                inspected = inspected && submit->isEnabled();
+                QTest::keyClick(edit, cancel ? Qt::Key_Escape : Qt::Key_Return);
+            }
+            if (dialog->isVisible()) {
+                inspected = false;
+                dialog->reject();
+            }
+        });
+        action(w, "New project")->trigger();
+        QVERIFY(inspected);
+        if (cancel) {
+            QVERIFY(!QFileInfo::exists(path));
+            QVERIFY(Settings::recent().isEmpty());
+            return;
+        }
+        QTRY_VERIFY_WITH_TIMEOUT(contains(w, "registered scenes enabled"), 10000);
+        QVERIFY(QFileInfo::exists(path + "/book.toml"));
+        auto editor = w.findChild<RawEdit *>();
+        QVERIFY(editor);
+        QCOMPARE(editor->filename(), "manuscript/part-one/chapter-one/scene-one.txt");
+        auto tree = w.findChild<QTreeView *>();
+        QVERIFY(tree);
+        QCOMPARE(tree->currentIndex().data(Browser::Path).toString(), editor->filename());
+        QVERIFY(editor->isVisible());
+        QVERIFY(!editor->isReadOnly());
+        QCOMPARE(w.windowTitle(), path + " — rustaaja");
+        QCOMPARE(w.focusWidget(), editor);
+        QTest::keyClicks(w.focusWidget(), "Once");
+        QCOMPARE(editor->toPlainText(), "Once");
+        QCOMPARE(w.windowTitle(), path + " — rustaaja*");
     }
     void window() {
         QTemporaryDir d;

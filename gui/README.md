@@ -19,7 +19,7 @@ Omit the project argument to choose a folder in the window. The optional `--cli`
 
 ## Use the desktop preview
 
-- **New project** (`Ctrl+N`) initializes an empty folder using the CLI. You can also pass `--new DIRECTORY` at startup to create a folder in an existing parent.
+- **New project** (`Ctrl+N`) lets you type a path or use **Browse** to pick a parent folder and append a new name. Press **Create** to create the folder and initialize the book. The parent must exist. The new book opens with the cursor in its first scene, ready to type. You can also select an existing empty folder or pass `--new DIRECTORY` at startup.
 - **Open project** (`Ctrl+O`) accepts a folder containing `book.toml` and `structure.toml`. Double-click a recent book or choose it from **File → Recent projects**. Clearing the list leaves your books in place.
 - Opening a second book starts a separate window and process. If the same book is already open, rustaaja requests activation. Your compositor may require you to switch windows yourself. **Quit** closes only the current window.
 - **Options** (`Ctrl+,`) lets you preview green or amber prose on black, choose a typeface and adjust size, margins, wrapping and justification. Sitka Text is preferred if installed. You can also change the autosave interval and undo limits. Display preferences never change export profiles.

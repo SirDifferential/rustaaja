@@ -46,13 +46,13 @@ class Browser : public QWidget {
     bool reveal(const QString &path);
     void updateSelectionCount();
     void updateSizes();
-    Browser(const QString &root, Preview *preview);
+    Browser(const QString &root, Preview *preview, bool created = false);
     QTreeView *view() const { return tree; }
     const ProjectFiles &projectFiles() const { return files; }
     QStringList selection() const;
     std::function<void(Mutation)> onMove;
     void refreshStructure(const MutationResult &result, bool created);
-    void reload();
+    void reload(bool restoreView = true);
     void save() const;
 };
 } // namespace rustaaja

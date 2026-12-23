@@ -4,9 +4,11 @@
 #include "version.h"
 #include <QApplication>
 #include <QCloseEvent>
+#include <QDialogButtonBox>
 #include <QDir>
 #include <QFileDialog>
 #include <QLabel>
+#include <QLineEdit>
 #include <QListWidget>
 #include <QMenuBar>
 #include <QMessageBox>
@@ -56,6 +58,44 @@ QLabel *label(QString text, QString name = {}) {
     l->setWordWrap(true);
     return l;
 }
+QString newProjectFolder(QWidget *parent) {
+    QDialog dialog(parent);
+    dialog.setWindowTitle("New project");
+    auto layout = new QVBoxLayout(&dialog);
+    auto prompt = new QLabel("&Project folder", &dialog);
+    layout->addWidget(prompt);
+    auto row = new QHBoxLayout;
+    layout->addLayout(row);
+    auto path = new QLineEdit(&dialog);
+    prompt->setBuddy(path);
+    path->setPlaceholderText(QDir::current().filePath("My book"));
+    path->setMinimumWidth(path->fontMetrics().averageCharWidth() * 45);
+    row->addWidget(path);
+    auto browse = new QPushButton("&Browse…", &dialog);
+    browse->setAutoDefault(false);
+    row->addWidget(browse);
+    QObject::connect(browse, &QPushButton::clicked, &dialog, [&] {
+        auto folder = QFileDialog::getExistingDirectory(&dialog, "Choose a folder", path->text());
+        if (!folder.isEmpty()) {
+            path->setText(folder.endsWith('/') ? folder : folder + '/');
+            path->setFocus();
+        }
+    });
+    layout->addWidget(
+        label("Enter a new folder name inside an existing folder, or choose an empty folder."));
+    auto buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+    auto create = buttons->button(QDialogButtonBox::Ok);
+    create->setText("Create");
+    create->setDefault(true);
+    create->setEnabled(false);
+    QObject::connect(path, &QLineEdit::textChanged, create, [create](const QString &text) {
+        create->setEnabled(!text.trimmed().isEmpty());
+    });
+    QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    layout->addWidget(buttons);
+    return dialog.exec() == QDialog::Accepted ? QDir(path->text()).path() : QString();
+}
 QString about() {
     return QString("rustaaja %1\nBuild %2\n%3 · %4\n\nSoftware license unspecified.\n\nQt %5 · The "
                    "Qt Company and contributors\nLGPL v3, GPL or commercial terms.\n\ntoml++ · "
@@ -70,8 +110,7 @@ Window::Window(QString cli) : overrideCli(cli) {
     setWindowTitle("rustaaja");
     auto file = menuBar()->addMenu("&File");
     createAction = file->addAction("&New project…", QKeySequence::New, this, [this] {
-        auto dir =
-            QFileDialog::getExistingDirectory(this, "Choose an empty folder for the new project");
+        auto dir = newProjectFolder(this);
         if (!dir.isEmpty())
             openProject(dir, true);
     });
@@ -150,7 +189,7 @@ Window::Window(QString cli) : overrideCli(cli) {
     right->addWidget(emblem);
     caption = label("WELCOME", "muted");
     heading = label("Open a book", "heading");
-    detail = label("Choose a project folder or start a new book in an empty folder.");
+    detail = label("Choose a project folder or start a new book in a new or empty folder.");
     folder = label("", "muted");
     folder->setTextInteractionFlags(Qt::TextSelectableByMouse);
     for (auto line : {caption, heading, detail, folder}) {
@@ -289,12 +328,12 @@ bool Window::openProject(QString path, bool create) {
         enter(path);
     return true;
 }
-void Window::enter(QString path) {
+void Window::enter(QString path, bool created) {
     root = path;
     setDirty(false);
     auto preview = new Preview;
     preview->apply(settings);
-    browser = new Browser(root, preview);
+    browser = new Browser(root, preview, created);
     for (auto old : {split->replaceWidget(0, browser), split->replaceWidget(1, preview)}) {
         old->hide();
         old->setParent(this);
@@ -309,6 +348,8 @@ void Window::enter(QString path) {
     authorTools();
     browser->show();
     preview->show();
+    if (created)
+        preview->source->setFocus();
     if (!Settings::remember(root))
         notice(
             "Could not update recent projects. Check permissions or clear the list to reset it.");
@@ -359,7 +400,7 @@ void Window::finished(const Result &result) {
     if (!pending.isEmpty()) {
         auto path = std::exchange(pending, {});
         if (result.outcome == Outcome::Success) {
-            enter(path);
+            enter(path, true);
             return;
         }
         session.release();

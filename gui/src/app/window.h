@@ -56,7 +56,7 @@ class Window : public QMainWindow {
     bool sync(bool saving, bool closing = false);
     void refresh();
     void apply();
-    void enter(QString path);
+    void enter(QString path, bool created = false);
     void run(bool create);
     void finished(const Result &result);
     void notice(QString text);

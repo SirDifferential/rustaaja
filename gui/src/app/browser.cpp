@@ -84,7 +84,7 @@ QString rootLabel(const QString &path) {
     return names.value(path, path);
 }
 } // namespace
-Browser::Browser(const QString &root, Preview *viewer)
+Browser::Browser(const QString &root, Preview *viewer, bool created)
     : files(root), preview(viewer), documents(files), clock(files) {
     key = "browser/" +
           QString::fromLatin1(
@@ -138,7 +138,7 @@ Browser::Browser(const QString &root, Preview *viewer)
             !(QApplication::keyboardModifiers() & (Qt::ControlModifier | Qt::ShiftModifier)))
             open(index);
     });
-    reload();
+    reload(!created);
 }
 void Browser::populate(const Catalog &book, const QString &parent, QStandardItem *item) {
     for (const auto &path : book.disk.children.value(parent)) {
@@ -232,7 +232,7 @@ void Browser::save() const {
     store.setValue("file", current);
     store.setValue("scroll", tree->verticalScrollBar()->value());
 }
-void Browser::reload() {
+void Browser::reload(bool restoreView) {
     auto prior = documents.registry;
     documents.refreshRegistry();
     if (prior != documents.registry)
@@ -284,8 +284,8 @@ void Browser::reload() {
     }
     QSettings store;
     store.beginGroup(key);
-    const bool restoring = store.contains("expanded");
-    auto file = store.value("file").toString();
+    const bool restoring = restoreView && store.contains("expanded");
+    auto file = restoring ? store.value("file").toString() : QString();
     if (!items.contains(file) || inventory.entries.value(file).type == Entry::Directory) {
         file = book.firstScene;
         if (!book.errors.isEmpty() && items.contains(book.errors.firstKey()))

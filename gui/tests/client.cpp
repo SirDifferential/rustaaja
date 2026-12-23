@@ -1,4 +1,5 @@
 #include "cli/client.h"
+#include "cli/processgroup.h"
 #include "cli/stream.h"
 #include <QtTest>
 #include <cerrno>
@@ -29,6 +30,49 @@ Result run(CliClient &client, Request request) {
 class ClientTest : public QObject {
     Q_OBJECT
   private slots:
+    void sessionAfterExit() {
+        ProcessGroup group;
+        QProcess child;
+        QVERIFY(group.prepare(child));
+        child.start("/bin/true", {});
+        QVERIFY(child.waitForStarted());
+        auto pid = child.processId();
+        QVERIFY(child.waitForFinished());
+        QCOMPARE(child.exitCode(), 0);
+        QCOMPARE(group.confirm(pid), QString());
+        QCOMPARE(group.descendants(), ProcessGroup::Empty);
+    }
+    void deniedSession() {
+        ProcessGroup group;
+        QProcess child;
+        QVERIFY(group.prepare(child));
+        auto setup = child.childProcessModifier();
+        child.setChildProcessModifier([setup] {
+            // A process group leader cannot create a new session.
+            if (::setpgid(0, 0) != 0)
+                ::_exit(124);
+            setup();
+        });
+        child.start("/bin/true", {});
+        QVERIFY(child.waitForStarted());
+        auto pid = child.processId();
+        QVERIFY(child.waitForFinished());
+        QCOMPARE(child.exitCode(), 125);
+        QCOMPARE(group.confirm(pid), "Cannot create compiler session: " + qt_error_string(EPERM));
+        QVERIFY(!group.signal(SIGTERM, true));
+    }
+    void missingSession() {
+        ProcessGroup group;
+        QProcess child;
+        QVERIFY(group.prepare(child));
+        child.setChildProcessModifier([] {});
+        child.start("/bin/true", {});
+        QVERIFY(child.waitForStarted());
+        auto pid = child.processId();
+        QVERIFY(child.waitForFinished());
+        QVERIFY(!group.confirm(pid).isEmpty());
+        QVERIFY(!group.signal(SIGTERM, true));
+    }
     void channels() {
         QTemporaryDir dir(QDir::tempPath() + "/book Ω ; XXXXXX");
         QVERIFY(dir.isValid());

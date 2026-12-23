@@ -167,7 +167,7 @@ class Job final : public QObject {
         else
             args = QStringList{"--project", working} + args;
         args = QStringList{"--format", "ndjson"} + args;
-        if (!ProcessGroup::prepare(process)) {
+        if (!group.prepare(process)) {
             fail(Outcome::LaunchError, "Linux process containment is unavailable.");
             complete();
             return;
@@ -183,8 +183,8 @@ class Job final : public QObject {
         : QObject(&owner), client(owner), result(prepare(std::move(request), id)), stream(result) {
         connect(&tick, &QTimer::timeout, this, &Job::poll);
         connect(&process, &QProcess::started, this, [this] {
-            if (!group.confirm(process.processId())) {
-                fail(Outcome::CleanupError, "Compiler did not start in its own session.");
+            if (auto error = group.confirm(process.processId()); !error.isEmpty()) {
+                fail(Outcome::CleanupError, error);
                 process.kill();
                 return;
             }
