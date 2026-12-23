@@ -19,6 +19,10 @@ The starter targets a black-on-white paperback. We chose the listed 6.14 × 9.21
 | 501–700 | 0.75 |
 | 701–828 | 0.875 |
 
+## Maps and other illustrations
+
+Maps can lose labels at the edges when cropped. Authors choose [image placement](cli/MARKUP_LANGUAGE.md#image-directive) per illustration so the same chapter can include a full-bleed painting and a map with margins. The fitted layout uses the profile’s text area to keep labels clear of the binding. PDF checks resolution at the resulting image size and verifies placement against physical page parity, including when page numbering restarts.
+
 ## Page openings
 
 We measured the most common layout across 22 numbered chapters in a hand-corrected print reference. Twenty-one shared the same heading position and 19 shared the same starting position for prose. The illustrated example uses the same spacing for regular prose and epigraphs. Three chapters begin with dedicated plates after a heading-only page.

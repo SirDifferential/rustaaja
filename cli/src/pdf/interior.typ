@@ -30,8 +30,8 @@
   let s = if calc.odd(here().page()) { c.recto } else { c.verso }
   align(center, text(size: 9pt, hyphenate: false, s))
 }
-#let plate(img) = box(width: 100%, height: 100%, clip: true,
-  place(top + left, dx: img.x * 1pt, dy: img.y * 1pt,
+#let plate(img) = context box(width: 100%, height: 100%, clip: true,
+  place(top + left, dx: img.x.at(if g.facing and calc.even(here().page()) { 1 } else { 0 }) * 1pt, dy: img.y * 1pt,
     image(img.path, width: img.w * 1pt, height: img.h * 1pt, fit: "stretch")))
 #let run(r) = {
   if r == none { return linebreak() }

@@ -260,14 +260,18 @@ fn directive(
         return Err("image src must be a relative path under assets/images/");
     }
     let layout = match attrs.remove("layout").as_deref().unwrap_or("inline") {
-        "inline" => {
+        mode @ ("inline" | "fullpage-fit") => {
             let width = attrs.remove("width").unwrap_or_else(|| "100%".into());
             if !crate::project::profile::valid_image_width(&width) {
                 return Err("image width must be 1% through 100%");
             }
-            Layout::Inline {
-                width,
-                caption: attrs.remove("caption"),
+            if mode == "fullpage-fit" {
+                Layout::FullPageFit { width }
+            } else {
+                Layout::Inline {
+                    width,
+                    caption: attrs.remove("caption"),
+                }
             }
         }
         "fullpage" => {

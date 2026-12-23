@@ -82,13 +82,14 @@ QString directive(const QByteArray &token, bool nested, QStringList &assets,
                 fields.value("crop", "center")))
             return {};
         fields.remove("crop");
-    } else if (layout == "inline") {
+    } else if (layout == "inline" || (layout == "fullpage-fit" && !nested)) {
         static const QRegularExpression width(
             R"(^0*(?:[1-9][0-9]?(?:\.[0-9]{1,36}0*)?|100(?:\.0+)?)%$)");
         if (!width.match(fields.value("width", "100%")).hasMatch())
             return {};
         fields.remove("width");
-        fields.remove("caption");
+        if (layout == "inline")
+            fields.remove("caption");
     } else
         return {};
     if (!fields.empty())

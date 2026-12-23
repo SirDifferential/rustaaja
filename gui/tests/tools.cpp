@@ -188,10 +188,26 @@ class ToolTest : public QObject {
         QCOMPARE(map.images[0]["alt"], pic.alt);
         pic.width = 101;
         QVERIFY(pic.directive().isEmpty());
-        pic.full = true;
+        pic.layout = Illustration::FullPage;
         pic.crop = "top";
         QVERIFY(!pic.directive().contains("caption"));
         QVERIFY(!pic.directive().contains("width"));
+        pic.layout = Illustration::FullPageFit;
+        pic.width = 75;
+        auto fit = pic.directive();
+        QVERIFY(fit.contains("layout=\"fullpage-fit\""));
+        QVERIFY(fit.contains("width=\"75%\""));
+        QVERIFY(!fit.contains("crop") && !fit.contains("caption"));
+        QVERIFY(map.parse(fit, {}));
+        QCOMPARE(map.images[0]["layout"], "fullpage-fit");
+        for (auto attr : {"crop=\"top\"", "caption=\"test\""}) {
+            auto invalid = fit;
+            invalid.replace("/]", QByteArray(attr) + " /]");
+            QVERIFY(!map.parse(invalid, {}));
+        }
+        pic.width = 101;
+        QVERIFY(pic.directive().isEmpty());
+        pic.width = 75;
         Preview preview;
         Browser browser(f.d.path(), &preview);
         auto e = preview.source;

@@ -28,7 +28,7 @@ The full ODT uses single-spaced 12 pt type on 6.13 × 9.25 inch pages, with cent
 
 This is a typesetting example. The paperback and ODT use a synthetic test ISBN. Replace it with an assigned ISBN before publication. The full EPUB includes the supplied cover. Both EPUB and ODT include six illustrations and maps plus seven pages of the *Waterfall Dance* score. The EPUB places each image in a separate document and fits the entire image within the reader viewport where supported.
 
-Print uses a proportional center crop to fill each page through the bleed. The compact demo illustrations yield 108–159 ppi at this size. The [paperback profile](export-profiles/paperback.toml) sets a lower minimum for this example.
+The paperback centers [The Golden City map](manuscript/part-one/chapter-06/scene-02.txt) within the margins using `fullpage-fit`. The other plates use a proportional center crop to fill each page through the bleed. The compact demo illustrations yield 144.6–159 ppi at this size. The [paperback profile](export-profiles/paperback.toml) sets a lower minimum for this example.
 
 ```toml
 [images]

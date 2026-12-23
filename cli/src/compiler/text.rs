@@ -29,6 +29,16 @@ pub enum Content {
     Image(ResolvedImage),
 }
 
+impl Content {
+    pub(crate) fn is_plate(&self) -> bool {
+        matches!(self, Self::Image(img) if img.layout.is_plate())
+    }
+
+    pub(crate) fn is_fitted_plate(&self) -> bool {
+        matches!(self, Self::Image(img) if matches!(img.layout, Layout::FullPageFit { .. }))
+    }
+}
+
 #[derive(Debug)]
 pub struct ResolvedImage {
     pub src: String,
@@ -230,8 +240,7 @@ impl<'a> Resolver<'a> {
                     })
                 }
             };
-            let art =
-                matches!(&content,Content::Image(img) if matches!(img.layout,Layout::FullPage{..}));
+            let art = content.is_plate();
             let break_before = art || flow.after_art || flow.started && !flow.pending.is_empty();
             out.push(Block {
                 span,

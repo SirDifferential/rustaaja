@@ -118,7 +118,7 @@ struct Renderer {
             if (overrides[path.toStdString()])
                 path.clear();
         }
-        bool full = fields["layout"] == "fullpage";
+        bool full = fields.value("layout", "inline") != "inline";
         auto b = cursor.blockFormat();
         b.setAlignment(Qt::AlignHCenter);
         b.setTextIndent(0);

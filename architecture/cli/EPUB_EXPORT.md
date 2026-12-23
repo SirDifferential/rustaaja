@@ -10,7 +10,7 @@ Navigation links to part and chapter headings, including named back matter. A si
 
 ## Text and illustrations
 
-Normal text uses the reader’s font and size. [Profile styles](STYLE_SYSTEM.md) can assign fonts to specific passages. Reading systems may override fonts, CSS, viewport fitting, pagination and page breaks. Full-page illustrations preserve the entire image. In-flow images use proportional widths and optional captions. Include alternate text in the [image directive](MARKUP_LANGUAGE.md#image-directive).
+Normal text uses the reader’s font and size. [Profile styles](STYLE_SYSTEM.md) can assign fonts to specific passages. Reading systems may override fonts, CSS, viewport fitting, pagination and page breaks. Both `fullpage` and `fullpage-fit` preserve the entire image in a dedicated document. The latter requests the specified percentage width with a viewport height limit. In-flow images use proportional widths and optional captions. Include alternate text in the [image directive](MARKUP_LANGUAGE.md#image-directive).
 
 Set `max_content_bytes` under `[epub]` to change the soft XHTML document size target of 250,000 UTF-8 bytes. The exporter splits between blocks and reopens surrounding styles. A single paragraph may exceed the target and trigger `W0501`.
 

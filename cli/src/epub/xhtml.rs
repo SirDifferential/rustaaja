@@ -115,6 +115,15 @@ impl Renderer<'_> {
                         self.classes.plate = true;
                         plate(url, &img.alt)
                     }
+                    Layout::FullPageFit { width } => {
+                        self.classes.plate = true;
+                        let next = self.classes.widths.len();
+                        let i = self.classes.widths.entry(width.clone()).or_insert(next);
+                        format!(
+                            r#"<div class="plate"><img class="w{i}" src="{url}" alt="{}"/></div>"#,
+                            escape(&img.alt)
+                        )
+                    }
                     Layout::Inline { width, caption } => {
                         let next = self.classes.widths.len();
                         let i = self.classes.widths.entry(width.clone()).or_insert(next);
@@ -171,7 +180,13 @@ impl Renderer<'_> {
         for scene in scenes {
             for block in &scene.blocks {
                 let markup = self.block(block);
-                let art = matches!(&block.content,Content::Image(i) if matches!(i.layout,Layout::FullPage{..}));
+                let art = block.content.is_plate();
+                // Keep the preceding divider with prose, outside any styled block.
+                if block.content.is_fitted_plate() && separator.is_some() {
+                    body.push_str(&"</div>".repeat(active.len()));
+                    active.clear();
+                    body.push_str(&self.separator(separator.take()));
+                }
                 let path = chain(&block.context, None);
                 let boundary = self.separator(separator.take());
                 let mut prefix = transition(&active, &path, "div", &mut self.classes);

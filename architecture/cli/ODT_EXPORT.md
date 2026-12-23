@@ -27,6 +27,6 @@ In LibreOffice Writer, use **Tools → Update → All Indexes and Tables** to po
 
 One master page and reusable paragraph and character styles keep the document editable. Generated front matter is centered and the index retains its hierarchy. Numbered chapters use a larger opening gap than named sections. See [opening measurements](../print.md#page-openings).
 
-Each chapter starts on a new page. In a multi-part book each part title has its own page. Opening art follows a single heading. Full-page images fit within the text area without cropping. In-flow images follow the manuscript order with proportional sizing and optional captions.
+Each chapter starts on a new page. In a multi-part book each part title has its own page. Opening art follows a single heading. Full-page images fit within the text area without cropping. For `fullpage-fit`, use the requested width as a maximum and put half the unused height above the centered image paragraph. Reserve 3 pt for the frame baseline when height limits the image. In-flow images follow the manuscript order with proportional sizing and optional captions.
 
 The exporter checks the package, embedded resources and XML against the local [ODF 1.3](https://docs.oasis-open.org/office/OpenDocument/v1.3/) schemas before publication.

@@ -1,1 +1,1 @@
-[image src="assets/images/plate-05.jpg" layout="fullpage" alt="The Golden City" crop="center" /]
+[image src="assets/images/plate-05.jpg" layout="fullpage-fit" alt="The Golden City" /]

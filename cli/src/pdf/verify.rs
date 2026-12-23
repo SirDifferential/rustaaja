@@ -205,7 +205,7 @@ impl Proof {
         Ok(())
     }
 
-    fn plate(&self, dir: &Path, page: &Value, c: &Value) -> Result<()> {
+    fn plate(&self, dir: &Path, page: &Value, c: &Value, side: usize) -> Result<()> {
         let obj = page["contents"][0]
             .as_str()
             .and_then(|s| s.split_whitespace().next())
@@ -226,7 +226,7 @@ impl Proof {
             0.,
             0.,
             img["h"].as_f64().unwrap(),
-            img["x"].as_f64().unwrap(),
+            img["x"][side].as_f64().unwrap(),
             self.g.sheet().1 - img["h"].as_f64().unwrap() - img["y"].as_f64().unwrap(),
         ];
         let tokens: Vec<_> = stream.split_whitespace().collect();
@@ -390,7 +390,7 @@ impl Proof {
                 if !list.is_empty() || start.is_none() {
                     return Err(bad("illustration page has extra content"));
                 }
-                self.plate(dir, page, c)?;
+                self.plate(dir, page, c, side)?;
                 continue;
             }
             if c["kind"] == "part" && start.is_none() {

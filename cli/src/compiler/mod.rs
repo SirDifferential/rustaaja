@@ -176,7 +176,7 @@ fn scenes(
     book: &Manuscript,
     selected: &HashSet<&str>,
     resolver: &mut Resolver,
-) -> Vec<Scene> {
+) -> Result<Vec<Scene>, Vec<Diagnostic>> {
     let mut flow = Flow::default();
     let mut scenes: Vec<Scene> = vec![];
     let mut previous = Separator::Default;
@@ -195,6 +195,26 @@ fn scenes(
         }
         if let Some(last) = scenes.last_mut() {
             last.separator_after = separator(previous, settings.kind.unwrap());
+            // A page boundary supplies the space between plates. As in print,
+            // a visible divider needs a neighboring text page.
+            let left = &last.blocks.last().unwrap().content;
+            let right = &blocks[0].content;
+            if left.is_plate()
+                && right.is_plate()
+                && (left.is_fitted_plate() || right.is_fitted_plate())
+            {
+                if matches!(
+                    last.separator_after,
+                    Some(SeparatorKind::Image | SeparatorKind::Rule)
+                ) {
+                    return Err(vec![*issue(
+                        "E0302",
+                        &last.path,
+                        "a visible separator cannot fit between two full-page images, set separator_after to none",
+                    )]);
+                }
+                last.separator_after = None;
+            }
             if last.separator_after == Some(SeparatorKind::Image) {
                 resolver.assets.insert(settings.image.clone().unwrap());
             }
@@ -206,7 +226,7 @@ fn scenes(
         });
         previous = after;
     }
-    scenes
+    Ok(scenes)
 }
 
 /// A single complete, validated source snapshot for one or more targets.
@@ -307,7 +327,7 @@ impl<'a> Source<'a> {
                     if !node.effective_enabled {
                         continue;
                     }
-                    let scenes = scenes(ch, path, &self.manuscript, &selected, &mut resolver);
+                    let scenes = scenes(ch, path, &self.manuscript, &selected, &mut resolver)?;
                     if scenes.is_empty() && partial {
                         continue;
                     }

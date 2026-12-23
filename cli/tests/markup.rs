@@ -218,6 +218,10 @@ fn malformed_syntax_never_returns_a_partial_scene() {
             "[note]\n[image src=\"assets/images/a\" alt=\"\" layout=\"fullpage\"/]\n[/note]",
             "E0205",
         ),
+        (
+            "[note]\n[image src=\"assets/images/a\" alt=\"\" layout=\"fullpage-fit\"/]\n[/note]",
+            "E0205",
+        ),
     ] {
         let r = parse_str(input);
         assert!(r.scene.is_none(), "{input}");
@@ -240,6 +244,9 @@ fn malformed_attributes_and_paths() {
         r#"src="assets/images/a" alt="" width="101%""#,
         r#"src="assets/images/a" alt="" width="80""#,
         r#"src="assets/images/a" alt="" layout="fullpage" caption="no""#,
+        r#"src="assets/images/a" alt="" layout="fullpage-fit" caption="no""#,
+        r#"src="assets/images/a" alt="" layout="fullpage-fit" crop="top""#,
+        r#"src="assets/images/a" alt="" layout="fullpage-fit" width="101%""#,
         r#"src="assets/images/a" alt="" layout="fullpage" width="50%""#,
         r#"src="assets/images/a" alt="" layout="fullpage" crop="none""#,
         r#"src="assets/images/a" alt="" other="x""#,
@@ -410,4 +417,18 @@ fn whitespace_styles_respect_line_break_modes() {
         panic!()
     };
     assert_eq!(plain(paragraph(&children[0])), "A\nB");
+}
+
+#[test]
+fn fitted_plates_default_to_the_full_text_width() {
+    let scene = valid(r#"[image src="assets/images/a.png" alt="" layout="fullpage-fit" /]"#);
+    let BlockKind::Image(image) = &scene.blocks[0].kind else {
+        panic!()
+    };
+    assert_eq!(
+        image.layout,
+        Layout::FullPageFit {
+            width: "100%".into()
+        }
+    );
 }

@@ -195,7 +195,7 @@ impl<'a> Parser<'a, '_> {
                         kind,
                         BlockKind::PageBreak
                             | BlockKind::Image(Image {
-                                layout: Layout::FullPage { .. },
+                                layout: Layout::FullPage { .. } | Layout::FullPageFit { .. },
                                 ..
                             })
                     )

@@ -41,18 +41,29 @@ Semantic constraints:
 - An inline style containing only Unicode whitespace raises `W0202` at its opening tag. This includes spaces, tabs, nonbreaking spaces and single line breaks. The check uses decoded text before whitespace collapse. Nested styles count toward their parents, so `[emphasis][strong] [/strong][/emphasis]` warns twice. A letter, punctuation, escaped literal or combining mark makes its enclosing styles nonempty and meaningful.
 - To clear the warning in `one[emphasis] [/emphasis]two`, remove the tags and keep the space between the words. Normal spacing rules still apply. If trimming removes all content, the compiler omits the empty run and any resulting empty paragraph.
 - In preserve-lines block, single newlines become hard line breaks, no W0201; multiple newlines still separate paragraphs, multiple ordinary spaces collapse. Nested block's explicit/default whitespace mode governs its content. Hard line breaks are not legal in ordinary collapse blocks. Inline tags in preserve-lines may span a hard line break but not a paragraph.
-- Structural directives may occur at scene/block boundaries, but pagebreak/fullpage must be top-level scene items (no enclosing style). Images are block items at their manuscript position, not inline text glyphs. No hanging caption or text outside a directive.
+- Structural directives may occur at scene/block boundaries, but `pagebreak`, `fullpage` and `fullpage-fit` require a top-level position outside any style. Images are block items at their manuscript position, not inline text glyphs. No hanging caption or text outside a directive.
 - A scene ends independently; never carries open styles to next scene. Empty scene warning.
 
 ## Image directive
 
 ```text
 [image src="assets/images/city.png" layout="fullpage" alt="Night city" crop="top" /]
+[image src="assets/images/city-map.png" layout="fullpage-fit" alt="City districts" width="90%" /]
 [image src="assets/images/map.png" alt="Northern map" width="80%" caption="The North" /]
 [pagebreak /]
 ```
 
-Attributes: src required, path under assets/images; alt required string (empty for decorative image); layout optional "inline" (default, in-flow block) or "fullpage"; width optional 1–100% (default 100%) only inline, percentage of text area; caption optional plain string only inline; crop optional only fullpage "center" (default), top, bottom, left, right. No stretch. Crop applies print only. Pagebreak has zero attributes, a best-effort explicit break in EPUB, page break in ODT/PDF; collapse redundant boundaries. No arbitrary attrs/URLs.
+Every image requires a project-relative `src` under `assets/images` and an `alt` string. Use `alt=""` for decorative images. All layouts preserve the aspect ratio.
+
+| Layout | Placement | Optional attributes |
+| --- | --- | --- |
+| `inline` (default) | In-flow block | `width`, plain-text `caption` |
+| `fullpage` | Own page. PDF fills the sheet including bleed and crops the excess. | `crop` for PDF only, one of `center` (default), `top`, `bottom`, `left`, `right` |
+| `fullpage-fit` | Own page. PDF and ODT center the whole image horizontally and vertically inside the margins. | `width` |
+
+`width` accepts 1–100% of the text area and defaults to 100%. A fitted image scales down further if its height would exceed the available space. EPUB puts each full-page image in its own document and shows the complete image. Set `separator_after = "none"` between consecutive image-only scenes. A space merges with the page break. A rule or image divider between plates involving a fitted image triggers `E0302`.
+
+`pagebreak` accepts no attributes. It requests a break in EPUB and starts a page in ODT and PDF. Redundant boundaries collapse. Unknown attributes and external URLs are invalid.
 
 ## Transformations and spans
 

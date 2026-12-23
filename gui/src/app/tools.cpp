@@ -228,7 +228,7 @@ void Window::insertImage() {
     QPushButton copy("Import PNG or JPEG…");
     QLineEdit alt, caption;
     alt.setPlaceholderText("Leave blank for a decorative image");
-    layout.addItems({"In flow", "Full page"});
+    layout.addItems({"In flow", "Full page (fill and crop)", "Full page (fit within margins)"});
     crop.addItems({"center", "top", "bottom", "left", "right"});
     crop.setEnabled(false);
     QSpinBox width;
@@ -248,10 +248,10 @@ void Window::insertImage() {
     QDialogButtonBox buttons(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
     buttons.button(QDialogButtonBox::Ok)->setText("Insert");
     form.addRow(&buttons);
-    connect(&layout, &QComboBox::currentIndexChanged, &d, [&](int full) {
-        width.setEnabled(!full);
-        caption.setEnabled(!full);
-        crop.setEnabled(full);
+    connect(&layout, &QComboBox::currentIndexChanged, &d, [&](int mode) {
+        width.setEnabled(mode != Illustration::FullPage);
+        caption.setEnabled(mode == Illustration::Inline);
+        crop.setEnabled(mode == Illustration::FullPage);
     });
     connect(&copy, &QPushButton::clicked, &d, [&] {
         auto file = QFileDialog::getOpenFileName(
@@ -274,7 +274,7 @@ void Window::insertImage() {
                            alt.text(),
                            caption.text(),
                            crop.currentText(),
-                           bool(layout.currentIndex()),
+                           Illustration::Layout(layout.currentIndex()),
                            width.value()};
         auto problem = image.prepare(files, file);
         if (!problem.isEmpty())

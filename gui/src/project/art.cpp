@@ -27,11 +27,13 @@ QByteArray Illustration::directive() const {
         return " " + key + "=\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
     };
     QString token = "[image" + attr("src", path) + attr("alt", alt);
-    if (full)
+    if (layout == FullPage)
         token += attr("layout", "fullpage") + attr("crop", crop);
     else {
+        if (layout == FullPageFit)
+            token += attr("layout", "fullpage-fit");
         token += attr("width", QString::number(width) + "%");
-        if (!caption.isEmpty())
+        if (layout == Inline && !caption.isEmpty())
             token += attr("caption", caption);
     }
     auto bytes = (token + " /]").toUtf8();

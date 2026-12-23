@@ -104,6 +104,7 @@ impl Writer<'_> {
         fraction: f64,
         new_page: bool,
         spacing: &str,
+        center_page: bool,
     ) -> Result<()> {
         let pic = &self.pictures[src];
         // An as-character frame shares a line with a baseline. Leave room
@@ -112,7 +113,11 @@ impl Writer<'_> {
         if width <= 0. || length(width) == "0pt" || length(width * pic.aspect) == "0pt" {
             return Err(issue("E0302", src, "image cannot fit the ODT text area"));
         }
-        let para = format!(r#" fo:text-align="center" fo:line-height="100%"{spacing}"#);
+        let mut para = format!(r#" fo:text-align="center" fo:line-height="100%"{spacing}"#);
+        if center_page {
+            let top = (self.styles.height - width * pic.aspect) / 2.;
+            write!(para, r#" fo:margin-top="{}""#, length(top)).unwrap();
+        }
         let style = self.styles.named(
             "Illustration",
             &para,
@@ -124,7 +129,7 @@ impl Writer<'_> {
         Ok(())
     }
 
-    fn separator(&mut self, kind: SeparatorKind) -> Result<()> {
+    fn separator(&mut self, kind: SeparatorKind, new_page: bool) -> Result<()> {
         let s = &self.styles.profile.scene_separator;
         let width = percent(s.width.as_ref().unwrap());
         let em = |v: &Option<String>| length(pt(v.as_ref().unwrap(), self.styles.size));
@@ -135,7 +140,14 @@ impl Writer<'_> {
         );
         let props = match kind {
             SeparatorKind::Image => {
-                return self.image(s.image.as_ref().unwrap(), "", width, false, &spacing);
+                return self.image(
+                    s.image.as_ref().unwrap(),
+                    "",
+                    width,
+                    new_page,
+                    &spacing,
+                    false,
+                );
             }
             SeparatorKind::Rule => {
                 let inset = length(self.styles.width * (1. - width) / 2.);
@@ -147,14 +159,23 @@ impl Writer<'_> {
         };
         let name = self
             .styles
-            .named("Separator", &props, r#" fo:font-size="1pt""#, false);
+            .named("Separator", &props, r#" fo:font-size="1pt""#, new_page);
         write!(self.content, r#"<text:p text:style-name="{name}"/>"#).unwrap();
         Ok(())
     }
 
-    fn scene(&mut self, scene: &Scene, own_page: bool) -> Result<()> {
+    fn scene(
+        &mut self,
+        scene: &Scene,
+        own_page: bool,
+        leading: Option<SeparatorKind>,
+    ) -> Result<()> {
         for (i, b) in scene.blocks.iter().enumerate() {
-            let boundary = (b.break_before || own_page && i == 0) && !self.content.is_empty();
+            let mut boundary = (b.break_before || own_page && i == 0) && !self.content.is_empty();
+            if let Some(kind) = leading.filter(|_| i == 0) {
+                self.separator(kind, boundary)?;
+                boundary = false;
+            }
             match &b.content {
                 Content::Paragraph(runs) => {
                     if own_page && i == 0 {
@@ -196,16 +217,21 @@ impl Writer<'_> {
                     let (fraction, caption) = match &img.layout {
                         Layout::Inline { width, caption } => (percent(width), caption.as_deref()),
                         Layout::FullPage { .. } => (1., None),
+                        Layout::FullPageFit { width } => (percent(width), None),
                     };
-                    self.image(&img.src, &img.alt, fraction, boundary, "")?;
+                    self.image(
+                        &img.src,
+                        &img.alt,
+                        fraction,
+                        boundary,
+                        "",
+                        matches!(img.layout, Layout::FullPageFit { .. }),
+                    )?;
                     if let Some(text) = caption {
                         self.simple("Caption", text, self.styles.size, 0., false)
                     }
                 }
             }
-        }
-        if let Some(kind) = scene.separator_after {
-            self.separator(kind)?
         }
         Ok(())
     }
@@ -281,7 +307,7 @@ impl Writer<'_> {
                 Front::Dedication => {
                     let body = self.styles.size;
                     self.styles.size = 10.;
-                    self.scene(doc.dedication.as_ref().unwrap(), true)?;
+                    self.scene(doc.dedication.as_ref().unwrap(), true, None)?;
                     self.styles.size = body;
                 }
                 Front::Contents => self.toc(doc),
@@ -301,8 +327,20 @@ impl Writer<'_> {
                 self.centered("Chapter", 24., 206.5, gap, true)
             };
             write!(self.content,r#"<text:h text:style-name="{name}" text:outline-level="{}" xml:id="{}">{}</text:h>"#,h.depth+1,h.id,prose(&h.label)).unwrap();
+            let mut leading = None;
             for scene in &section.scenes {
-                self.scene(scene, false)?
+                self.scene(scene, false, leading.take())?;
+                if let Some(kind) = scene.separator_after {
+                    if scene
+                        .blocks
+                        .last()
+                        .is_some_and(|b| b.content.is_fitted_plate())
+                    {
+                        leading = Some(kind);
+                    } else {
+                        self.separator(kind, false)?;
+                    }
+                }
             }
         }
         Ok(())

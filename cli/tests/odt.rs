@@ -403,3 +403,39 @@ fn whitespace_warning_allows_export_but_strict_preserves_previous_file() {
     assert_eq!(events.last().unwrap()["errors"], 0);
     assert_eq!(fs::read(file).unwrap(), published);
 }
+
+#[test]
+fn fitted_plate_centers_the_complete_image_on_its_own_page() {
+    let t = Temp::example();
+    let scene = "manuscript/part-one/arrival/illustration.txt";
+    t.write(
+        scene,
+        r#"[image src="assets/images/lantern.png" layout="fullpage-fit" width="50%" alt="Map" /]"#,
+    );
+    let file = t.build(&["--scene", scene]);
+    let xml = read(&file, "content.xml");
+    let styles = read(&file, "styles.xml");
+    // The 160 × 247 mm text area leaves 63.5 mm above an 80 × 120 mm image.
+    assert!(xml.contains(r#"svg:width="226.771654pt""#));
+    assert!(xml.contains(r#"svg:height="340.15748pt""#));
+    assert!(styles.contains(r#"fo:margin-top="180pt""#));
+    assert!(styles.contains(r#"fo:break-before="page""#));
+}
+
+#[test]
+fn fitted_plate_leaves_the_divider_on_the_following_text_page() {
+    let t = Temp::example();
+    let map = r#"[image src="assets/images/lantern.png" layout="fullpage-fit" alt="Map" /]"#;
+    t.write("manuscript/part-one/arrival/opening.txt", map);
+    let file = t.build(&[]);
+    let styles = read(&file, "styles.xml");
+    assert_eq!(
+        xpath(
+            &styles,
+            "count(//*[starts-with(@*[local-name()='name'],'Separator')]/*[local-name()='paragraph-properties' and @*[local-name()='break-before']='page'])"
+        ),
+        "1"
+    );
+    t.write("manuscript/part-one/arrival/encounter.txt", map);
+    assert!(t.run(&[], 1).iter().any(|e| e["code"] == "E0302"));
+}

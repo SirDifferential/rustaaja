@@ -243,7 +243,7 @@ fn chapter_twenty_one_opens_with_multiple_plates() {
         "manuscript/part-one/c-21/text.txt",
         r#"[image src="assets/images/lantern.png" layout="fullpage" alt="First & last" /]
 [pagebreak /]
-[image src="assets/images/lantern.png" layout="fullpage" alt="Second" /]
+[image src="assets/images/lantern.png" layout="fullpage-fit" width="70%" alt="Second" /]
 
 Final words."#,
     );
@@ -252,8 +252,23 @@ Final words."#,
     assert_eq!(p.len(), 4);
     assert!(p[0].contains("Chapter Twenty-One</h1>"));
     assert!(p[1].contains("First &amp; last") && p[2].contains("Second"));
+    assert!(p[2].contains(r#"<div class="plate"><img class="w0""#));
+    assert!(read(&file, "style.css").contains(".w0 { width: 70%; }"));
     assert!(p[3].contains("<p>Final words.</p>"));
     assert_eq!(p.join("").matches("<h1").count(), 1);
     assert_eq!(read(&file, "nav.xhtml").matches("<a href=").count(), 1);
     assert_eq!(read(&file, "package.opf").matches("image/png").count(), 1);
+}
+
+#[test]
+fn preceding_rule_stays_out_of_the_fitted_plate_document() {
+    let t = Temp::example();
+    t.write(
+        "manuscript/part-one/arrival/encounter.txt",
+        r#"[image src="assets/images/lantern.png" layout="fullpage-fit" alt="City map" /]"#,
+    );
+    let p = pages(&t.build(&["--chapters", "1"]));
+    let i = p.iter().position(|page| page.contains("City map")).unwrap();
+    assert!(p[i - 1].contains(r#"<hr class="divider"/>"#));
+    assert!(!p[i].contains("divider"));
 }

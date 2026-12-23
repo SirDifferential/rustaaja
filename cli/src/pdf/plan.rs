@@ -63,9 +63,47 @@ struct Builder<'a> {
 }
 
 impl Geometry {
-    fn plate_scale(self, width: f64, height: f64) -> f64 {
-        let (w, h) = self.sheet();
-        (w / width).max(h / height)
+    fn plate_scale(self, layout: &Layout, width: f64, height: f64) -> (f64, &'static str) {
+        match layout {
+            Layout::FullPage { .. } => {
+                let (w, h) = self.sheet();
+                ((w / width).max(h / height), "full-page image after crop")
+            }
+            Layout::FullPageFit { width: fraction } => (
+                self.inline_width(width, height, percent(fraction), 0.) / width,
+                "fitted full-page image",
+            ),
+            Layout::Inline { .. } => unreachable!(),
+        }
+    }
+
+    // Offsets from the media box, including bleed. On facing pages the
+    // left edge of the text area changes with physical page parity.
+    fn plate_offsets(self, layout: &Layout, iw: f64, ih: f64) -> ([f64; 2], f64) {
+        match layout {
+            Layout::FullPage { crop } => {
+                let (w, h) = self.sheet();
+                let x = (w - iw)
+                    * match crop {
+                        Crop::Left => 0.,
+                        Crop::Right => 1.,
+                        _ => 0.5,
+                    };
+                let y = (h - ih)
+                    * match crop {
+                        Crop::Top => 0.,
+                        Crop::Bottom => 1.,
+                        _ => 0.5,
+                    };
+                ([x, x], y)
+            }
+            Layout::FullPageFit { .. } => {
+                let (w, h) = self.area();
+                let x = [0, 1].map(|side| self.bleed[side] + self.margin[side] + (w - iw) / 2.);
+                (x, self.bleed[2] + self.margin[2] + (h - ih) / 2.)
+            }
+            Layout::Inline { .. } => unreachable!(),
+        }
     }
 
     fn inline_width(self, width: f64, height: f64, fraction: f64, caption_space: f64) -> f64 {
@@ -89,10 +127,10 @@ pub(crate) fn check_override(
     let geometry = Geometry::new(profile);
     let (w, h) = (size.width as f64, size.height as f64);
     let (placement, ppi) = match &image.layout {
-        Layout::FullPage { .. } => (
-            "full-page image after crop",
-            72. / geometry.plate_scale(w, h),
-        ),
+        layout @ (Layout::FullPage { .. } | Layout::FullPageFit { .. }) => {
+            let (scale, placement) = geometry.plate_scale(layout, w, h);
+            (placement, 72. / scale)
+        }
         Layout::Inline { width, caption } => {
             let size = points(profile.body.font_size.as_ref().unwrap(), 0.);
             let placed = geometry.inline_width(
@@ -396,7 +434,7 @@ impl Builder<'_> {
     fn scene(&mut self, scene: &Scene, dedication: bool) -> Result<()> {
         for (i, b) in scene.blocks.iter().enumerate() {
             if let Content::Image(img) = &b.content {
-                if let Layout::FullPage { crop } = &img.layout {
+                if img.layout.is_plate() {
                     self.chunk(
                         if dedication { "dedication" } else { "plate" },
                         None,
@@ -404,28 +442,18 @@ impl Builder<'_> {
                         vec![],
                     )?;
                     let image = &self.images[&img.src];
-                    let (w, h) = self.plan.geometry.sheet();
-                    let scale = self.plan.geometry.plate_scale(image.width, image.height);
+                    let geometry = self.plan.geometry;
+                    let (scale, placement) =
+                        geometry.plate_scale(&img.layout, image.width, image.height);
                     check_resolution(
                         &img.src,
-                        "full-page image after crop",
+                        placement,
                         72. / scale,
                         self.doc.profile.minimum_ppi(),
                         img.original.is_none().then_some(&mut *self.warnings),
                     )?;
                     let (iw, ih) = (scale * image.width, scale * image.height);
-                    let x = (w - iw)
-                        * match crop {
-                            Crop::Left => 0.,
-                            Crop::Right => 1.,
-                            _ => 0.5,
-                        };
-                    let y = (h - ih)
-                        * match crop {
-                            Crop::Top => 0.,
-                            Crop::Bottom => 1.,
-                            _ => 0.5,
-                        };
+                    let (x, y) = geometry.plate_offsets(&img.layout, iw, ih);
                     let c = self.plan.chunks.last_mut().unwrap();
                     c["kind"] = json!("plate");
                     c["image"] = json!({"path":image.path,"w":iw,"h":ih,"x":x,"y":y});
@@ -656,4 +684,25 @@ pub(super) fn build(
     };
     builder.layout()?;
     Ok((builder.plan, builder.used))
+}
+
+#[test]
+fn fitted_plates_use_the_mirrored_text_area_and_respect_its_height() {
+    let g = Geometry {
+        width: 400.,
+        height: 600.,
+        facing: true,
+        margin: [60., 20., 40., 60.],
+        bleed: [0., 8., 5., 8.],
+    };
+    let layout = Layout::FullPageFit {
+        width: "75%".into(),
+    };
+    for (w, h, scale, x, y) in [
+        (800., 400., 0.3, [100., 68.], 235.),
+        (200., 1000., 0.5, [170., 138.], 45.),
+    ] {
+        assert_eq!(g.plate_scale(&layout, w, h).0, scale);
+        assert_eq!(g.plate_offsets(&layout, w * scale, h * scale), (x, y));
+    }
 }

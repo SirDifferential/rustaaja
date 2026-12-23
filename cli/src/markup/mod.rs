@@ -55,6 +55,14 @@ pub enum Layout {
     FullPage {
         crop: Crop,
     },
+    FullPageFit {
+        width: String,
+    },
+}
+impl Layout {
+    pub fn is_plate(&self) -> bool {
+        matches!(self, Self::FullPage { .. } | Self::FullPageFit { .. })
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]

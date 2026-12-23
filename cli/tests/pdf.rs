@@ -477,3 +477,14 @@ minimum_ppi={ppi}
         assert_eq!(events.last().unwrap()["errors"], 0);
     }
 }
+
+#[test]
+fn consecutive_fitted_plates_pass_placement_checks_on_both_page_sides() {
+    let t = fixture();
+    t.write(
+        "manuscript/part-one/arrival/illustration.txt",
+        r#"[image src="assets/images/lantern.png" layout="fullpage-fit" width="75%" alt="First" /]
+[image src="assets/images/lantern.png" layout="fullpage-fit" alt="Second" /]"#,
+    );
+    t.build(&[]);
+}
