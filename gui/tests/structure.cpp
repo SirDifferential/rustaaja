@@ -465,7 +465,9 @@ class StructureTest : public QObject {
         auto edit = tree->findChild<QLineEdit *>();
         auto original = read(d.filePath("structure.toml"));
         QCOMPARE(edit->text(), "First encounter");
-        edit->setText("Arrival / revised");
+        QVERIFY(edit->height() >= edit->minimumSizeHint().height());
+        QVERIFY(tree->visualRect(tree->currentIndex()).contains(edit->geometry()));
+        QTest::keyClicks(edit, "Arrival / revised");
         QTest::keyClick(edit, Qt::Key_Return);
         QTRY_COMPARE(tree->currentIndex().data().toString(), "Arrival / revised");
         QCOMPARE(editor->filename(), ch + "/draft.txt");

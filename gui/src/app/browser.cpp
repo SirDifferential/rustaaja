@@ -26,7 +26,16 @@ class VisualNameDelegate final : public QStyledItemDelegate {
     explicit VisualNameDelegate(Browser &owner) : QStyledItemDelegate(&owner), browser(owner) {}
     QWidget *createEditor(QWidget *parent, const QStyleOptionViewItem &,
                           const QModelIndex &) const override {
-        return new QLineEdit(parent);
+        auto field = new QLineEdit(parent);
+        field->setStyleSheet("QLineEdit { padding: 1px 2px; }");
+        return field;
+    }
+    void updateEditorGeometry(QWidget *editor, const QStyleOptionViewItem &option,
+                              const QModelIndex &) const override {
+        // Use the row's vertical padding too. Leave the status line below the name visible.
+        auto rect = option.rect.adjusted(2, 1, -2, -1);
+        rect.setHeight(qMin(rect.height(), editor->sizeHint().height() + 2));
+        editor->setGeometry(rect);
     }
     void setEditorData(QWidget *editor, const QModelIndex &index) const override {
         auto field = qobject_cast<QLineEdit *>(editor);
