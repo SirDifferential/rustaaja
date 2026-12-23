@@ -17,6 +17,10 @@ cmake --build target/gui -j 3
 
 Omit the project argument to choose a folder in the window. The optional `--cli` absolute path overrides the compiler location in **File → Options** for this session. With neither set, rustaaja looks beside its own executable and then on PATH.
 
+On KDE Wayland, the build places a local desktop entry and icon beside the executable so the taskbar can display the logo when you run directly from the build directory.
+
+To install the GUI, desktop launcher and icon for your account, run `cmake --install target/gui --prefix "$HOME/.local"`. Make sure `$HOME/.local/bin` is on your desktop session’s PATH. Install `rustaaja-cli` alongside the GUI or select its absolute path in **File → Options**.
+
 ## Use the desktop preview
 
 - **New project** (`Ctrl+N`) lets you type a path or use **Browse** to pick a parent folder and append a new name. Press **Create** to create the folder and initialize the book. The parent must exist. The new book opens with the cursor in its first scene, ready to type. You can also select an existing empty folder or pass `--new DIRECTORY` at startup.

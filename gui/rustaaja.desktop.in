@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=rustaaja
+Comment=Write and export novels
+Exec=@desktop_exec@
+Icon=@desktop_icon@
+Terminal=false
+Categories=Office;WordProcessor;

@@ -1,3 +1,5 @@
+<img src="gui/rustaaja.png" alt="" width="64" align="left">
+
 # rustaaja
 
 `rustaaja-cli` turns plain-text scenes into EPUB 3, editable ODT and paperback PDF books.

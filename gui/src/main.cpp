@@ -2,6 +2,8 @@
 #include "version.h"
 #include <QApplication>
 #include <QCommandLineParser>
+#include <QFileInfo>
+#include <QIcon>
 #include <QStyleFactory>
 using namespace rustaaja;
 
@@ -9,6 +11,15 @@ int main(int argc, char **argv) {
     QApplication app(argc, argv);
     app.setOrganizationName("rustaaja");
     app.setApplicationName("rustaaja");
+    // KWin also accepts the absolute path stem of a build-local desktop entry.
+    const auto localEntry = app.applicationDirPath() + "/rustaaja";
+    const auto desktops = qEnvironmentVariable("XDG_CURRENT_DESKTOP").split(':');
+    if (app.platformName().startsWith("wayland") && desktops.contains("KDE", Qt::CaseInsensitive) &&
+        QFileInfo::exists(localEntry + ".desktop"))
+        app.setDesktopFileName(localEntry);
+    else
+        app.setDesktopFileName("rustaaja");
+    app.setWindowIcon(QIcon(":/favicon.ico"));
     app.setApplicationVersion(QString("%1 (%2)").arg(version, revision));
     QCommandLineParser parser;
     parser.setApplicationDescription("Open a rustaaja project in a separate window.");

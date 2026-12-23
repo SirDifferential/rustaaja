@@ -4,6 +4,7 @@
 !/.gitignore
 !/AGENTS.md
 !/README.md
+!/favicon.ico
 !/Cargo.toml
 !/Cargo.lock
 
@@ -35,6 +36,8 @@
 !/gui/
 !/gui/*.md
 !/gui/CMakeLists.txt
+!/gui/rustaaja.desktop.in
+!/gui/rustaaja.png
 !/gui/cmake/
 !/gui/cmake/*.h.in
 !/gui/src/

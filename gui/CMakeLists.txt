@@ -55,8 +55,24 @@ add_library(rustaaja_shell STATIC
 target_include_directories(rustaaja_shell PUBLIC "${CMAKE_CURRENT_BINARY_DIR}/generated")
 target_link_libraries(rustaaja_shell PUBLIC rustaaja_client Qt6::Widgets Qt6::Network PRIVATE Qt6::Concurrent tomlplusplus::tomlplusplus ${UNISTRING})
 add_executable(rustaaja src/main.cpp)
+qt_add_resources(rustaaja branding
+    PREFIX "/" BASE "${CMAKE_CURRENT_SOURCE_DIR}/.."
+    FILES "${CMAKE_CURRENT_SOURCE_DIR}/../favicon.ico")
 target_link_libraries(rustaaja PRIVATE rustaaja_shell)
 install(TARGETS rustaaja RUNTIME DESTINATION bin)
+set(desktop_exec rustaaja)
+set(desktop_icon rustaaja)
+configure_file(rustaaja.desktop.in installed/rustaaja.desktop @ONLY)
+install(FILES "${CMAKE_CURRENT_BINARY_DIR}/installed/rustaaja.desktop" DESTINATION share/applications)
+
+# KWin can resolve an absolute desktop entry before the application is installed.
+configure_file(rustaaja.png rustaaja.png COPYONLY)
+set(desktop_icon "${CMAKE_CURRENT_BINARY_DIR}/rustaaja.png")
+set(desktop_exec [["$<TARGET_FILE:rustaaja>"]])
+configure_file(rustaaja.desktop.in generated/rustaaja.desktop @ONLY)
+file(GENERATE OUTPUT "$<TARGET_FILE_DIR:rustaaja>/rustaaja.desktop"
+    INPUT "${CMAKE_CURRENT_BINARY_DIR}/generated/rustaaja.desktop")
+install(FILES rustaaja.png DESTINATION share/icons/hicolor/256x256/apps)
 
 if(BUILD_TESTING)
     find_package(Qt6 6.4 REQUIRED COMPONENTS Test)

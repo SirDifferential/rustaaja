@@ -12,8 +12,6 @@
 #include <QListWidget>
 #include <QMenuBar>
 #include <QMessageBox>
-#include <QPainter>
-#include <QPainterPath>
 #include <QPushButton>
 #include <QSettings>
 #include <QSplitter>
@@ -24,33 +22,6 @@
 
 namespace rustaaja {
 namespace {
-QIcon bookIcon(QColor color) {
-    QIcon icon;
-    for (int size : {16, 32, 48, 64, 96, 128, 256}) {
-        QPixmap pixmap(size, size);
-        pixmap.fill(Qt::transparent);
-        QPainter painter(&pixmap);
-        painter.setRenderHint(QPainter::Antialiasing);
-        painter.scale(size / 48.0, size / 48.0);
-        painter.setPen(QPen(color, 2.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-        QPainterPath leaf;
-        leaf.moveTo(24, 16);
-        leaf.quadTo(18, 10, 7, 10);
-        leaf.lineTo(7, 33);
-        leaf.quadTo(18, 33, 24, 39);
-        leaf.closeSubpath();
-        leaf.moveTo(3, 15);
-        leaf.lineTo(3, 37);
-        leaf.quadTo(11, 37, 17, 40);
-        painter.drawPath(leaf);
-        painter.translate(48, 0);
-        painter.scale(-1, 1);
-        painter.drawPath(leaf);
-        painter.end();
-        icon.addPixmap(pixmap);
-    }
-    return icon;
-}
 QLabel *label(QString text, QString name = {}) {
     auto l = new QLabel(text);
     l->setObjectName(name);
@@ -250,7 +221,6 @@ void Window::apply() {
         browser->preview->apply(settings);
         configureEditor();
     }
-    setWindowIcon(bookIcon(settings.theme().ink));
     emblem->setPixmap(windowIcon().pixmap(QSize(56, 56), devicePixelRatioF()));
     auto font = settings.font();
     font.setPointSize(qBound(20, settings.size + 12, 40));
