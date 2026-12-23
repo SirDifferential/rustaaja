@@ -4,7 +4,7 @@ GUI-04 was accepted. [GUI-05](../../../tasks/gui/05_DOCUMENT_BUFFERS.md) was acc
 
 ## Source and history
 
-One [QTextEdit](../../../gui/src/app/rawedit.cpp) displays a single file. Native input, IME commits, selection, visual navigation and wrapping operate on the displayed text. Ctrl+Up and Ctrl+Down move between source blocks. Enter inserts one newline. Raw mode offers literal plain-text paste, basic tag and configuration highlighting, optional justification and a source line jump. Registered and excluded scene text, dedication, notes and TOML are editable. Artwork and other assets are read-only. Unsupported schema versions disable writing.
+One [QTextEdit](../../../gui/src/app/rawedit.cpp) displays a single file. Native input, IME commits, selection, visual navigation and wrapping operate on the displayed text. Ctrl+Up and Ctrl+Down move between source blocks. Enter inserts one newline. Raw mode offers literal plain-text paste, basic tag and configuration highlighting, optional justification and a source line jump. Registered and excluded scene text, dedication, **Other files** and TOML are editable. Artwork and other assets are read-only. Unsupported schema versions disable writing.
 
 The [document store](../../../gui/src/project/documents.cpp) retains original bytes, a disk revision, current UTF-8 bytes, a revision counter, selection, scroll and independent undo and redo chains. Qt's own undo stack is disabled. Contiguous typing can coalesce within 1.2 seconds. Saved content is compared byte for byte, so undo or redo to the saved state clears the dirty marker. The history budget accounts for commands and payload sizes approximately. It removes complete operations while preserving usable chains. It excludes the source buffers and ordinary Qt allocation overhead.
 
@@ -20,7 +20,7 @@ The [writer](../../../gui/src/project/files.cpp) checks exact bytes, file identi
 
 The [timer](../../../gui/src/project/time.cpp) starts after opening a project. Linux monotonic elapsed time includes idle and minimized time and excludes system suspend. It checkpoints a nonnegative millisecond total in `.rustaaja-gui/stats.toml` every 120 seconds and on normal close. This interval is independent of text autosave. A failed write leaves the previous checkpoint intact and the next retry includes the accrued interval. Corrupt statistics remain untouched. Repair the file and reopen the book. A crash can lose time since the last checkpoint.
 
-Local and selected counts use Qt word boundaries. Session change combines committed local differences with current unsaved differences for registered manuscript and back matter scenes and dedication. Discarding an edit removes its pending contribution. Notes and configuration do not contribute. The counts are approximate because the raw text still includes markup. Semantic counting and formatted editing belong to GUI-07. Structural changes belong to GUI-06.
+Local and selected counts use Qt word boundaries. Session change combines committed local differences with current unsaved differences for registered manuscript and back matter scenes and dedication. Discarding an edit removes its pending contribution. **Other files** and configuration do not contribute. The counts are approximate because the raw text still includes markup. Semantic counting and formatted editing belong to GUI-07. Structural changes belong to GUI-06.
 
 ## Verification
 

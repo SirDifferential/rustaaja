@@ -49,8 +49,9 @@ QString Delivery::choose(QString root, QString path, QString target, OutputFile 
     if (path.startsWith(root + "/")) {
         auto first = path.mid(root.size() + 1).section('/', 0, 0);
         if (first.startsWith('.') ||
-            QStringList{"assets", "notes", "manuscript", "backmatter", "build", "export-profiles",
-                        "book.toml", "structure.toml", "markup.toml", "dedication.txt"}
+            QStringList{"assets", "other-files", "manuscript", "backmatter", "build",
+                        "export-profiles", "book.toml", "structure.toml", "markup.toml",
+                        "dedication.txt"}
                 .contains(first))
             return "Choose a location outside project inputs and compiler output.";
     }

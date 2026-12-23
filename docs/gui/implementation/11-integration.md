@@ -46,7 +46,7 @@ The [matrix](../TESTING.md) is covered by the following automated checks and pri
 |---|---|
 | G01 | [Window tests](../../../gui/tests/window.cpp) exercise process ownership, duplicate opens, titles, recents and preferences. Activation depends on the compositor. |
 | G02 | Virtual output switch, zoom and palette checks passed. Sitka Text was absent and DejaVu Serif was used. Physical displays and personal font preferences remain open. |
-| G03 | [Browser](04-browser.md) checks cover manifest order, selection, notes, images, size limits and repair mode. |
+| G03 | [Browser](04-browser.md) checks cover manifest order, selection, **Other files**, images, size limits and repair mode. |
 | G04 | [Structure](06-structure.md) covers reorder, moves, creation, names, flags, conversion, deletion and drag constraints. |
 | G05 | Collision, link and path preflights plus injected write failure exercise rollback. A multi-file move can still be interrupted by process or machine failure. |
 | G06 | [Editing](05-editing.md) and [semantic tests](../../../gui/tests/semantic.cpp) verify strict decoding, byte round trips, hidden tags and plain source after paste. |
@@ -60,7 +60,7 @@ The [matrix](../TESTING.md) is covered by the following automated checks and pri
 | G14 | [Client](02-foundation.md) fixtures exercise framing, terminal events, malformed output, incompatible versions, process errors, cancellation and superseded requests. |
 | G15 | [Build](10-build.md) tests cover selection, counts, diagnostics, staleness, cancellation and atomic delivery. A new real CLI test holds the output directory lock, verifies the old destination survives and retries successfully after unlock. |
 | G16 | Local counts matched CLI stats across all 60 scenes. Selection, deduplication, inactive paths, Unicode, dirty revisions and stale responses have separate coverage. |
-| G17 | [Structure tests](../../../gui/tests/structure.cpp) follow +1 through save, parent disable/enable and rename of a disabled scene, then Undo to 0, Redo to +1, deletion to −2 and reopen to 0. Editing tests cover reload, discard and notes. |
+| G17 | [Structure tests](../../../gui/tests/structure.cpp) follow +1 through save, parent disable/enable and rename of a disabled scene, then Undo to 0, Redo to +1, deletion to −2 and reopen to 0. Editing tests cover reload, discard and **Other files**. |
 | G18 | [Editing tests](../../../gui/tests/editing.cpp) cover idle time after requesting minimization, close and reopen, injected monotonic time, failed checkpoint retry and corrupt state. On Xvfb a starter project checkpointed at 120,306 ms. Its stats file survived forced termination byte for byte. Time after the last successful checkpoint can be lost. |
 | G19 | Rust tests passed for enabled flags, inactive content, image resolution, whitespace diagnostics, strict warnings and existing exports. No CLI or schema changes. |
 | G20 | Measurements and estimates above use one in-memory scene and the approved example. No large generated corpus. |

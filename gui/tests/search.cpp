@@ -1,5 +1,6 @@
 #include "app/browser.h"
 #include "app/window.h"
+#include <QCheckBox>
 #include <QComboBox>
 #include <QDialog>
 #include <QLabel>
@@ -10,8 +11,8 @@
 #include <QtTest>
 using namespace rustaaja;
 namespace {
-const QString a = "manuscript/p/c/a.txt", b = "manuscript/p/c/b.txt", notes = "notes/n.txt",
-              extra = "manuscript/p/c/loose.txt";
+const QString a = "manuscript/p/c/a.txt", b = "manuscript/p/c/b.txt",
+              otherFile = "other-files/n.txt", extra = "manuscript/p/c/loose.txt";
 void put(QString path, QByteArray bytes) {
     QVERIFY(QDir().mkpath(QFileInfo(path).path()));
     QFile file(path);
@@ -31,8 +32,9 @@ void project(const QTemporaryDir &d, QByteArray text = "Word word") {
     put(d.filePath(b), "[voice]Word[/voice]");
     put(d.filePath("manuscript/p/c/broken.txt"), "[voice]Word");
     put(d.filePath(extra), "Word");
-    put(d.filePath(notes), "[voice]Word");
-    put(d.filePath("notes/binary"), QByteArray(2, char(0xff)));
+    put(d.filePath(otherFile), "[voice]Word");
+    put(d.filePath("notes/ignored.txt"), "Word");
+    put(d.filePath("other-files/binary"), QByteArray(2, char(0xff)));
     put(d.filePath("assets/x.txt"), "Word");
     put(d.filePath("dedication.txt"), "Word");
     put(d.filePath("backmatter/end/z.txt"), "Word");
@@ -252,7 +254,7 @@ class SearchTest : public QObject {
         QCOMPARE(s.files.size(), 5);
         QCOMPARE(change(tree, s, "two words"), QString());
         auto &docs = tree.documents;
-        QVERIFY(!docs.find(notes));
+        QVERIFY(!docs.find(otherFile));
         QVERIFY(!docs.find(extra));
         QCOMPARE(docs.find(b)->bytes, "[voice]two words[/voice]");
         QCOMPARE(docs.sessionWords(), 7);
@@ -261,12 +263,12 @@ class SearchTest : public QObject {
             QVERIFY(docs.undo(path));
         QCOMPARE(docs.sessionWords(), 1);
         QCOMPARE(docs.find(a)->bytes, "Word Word word");
-        q.notes = q.extras = true;
+        q.otherFiles = q.extras = true;
         auto opt = scan(tree, q);
         QCOMPARE(opt.skipped, 2);
         QCOMPARE(opt.hits.size() - opt.skipped, 8);
         QCOMPARE(change(tree, opt, "[x]"), QString());
-        QCOMPARE(docs.find(notes)->bytes, "[voice][x]");
+        QCOMPARE(docs.find(otherFile)->bytes, "[voice][x]");
         QCOMPARE(docs.find(extra)->bytes, "[x]");
         QVERIFY(!docs.find("assets/x.txt"));
     }
@@ -334,7 +336,7 @@ class SearchTest : public QObject {
         QCOMPARE(docs.sessionWords(), 5);
         QVERIFY(docs.sync(true, cancel).ok());
         tree.reload();
-        QVERIFY(tree.reveal(notes));
+        QVERIFY(tree.reveal(otherFile));
         QCOMPARE(docs.undoReplacement(), QString());
         QCOMPARE(docs.find(b)->bytes, "[voice]Word[/voice]");
         QCOMPARE(docs.sessionWords(), 0);
@@ -342,9 +344,9 @@ class SearchTest : public QObject {
         QVERIFY(docs.sync(true, cancel).ok());
         tree.reload();
         batch();
-        QVERIFY(docs.edit(notes, 0, 0, "x", true));
+        QVERIFY(docs.edit(otherFile, 0, 0, "x", true));
         QVERIFY(!docs.canUndoReplacement());
-        QVERIFY(docs.undo(notes));
+        QVERIFY(docs.undo(otherFile));
         QVERIFY(!docs.undoReplacement().isEmpty());
         QCOMPARE(docs.find(a)->bytes, "two words two words");
         QVERIFY(docs.undo(a));
@@ -442,6 +444,10 @@ class SearchTest : public QObject {
         dialog->findChild<QPushButton *>("replaceOne")->click();
         QTRY_COMPARE(editor->toPlainText(), "new word");
         dialog->findChild<QComboBox *>("searchScope")->setCurrentIndex(1);
+        const auto options = dialog->findChildren<QCheckBox *>();
+        QVERIFY(std::any_of(options.begin(), options.end(), [](auto box) {
+            return box->isVisible() && box->text() == "Other files";
+        }));
         auto all = dialog->findChild<QPushButton *>("replaceAll");
         auto status = dialog->findChild<QLabel *>("searchStatus");
         for (bool approve : {false, true}) {
@@ -454,7 +460,7 @@ class SearchTest : public QObject {
                 auto preview = confirm->findChild<QPlainTextEdit *>();
                 inspected = preview && preview->toPlainText().contains("1   " + b) &&
                             preview->toPlainText().contains("Skipped") &&
-                            !preview->toPlainText().contains(notes);
+                            !preview->toPlainText().contains(otherFile);
                 answer.stop();
                 if (approve)
                     confirm->accept();

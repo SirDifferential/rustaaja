@@ -196,10 +196,10 @@ class SemanticTest : public QObject {
         QCOMPARE(f.docs.sessionWords(), 1);
         Mutation m(Action::Move, {scene});
         m.confirmed = true;
-        m.parent = "notes";
+        m.parent = "other-files";
         apply(m);
         QCOMPARE(f.docs.sessionWords(), 1);
-        m.paths = {"notes/one.txt"};
+        m.paths = {"other-files/one.txt"};
         m.parent = "manuscript/p/c";
         apply(m);
         QCOMPARE(f.docs.sessionWords(), 1);
@@ -334,8 +334,8 @@ class SemanticTest : public QObject {
         e.bind(&f.docs, scene, false);
         QVERIFY(!e.isFormatted());
         QCOMPARE(e.toPlainText(), "[voice]one[/voice]");
-        f.docs.load("notes/n", Source{"[voice]one[/voice]", {}}, false);
-        e.bind(&f.docs, "notes/n", false);
+        f.docs.load("other-files/n", Source{"[voice]one[/voice]", {}}, false);
+        e.bind(&f.docs, "other-files/n", false);
         QVERIFY(!e.isFormatted());
         QVERIFY(!e.mode(true));
         QCOMPARE(e.toPlainText(), "[voice]one[/voice]");
@@ -358,7 +358,7 @@ class SemanticTest : public QObject {
         QCOMPARE(cli.exitCode(), 0);
         for (auto line : cli.readAllStandardOutput().split('\n')) {
             auto row = QJsonDocument::fromJson(line).object();
-            if (row["kind"] != "scene")
+            if (row["event"] != "stats_row" || row["kind"] != "scene")
                 continue;
             QCOMPARE(proseWords(bytes, Documents(files).registry), row["words"].toInt());
             return;
@@ -648,7 +648,7 @@ class SemanticTest : public QObject {
         timer.start();
         for (auto line : cli.readAllStandardOutput().split('\n')) {
             auto row = QJsonDocument::fromJson(line).object();
-            if (row["kind"] != "scene")
+            if (row["event"] != "stats_row" || row["kind"] != "scene")
                 continue;
             auto path = row["path"].toString();
             auto src = files.read(path, 8388608);

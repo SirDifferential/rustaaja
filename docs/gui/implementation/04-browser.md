@@ -6,7 +6,7 @@ GUI-03 was accepted. [GUI-04](../../../tasks/gui/04_PROJECT_TREE.md) was accepte
 
 The [catalog](../../../gui/src/project/catalog.cpp) parses book and structure data with toml++ and checks markup and export profile TOML syntax. The compiler remains responsible for complete schema, markup and export validation. Chapter numbering and headings match the profile-independent CLI tree. Export profiles can change the final presentation.
 
-The [tree](../../../gui/src/app/browser.cpp) shows dedication, manuscript, back matter, notes, assets, configuration and profiles. Registered paths follow manifest order. Additional entries follow in case-sensitive QString order. The browser labels directly disabled, inherited disabled, unregistered, missing and blocked items. Git data, GUI metadata and root build outputs stay out of the browser.
+The [tree](../../../gui/src/app/browser.cpp) shows dedication, manuscript, back matter, **Other files**, assets, configuration and profiles. Registered paths follow manifest order. Additional entries follow in case-sensitive QString order. The browser labels directly disabled, inherited disabled, unregistered, missing and blocked items. Git data, GUI metadata and root build outputs stay out of the browser.
 
 If the structure cannot be read, the browser lists physical files as unverified. During a recheck it retains the last readable order and headings for surviving registrations. Broken TOML displays a local warning with location details where available. Raw source remains accessible even if the CLI check fails. No configuration is rewritten.
 

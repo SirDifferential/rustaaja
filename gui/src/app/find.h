@@ -13,7 +13,7 @@ class ResultList;
 class FindDialog final : public QDialog {
     Browser &browser;
     QLineEdit *term, *replacement;
-    QCheckBox *sensitive, *whole, *notes, *extras;
+    QCheckBox *sensitive, *whole, *otherFiles, *extras;
     QComboBox *scope;
     QPushButton *one, *all, *undoProject, *next, *prev;
     QLabel *status;

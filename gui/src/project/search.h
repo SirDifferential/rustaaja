@@ -4,7 +4,7 @@
 namespace rustaaja {
 struct Query {
     QString text;
-    bool sensitive = false, whole = false, project = false, notes = false, extras = false;
+    bool sensitive = false, whole = false, project = false, otherFiles = false, extras = false;
 };
 struct SearchFile {
     QString path;

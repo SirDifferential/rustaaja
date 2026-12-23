@@ -109,7 +109,7 @@ QString rootLabel(const QString &path) {
     static const QMap<QString, QString> names = {{"manuscript", "Manuscript"},
                                                  {"backmatter", "Back matter"},
                                                  {"assets", "Assets"},
-                                                 {"notes", "Notes"},
+                                                 {"other-files", "Other files"},
                                                  {"export-profiles", "Export profiles"},
                                                  {"dedication.txt", "Dedication · dedication.txt"}};
     return names.value(path, path);
@@ -175,7 +175,7 @@ Browser::Browser(const QString &root, Preview *viewer, bool created)
 void Browser::populate(const Catalog &book, const QString &parent, QStandardItem *item) {
     for (const auto &path : book.disk.children.value(parent)) {
         auto entry = book.disk.entries.value(path);
-        if (path == "notes" && entry.type == Entry::Missing)
+        if (path == "other-files" && entry.type == Entry::Missing)
             entry.type = Entry::Directory;
         auto reg = book.registered.value(path);
         const auto visual = parent.isEmpty() ? rootLabel(path) : names.label(path);
@@ -200,8 +200,9 @@ void Browser::populate(const Catalog &book, const QString &parent, QStandardItem
         if (!status.isEmpty() && status != "Active")
             label += "\n" + status;
         auto row = new QStandardItem(label);
-        row->setEditable(!locked && (entry.type == Entry::File || entry.type == Entry::Directory) &&
-                         (managed || path.startsWith("notes/") || path.startsWith("assets/")));
+        row->setEditable(
+            !locked && (entry.type == Entry::File || entry.type == Entry::Directory) &&
+            (managed || path.startsWith("other-files/") || path.startsWith("assets/")));
         row->setData(path, Path);
         row->setData(visual, VisualName);
         row->setData(status, Status);
@@ -249,7 +250,7 @@ void Browser::open(const QModelIndex &index) {
     bool scene = (known && lastRegistered.value(path).scene) || path == "dedication.txt";
     bool allowed = path == "book.toml" || path == "structure.toml" || path == "markup.toml" ||
                    (path.startsWith("export-profiles/") && path.endsWith(".toml")) ||
-                   path.startsWith("notes/") || scene ||
+                   path.startsWith("other-files/") || scene ||
                    ((path.startsWith("manuscript/") || path.startsWith("backmatter/")) &&
                     path.endsWith(".txt"));
     preview->showFile(files, path, entry, &documents, scene, locked || !allowed);
@@ -311,14 +312,14 @@ void Browser::reload(bool restoreView) {
     warning->setToolTip(issues.join("\n").toHtmlEscaped());
     items.clear();
     model.clear();
-    // A new book may not have a notes directory until the first drop.
-    if (!book.disk.entries.contains("notes")) {
+    // The first drop into Other files can create its directory.
+    if (!book.disk.entries.contains("other-files")) {
         auto &roots = book.disk.children[""];
         int at = 0;
         while (at < roots.size() && (roots[at] == "dedication.txt" || roots[at] == "manuscript" ||
                                      roots[at] == "backmatter"))
             ++at;
-        roots.insert(at, "notes");
+        roots.insert(at, "other-files");
     }
     populate(book, "", model.invisibleRootItem());
     inventory = std::move(book.disk);
@@ -568,7 +569,7 @@ Search Browser::snapshot(Query query) {
         }
         auto entry = inventory.entries.value(path);
         if (entry.type == Entry::File && !lastRegistered.contains(path)) {
-            if (path.startsWith("notes/") || (query.extras && path.endsWith(".txt")))
+            if (path.startsWith("other-files/") || (query.extras && path.endsWith(".txt")))
                 result.add(documents, path, false, false);
             return;
         }
@@ -579,8 +580,8 @@ Search Browser::snapshot(Query query) {
         result.add(documents, "dedication.txt", true, true);
     visit(visit, "manuscript");
     visit(visit, "backmatter");
-    if (query.notes)
-        visit(visit, "notes");
+    if (query.otherFiles)
+        visit(visit, "other-files");
     return result;
 }
 bool Browser::reveal(const QString &path) {

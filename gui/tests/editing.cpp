@@ -32,7 +32,7 @@ void project(const QTemporaryDir &d) {
                                       "\ndirectory='ch'\nscenes=['a.txt','b.txt']");
     put(d.filePath(scene), "First");
     put(d.filePath(other), "Second");
-    put(d.filePath("notes/n.txt"), "Notes");
+    put(d.filePath("other-files/n.txt"), "Draft");
 }
 auto cancel = [](auto &, auto &) { return Decision::Cancel; };
 auto discard = [](auto &, auto &) { return Decision::Discard; };
@@ -205,7 +205,7 @@ class EditingTest : public QObject {
         QVERIFY(docs.sync(true, discard).ok());
         QVERIFY(!docs.find(scene));
         QCOMPARE(docs.sessionWords(), 2);
-        auto note = QString("notes/n.txt");
+        auto note = QString("other-files/n.txt");
         docs.load(note, files.read(note, 100), false);
         QVERIFY(docs.edit(note, 0, 0, "hello "));
         QCOMPARE(docs.sessionWords(), 2);
@@ -396,16 +396,17 @@ class EditingTest : public QObject {
         QCOMPARE(e->toPlainText(), "Other");
         put(path, "Again");
         QTRY_COMPARE_WITH_TIMEOUT(e->toPlainText(), QString("Again"), 3000);
-        put(d.filePath("notes/new.md"), "note");
+        put(d.filePath("other-files/new.md"), "note");
         auto model = w.findChild<QTreeView *>()->model();
         auto exists = [&] {
             return !model
-                        ->match(model->index(0, 0), Browser::Path, QString("notes/new.md"), 1,
+                        ->match(model->index(0, 0), Browser::Path, QString("other-files/new.md"), 1,
                                 Qt::MatchExactly | Qt::MatchRecursive)
                         .isEmpty();
         };
         QTRY_VERIFY_WITH_TIMEOUT(exists(), 3000);
-        QVERIFY(QFile::rename(d.filePath("notes/new.md"), d.filePath("notes/renamed.md")));
+        QVERIFY(
+            QFile::rename(d.filePath("other-files/new.md"), d.filePath("other-files/renamed.md")));
         QTRY_VERIFY_WITH_TIMEOUT(!exists(), 3000);
         QVERIFY(w.close());
     }

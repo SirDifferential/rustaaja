@@ -110,10 +110,10 @@ FindDialog::FindDialog(Browser &owner, QWidget *parent) : QDialog(parent), brows
     scope->addItems({"Current document", "Entire project"});
     sensitive = new QCheckBox("Match case");
     whole = new QCheckBox("Whole words");
-    notes = new QCheckBox("Notes");
+    otherFiles = new QCheckBox("Other files");
     extras = new QCheckBox("Unregistered .txt");
     options->addWidget(scope);
-    for (auto box : {sensitive, whole, notes, extras}) {
+    for (auto box : {sensitive, whole, otherFiles, extras}) {
         options->addWidget(box);
         connect(box, &QCheckBox::toggled, this, &FindDialog::reset);
     }
@@ -192,7 +192,7 @@ void FindDialog::reset() {
     selected = -1;
     busy(false);
     bool project = scope->currentIndex() == 1;
-    notes->setVisible(project);
+    otherFiles->setVisible(project);
     extras->setVisible(project);
     all->setText(project ? "Preview all…" : "Replace all");
     status->setText(
@@ -227,9 +227,12 @@ void FindDialog::find(int direction) {
             navigate(direction);
         return;
     }
-    Query q{term->text(),       sensitive->isChecked(),
-            whole->isChecked(), scope->currentIndex() == 1,
-            notes->isChecked(), extras->isChecked()};
+    Query q{term->text(),
+            sensitive->isChecked(),
+            whole->isChecked(),
+            scope->currentIndex() == 1,
+            otherFiles->isChecked(),
+            extras->isChecked()};
     auto snapshot = browser.snapshot(q);
     auto ticket = ++generation;
     status->setText("Searching…");
@@ -482,7 +485,7 @@ void FindDialog::finish(const QList<Replacement> &changes, int row) {
         else if (!s.query.project && s.files.first().manuscript && !s.files.first().formatted)
             message += " · Markup parsed";
         else if (!s.query.project && s.files.first().path.endsWith(".toml") &&
-                 !s.files.first().path.startsWith("notes/"))
+                 !s.files.first().path.startsWith("other-files/"))
             message += " · TOML parsed";
     }
     reset();

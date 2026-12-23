@@ -47,7 +47,7 @@ struct Fixture {
             "\nscenes=['z.txt']");
         put(d.filePath(a), source);
         for (QString path : QStringList{b, "dedication.txt", "backmatter/end/z.txt",
-                                        "manuscript/p/c/loose.txt", "notes/n.txt"})
+                                        "manuscript/p/c/loose.txt", "other-files/n.txt"})
             put(d.filePath(path), "Top\r\n[voice]Word[/voice]");
         put(d.filePath(pdf), R"(target="pdf"
 # preserve this comment
@@ -85,7 +85,7 @@ class ToolTest : public QObject {
         QCOMPARE(f.read(a), "More [speech]Hi[/speech] \\[voice\\]\n[image "
                             "src=\"assets/images/map.png\" alt=\"[voice]\" /]");
         QCOMPARE(f.read(b), "Top\r\n[speech]Word[/speech]");
-        QVERIFY(f.read("notes/n.txt").contains("[voice]"));
+        QVERIFY(f.read("other-files/n.txt").contains("[voice]"));
         QVERIFY(f.read(pdf).contains("[styles.speech]"));
         QVERIFY(f.read(pdf).contains("# preserve this comment"));
         QVERIFY(f.read(pdf).contains("italic=true"));

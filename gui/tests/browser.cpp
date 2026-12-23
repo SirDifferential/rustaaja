@@ -59,7 +59,7 @@ void populate(const QTemporaryDir &d) {
     put(d.filePath("backmatter/end/thanks.txt"), "Thanks");
     put(d.filePath("assets/deep/z"), "text");
     put(d.filePath("assets/deep/a"), "text");
-    put(d.filePath("notes/refs/test.md"), "<b>plain</b>");
+    put(d.filePath("other-files/refs/test.md"), "<b>plain</b>");
     put(d.filePath("export-profiles/print.toml"), "target='pdf'");
     for (auto dir : {"build", ".git", ".rustaaja-gui"})
         put(d.filePath(QString(dir) + "/hidden"), "hidden");
@@ -152,11 +152,13 @@ class BrowserTest : public QObject {
         populate(d);
         auto secret = outside.filePath("secret");
         put(secret, "private");
-        QVERIFY(QFile::link(outside.path(), d.filePath("notes/link")));
-        QVERIFY(QFile::link(secret, d.filePath("notes/soft")));
-        QCOMPARE(::link(QFile::encodeName(secret), QFile::encodeName(d.filePath("notes/hard"))), 0);
-        QCOMPARE(::mkfifo(QFile::encodeName(d.filePath("notes/pipe")), 0600), 0);
-        auto invalid = QFile::encodeName(d.filePath("notes/")) + char(0xff);
+        QVERIFY(QFile::link(outside.path(), d.filePath("other-files/link")));
+        QVERIFY(QFile::link(secret, d.filePath("other-files/soft")));
+        QCOMPARE(
+            ::link(QFile::encodeName(secret), QFile::encodeName(d.filePath("other-files/hard"))),
+            0);
+        QCOMPARE(::mkfifo(QFile::encodeName(d.filePath("other-files/pipe")), 0600), 0);
+        auto invalid = QFile::encodeName(d.filePath("other-files/")) + char(0xff);
         int fd = ::open(invalid, O_CREAT | O_WRONLY, 0600);
         QVERIFY(fd >= 0);
         ::close(fd);
@@ -164,17 +166,18 @@ class BrowserTest : public QObject {
         auto scan = files.scan();
         QVERIFY(::unlink(invalid) == 0);
         QVERIFY(!scan.warnings.isEmpty());
-        QVERIFY(!scan.entries.contains("notes/link/secret"));
-        for (auto path : {"notes/soft", "notes/hard", "notes/link", "notes/pipe"})
-            QCOMPARE(scan.entries[path].type, Entry::Blocked);
+        QVERIFY(!scan.entries.contains("other-files/link/secret"));
         for (auto path :
-             {"notes/link/secret", "notes/soft", "notes/hard", "notes/pipe", "../secret",
-              "/book.toml", "notes//refs/test.md", "./book.toml", "notes\\refs"})
+             {"other-files/soft", "other-files/hard", "other-files/link", "other-files/pipe"})
+            QCOMPARE(scan.entries[path].type, Entry::Blocked);
+        for (auto path : {"other-files/link/secret", "other-files/soft", "other-files/hard",
+                          "other-files/pipe", "../secret", "/book.toml",
+                          "other-files//refs/test.md", "./book.toml", "other-files\\refs"})
             QVERIFY2(!files.read(path, 1024).error.isEmpty(), path);
         QVERIFY(!files.read("book.toml", 2).error.isEmpty());
-        QVERIFY(QDir(d.path()).rename("notes/refs", "notes/before"));
-        QVERIFY(QFile::link(outside.path(), d.filePath("notes/refs")));
-        QVERIFY(!files.read("notes/refs/secret", 1024).error.isEmpty());
+        QVERIFY(QDir(d.path()).rename("other-files/refs", "other-files/before"));
+        QVERIFY(QFile::link(outside.path(), d.filePath("other-files/refs")));
+        QVERIFY(!files.read("other-files/refs/secret", 1024).error.isEmpty());
         for (auto name : {"../secret", "a/b", "/root", ".."}) {
             auto bad = manifest;
             bad.replace("z.txt", name);
@@ -204,7 +207,8 @@ class BrowserTest : public QObject {
             QCOMPARE(findPath(tree, chapter + "extra.txt").data(Browser::Status).toString(),
                      "Unregistered");
             tree->expandAll();
-            click(tree, "notes/refs/test.md");
+            QCOMPARE(findPath(tree, "other-files").data().toString(), "Other files");
+            click(tree, "other-files/refs/test.md");
             QCOMPARE(text->toPlainText(), "<b>plain</b>");
             click(tree, chapter + "é.txt");
             QCOMPARE(text->toPlainText(), "Hidden");
@@ -223,7 +227,7 @@ class BrowserTest : public QObject {
         auto tree = restored.findChild<QTreeView *>();
         QCOMPARE(tree->selectionModel()->selectedRows().size(), 3);
         QVERIFY(!tree->isExpanded(findPath(tree, "assets")));
-        QVERIFY(tree->isExpanded(findPath(tree, "notes")));
+        QVERIFY(tree->isExpanded(findPath(tree, "other-files")));
         QCOMPARE(restored.findChild<QLabel *>("filePath")->text(), chapter + "z.txt");
         ProjectFiles files(d.path());
         QCOMPARE(files.read("structure.toml", 8192).bytes, manifest);
@@ -243,20 +247,20 @@ class BrowserTest : public QObject {
         QCOMPARE(folder.data().toString(), "ch");
         QVERIFY(folder.data(Qt::ToolTipRole).toString().contains("Chapter 1 — A Beginning"));
         tree->setCurrentIndex(index);
-        tree->expand(findPath(tree, "notes"));
+        tree->expand(findPath(tree, "other-files"));
         put(d.filePath(chapter + "z.txt"), "Changed");
         put(d.filePath("structure.toml"), "parts = [");
-        put(d.filePath("notes/new.txt"), "New note");
+        put(d.filePath("other-files/new.txt"), "New text");
         browser.reload();
         QCOMPARE(text->toPlainText(), "Changed");
-        QVERIFY(tree->isExpanded(findPath(tree, "notes")));
+        QVERIFY(tree->isExpanded(findPath(tree, "other-files")));
         QCOMPARE(tree->selectionModel()->selectedRows().first().data(Browser::Path).toString(),
                  chapter + "z.txt");
         QCOMPARE(findPath(tree, "manuscript/z/ch").data(Browser::Heading).toString(),
                  "Chapter 1 — A Beginning");
         QCOMPARE(findPath(tree, chapter + "z.txt").data(Browser::Status).toString(), "Unverified");
         QCOMPARE(findPath(tree, chapter + "z.txt").row(), 0);
-        QVERIFY(findPath(tree, "notes/new.txt").isValid());
+        QVERIFY(findPath(tree, "other-files/new.txt").isValid());
         put(d.filePath("structure.toml"), manifest);
         QVERIFY(QFile::remove(d.filePath(chapter + "z.txt")));
         browser.reload();
@@ -321,10 +325,10 @@ class BrowserTest : public QObject {
         huge.close();
         put(d.filePath("assets/font.ttf"), QByteArray(2048, 0));
         put(d.filePath("assets/file.svg"), "<svg/>");
-        put(d.filePath("notes/data.bin"), QByteArray(10, 0));
-        put(d.filePath("notes/bad.txt"), QByteArray(1, char(0xff)));
+        put(d.filePath("other-files/data.bin"), QByteArray(10, 0));
+        put(d.filePath("other-files/bad.txt"), QByteArray(1, char(0xff)));
         for (auto path : {"assets/large.jpg", "assets/bad.png", "assets/font.ttf",
-                          "assets/file.svg", "notes/data.bin", "notes/bad.txt"}) {
+                          "assets/file.svg", "other-files/data.bin", "other-files/bad.txt"}) {
             show(path);
             QCOMPARE(stack->currentIndex(), 0);
             QCOMPARE(viewer.findChild<QLabel *>("filePath")->text(), path);

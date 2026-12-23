@@ -136,11 +136,12 @@ class StructureTest : public QObject {
         QCOMPARE(tree->currentIndex(), chapter);
         QVERIFY(menu->actions().at(7)->isEnabled());
         menu->close();
-        auto notes = tree->model()->match(tree->model()->index(0, 0), Browser::Path, "notes", 1,
-                                          Qt::MatchExactly);
-        QCOMPARE(notes.size(), 1);
-        QCOMPARE(notes.first().data(Browser::Kind).toInt(), int(Entry::Directory));
-        QVERIFY(!QFileInfo::exists(d.filePath("notes")));
+        auto otherRoot = tree->model()->match(tree->model()->index(0, 0), Browser::Path,
+                                              "other-files", 1, Qt::MatchExactly);
+        QCOMPARE(otherRoot.size(), 1);
+        QCOMPARE(otherRoot.first().data().toString(), "Other files");
+        QCOMPARE(otherRoot.first().data(Browser::Kind).toInt(), int(Entry::Directory));
+        QVERIFY(!QFileInfo::exists(d.filePath("other-files")));
     }
     void sceneProperties() {
         QTemporaryDir d;
@@ -194,10 +195,10 @@ class StructureTest : public QObject {
         QVERIFY(!book.registered[two].enabled);
         QCOMPARE(read(d.filePath(one)), "Some words.");
     }
-    void moveToNotesWithoutPrompt() {
+    void moveToOtherFilesWithoutPrompt() {
         QTemporaryDir d;
         project(d);
-        QVERIFY(QDir().mkpath(d.filePath("notes/drafts")));
+        QVERIFY(QDir().mkpath(d.filePath("other-files/drafts")));
         Window w(d.filePath("missing"));
         QVERIFY(w.openProject(d.path()));
         w.show();
@@ -217,15 +218,15 @@ class StructureTest : public QObject {
         dismiss.start(10);
         QVERIFY(browser->reveal(one));
         Mutation toRoot(Action::Move, {one});
-        toRoot.parent = "notes";
+        toRoot.parent = "other-files";
         browser->onMutation(toRoot);
-        QCOMPARE(read(d.filePath("notes/1.txt")), "Some words.");
+        QCOMPARE(read(d.filePath("other-files/1.txt")), "Some words.");
         Mutation move(Action::Move, {two});
-        move.parent = "notes/drafts";
+        move.parent = "other-files/drafts";
         browser->onMutation(move);
         dismiss.stop();
         QVERIFY(prompts.isEmpty());
-        QCOMPARE(read(d.filePath("notes/drafts/2.txt")), "Some words.");
+        QCOMPARE(read(d.filePath("other-files/drafts/2.txt")), "Some words.");
         Catalog book(browser->projectFiles());
         for (auto path : {one, two}) {
             QVERIFY(!QFileInfo::exists(d.filePath(path)));
@@ -234,6 +235,7 @@ class StructureTest : public QObject {
     }
     void roundTripAtChapterEdges() {
         QTemporaryDir d;
+        put(d.filePath("notes/first.txt"), "Unmanaged");
         project(d);
         ProjectFiles files(d.path());
         Mutation chapter(Action::Chapter);
@@ -255,10 +257,12 @@ class StructureTest : public QObject {
         auto tree = browser.view();
         for (auto path : {first, second}) {
             Mutation out(Action::Move, {path});
-            out.parent = "notes";
+            out.parent = "other-files";
             auto moved = run(files, out);
             browser.refreshStructure(moved, false);
             auto note = moved.selected.first();
+            QCOMPARE(note, "other-files/" + path.section('/', -1));
+            QCOMPARE(read(d.filePath("notes/first.txt")), "Unmanaged");
             auto remaining = path == first ? second : first;
             QVERIFY(browser.reveal(remaining));
             auto row = tree->currentIndex();
@@ -281,7 +285,7 @@ class StructureTest : public QObject {
     void registerOnDrop() {
         QTemporaryDir d;
         project(d);
-        put(d.filePath("notes/draft.txt"), "Draft");
+        put(d.filePath("other-files/draft.txt"), "Draft");
         Window w(d.filePath("missing"));
         QVERIFY(w.openProject(d.path()));
         w.show();
@@ -290,7 +294,7 @@ class StructureTest : public QObject {
         QVERIFY(tree);
         auto browser = dynamic_cast<Browser *>(tree->parentWidget());
         QVERIFY(browser);
-        Mutation move(Action::Move, {"notes/draft.txt"});
+        Mutation move(Action::Move, {"other-files/draft.txt"});
         move.parent = ch;
         QTimer dismiss;
         connect(&dismiss, &QTimer::timeout, &w, [] {
@@ -300,7 +304,7 @@ class StructureTest : public QObject {
         dismiss.start(10);
         browser->onMutation(move);
         dismiss.stop();
-        QVERIFY(!QFileInfo::exists(d.filePath("notes/draft.txt")));
+        QVERIFY(!QFileInfo::exists(d.filePath("other-files/draft.txt")));
         Catalog book(browser->projectFiles());
         QVERIFY(book.registered.contains(ch + "/draft.txt"));
         QCOMPARE(book.registered[ch + "/draft.txt"].separator, "default");
@@ -633,30 +637,30 @@ class StructureTest : public QObject {
         run(f, m);
         QCOMPARE(Catalog(f).registered["backmatter/ch"].title, "Arrival");
     }
-    void notes() {
+    void otherFiles() {
         QTemporaryDir d;
         project(d);
         ProjectFiles f(d.path());
         Mutation m(Action::Move, {two});
-        m.parent = "notes";
+        m.parent = "other-files";
         run(f, m);
-        QCOMPARE(read(d.filePath("notes/2.txt")), "Some words.");
+        QCOMPARE(read(d.filePath("other-files/2.txt")), "Some words.");
         QVERIFY(!Catalog(f).registered.contains(two));
-        m.paths = {"notes/2.txt"};
+        m.paths = {"other-files/2.txt"};
         m.parent = ch;
         QVERIFY(!Structure(f).apply(m).committed);
         m.confirmed = true;
         run(f, m);
         QVERIFY(Catalog(f).registered[two].enabled);
         m = Mutation(Action::Folder);
-        m.parent = "notes";
+        m.parent = "other-files";
         m.name = "draft";
         run(f, m);
         m = Mutation(Action::Text);
-        m.parent = "notes/draft";
+        m.parent = "other-files/draft";
         m.name = "new.md";
         run(f, m);
-        QVERIFY(QFileInfo::exists(d.filePath("notes/draft/new.md")));
+        QVERIFY(QFileInfo::exists(d.filePath("other-files/draft/new.md")));
         put(d.filePath(ch + "/extra.txt"), "extra");
         m = Mutation(Action::Move, {ch + "/extra.txt"});
         m.parent = ch;

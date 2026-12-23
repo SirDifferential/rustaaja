@@ -39,7 +39,7 @@ git diff --check
 
 All six CTest targets passed three release repetitions and the sanitizer run. The [structure suite](../../../gui/tests/structure.cpp) passed 14 cases plus setup and teardown offscreen, on both headless Weston scales, on nested Weston with an input seat and on Xvfb at 2×.
 
-- Tested nested flags, title and separator changes, scene and chapter moves, explicit notes conversion, registration, blocked references, collision and stale revisions, symlinks, invalid structure, Unicode and alternate TOML layouts.
+- Tested nested flags, title and separator changes, scene and chapter moves, moves to and from **Other files**, registration, blocked references, collision and stale revisions, symlinks, invalid structure, Unicode and alternate TOML layouts.
 - Injected manifest failure after moves, creation and staged deletion. A competing file prevented rollback without being overwritten. A new unconfirmed descendant survived cleanup.
 - Drove window dialogs for dirty scene save, folder rename, cursor and undo retention, chapter creation with a missing compiler, and canceled and confirmed deletion. Separate Xvfb pointer tests reordered one scene, reordered two selected siblings and moved both into another chapter in order.
 - A real CLI project failed the tree check with an empty active chapter and passed after scene creation. A disposable copy of the public novel passed the CLI tree check after a scene rename. Renaming it back preserved the scene bytes.

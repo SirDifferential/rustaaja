@@ -119,8 +119,8 @@ Kind accepts(const Catalog &book, const QString &base) {
         return Chapter;
     if (k == Chapter || k == Back)
         return Scene;
-    require(inside(base, "notes") || inside(base, "assets"),
-            "Choose a registered parent or a notes folder.");
+    require(inside(base, "other-files") || inside(base, "assets"),
+            "Choose a registered parent or a folder under Other files.");
     return Generic;
 }
 int indexOf(toml::array &array, const QString &path) {
@@ -205,7 +205,7 @@ bool references(const toml::node &node, const std::string &path) {
 void checkAsset(const ProjectFiles &files, const Inventory &disk, const QString &path) {
     for (auto i = disk.entries.cbegin(); i != disk.entries.cend(); ++i) {
         auto p = i.key();
-        bool config = p.endsWith(".toml") && !inside(p, "notes") && !inside(p, "assets");
+        bool config = p.endsWith(".toml") && !inside(p, "other-files") && !inside(p, "assets");
         bool prose = p == "dedication.txt" ||
                      ((inside(p, "manuscript") || inside(p, "backmatter")) && p.endsWith(".txt"));
         if ((!config && !prose) || i->type == Entry::Directory)
@@ -272,7 +272,7 @@ MutationResult Structure::apply(const Mutation &m) const {
         };
         auto ensureParent = [&](const QString &parent) {
             if (!entries.contains(parent) &&
-                QStringList{"notes", "manuscript", "backmatter"}.contains(parent)) {
+                QStringList{"other-files", "manuscript", "backmatter"}.contains(parent)) {
                 reserve(parent);
                 plan.create(parent, true);
             } else
@@ -285,7 +285,8 @@ MutationResult Structure::apply(const Mutation &m) const {
             require((op == Action::Part && dest == Part) ||
                         (op == Action::Chapter && (dest == Chapter || dest == Back)) ||
                         (op == Action::Scene && dest == Scene) ||
-                        ((op == Action::Folder || op == Action::Text) && inside(m.parent, "notes")),
+                        ((op == Action::Folder || op == Action::Text) &&
+                         inside(m.parent, "other-files")),
                     "Invalid parent for this item.");
             validName(m.name);
             auto to = m.parent + "/" + m.name;
@@ -302,7 +303,7 @@ MutationResult Structure::apply(const Mutation &m) const {
             auto item = entries.value(path);
             auto type = kind(book, path);
             bool asset = path.startsWith("assets/");
-            bool generic = path.startsWith("notes/") || asset;
+            bool generic = path.startsWith("other-files/") || asset;
             bool extra = type == Generic &&
                          (path.startsWith("manuscript/") || path.startsWith("backmatter/"));
             require(item.type == Entry::Directory || item.type == Entry::File,
@@ -410,7 +411,7 @@ MutationResult Structure::apply(const Mutation &m) const {
                 auto &a = children(tree, base);
                 int i = indexOf(a, path);
                 if (dest == Generic)
-                    require(inside(m.parent, "notes"), "Incompatible destination.");
+                    require(inside(m.parent, "other-files"), "Incompatible destination.");
                 else {
                     require(type == dest || ((type == Chapter || type == Back) &&
                                              (dest == Chapter || dest == Back) && m.confirmed),

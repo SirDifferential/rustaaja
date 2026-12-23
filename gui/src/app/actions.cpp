@@ -107,7 +107,7 @@ bool prepareMove(QWidget *owner, Mutation &m, const Catalog &book) {
     auto path = m.paths.first();
     if (m.parent.isEmpty())
         return false;
-    if (inside(m.parent, "notes"))
+    if (inside(m.parent, "other-files"))
         return true;
     auto registered = book.registered.contains(path);
     if (!registered && !inside(m.parent, "assets")) {
@@ -201,7 +201,7 @@ void Window::mutate(Mutation m) {
     if ((op == Action::Remove || op == Action::Move || op == Action::Rename) &&
         std::any_of(m.paths.cbegin(), m.paths.cend(), [](const QString &p) {
             return !(p.startsWith("manuscript/") || p.startsWith("backmatter/") ||
-                     p.startsWith("notes/") || p.startsWith("assets/"));
+                     p.startsWith("other-files/") || p.startsWith("assets/"));
         })) {
         notice("Project roots and configuration files are protected.");
         return;
@@ -231,8 +231,8 @@ void Window::mutate(Mutation m) {
         break;
     case Action::Text:
     case Action::Folder:
-        m.parent = inside(folder, "notes") ? folder : "notes";
-        title = op == Action::Text ? "New note" : "New notes folder";
+        m.parent = inside(folder, "other-files") ? folder : "other-files";
+        title = op == Action::Text ? "New text file" : "New folder";
         break;
     case Action::Properties:
     case Action::Rename:

@@ -23,7 +23,7 @@ int child(int parent, const QString &name) {
     return ::openat(parent, name.toUtf8(), directoryFlags);
 }
 const QStringList roots = {"dedication.txt", "manuscript",  "backmatter",
-                           "notes",          "assets",      "book.toml",
+                           "other-files",    "assets",      "book.toml",
                            "structure.toml", "markup.toml", "export-profiles"};
 // Takes ownership of fd. All inspection stays relative to open directories.
 void visit(Inventory &out, int fd, const QString &base, int depth) {
