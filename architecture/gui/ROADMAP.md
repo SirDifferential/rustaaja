@@ -1,6 +1,6 @@
 # GUI milestones
 
-The completed tasks and implementation reports are archived below. The [0.1.0 review](12_RELEASE.md) awaits author approval.
+The completed tasks and implementation reports are archived below. The author approved [Rustaaja 0.1.0](12_RELEASE.md) on 2026-12-23. All GUI milestones are complete.
 
 | Task | Deliverable | Prerequisite |
 |---|---|---|

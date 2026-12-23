@@ -6,7 +6,9 @@ Prerequisite 11 accepted. Audit G01–G20 with evidence, CLI version compatibili
 
 ## 0.1.0 release review
 
-Prepared on 2026-12-23 for Linux x86-64. GUI-11 accepted. Final publication awaits author approval. The binaries identify source revision `3ad47c6ff841`. This review adds packaging checks, notices and documentation. No tag or external publication was made.
+The author approved Rustaaja 0.1.0 for Linux x86-64 on 2026-12-23. This completes GUI-12. The approved binaries identify source revision `3ad47c6ff841`. Commit `43a70039bf4e` records the packaging checks, notices and documentation with unchanged application sources.
+
+The approved archive is `rustaaja-0.1.0-linux-x86_64.tar.gz`. Its verified SHA-256 digest is `374e02cb13057e153b6eee831c8af8dca4ea8823a432ea473cc14ab562c66c42`.
 
 The [release notes](../../RELEASE_NOTES.md) cover installation, dependencies, editing safety and limitations. The [desktop guide](../../gui/README.md) and [hotkeys](../../docs/HOTKEYS.md) describe the editor. The [README](../../README.md#export-dependencies) gives the export tool versions and installation commands.
 
