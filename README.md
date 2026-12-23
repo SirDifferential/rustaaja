@@ -1,10 +1,10 @@
 <img src="gui/rustaaja.png" alt="" width="64" align="left">
 
-# rustaaja
+# Rustaaja
 
-Write novels in the rustaaja desktop editor or any text editor. The bundled `rustaaja-cli` turns plain-text scenes into EPUB 3, editable ODT and paperback PDF books.
+Write novels in the Rustaaja desktop editor or any text editor. The bundled `rustaaja-cli` turns plain-text scenes into EPUB 3, editable ODT and paperback PDF books.
 
-[Documentation](docs/README.md) · [Desktop guide](gui/README.md) · [Example novel](examples/wanderers-journal-2/README.md) · [Export dependencies](#export-dependencies)
+[Release notes](RELEASE_NOTES.md) · [Documentation](docs/README.md) · [Desktop guide](gui/README.md) · [Example novel](examples/wanderers-journal-2/README.md) · [Export dependencies](#export-dependencies)
 
 ## Build and run on Linux
 
@@ -25,7 +25,7 @@ From the repository root, **`./build.sh` builds both programs and creates the Li
 
 Pass a project folder to `start` to open it directly. To deploy on another compatible Linux machine, extract `target/build/rustaaja-linux-<architecture>.tar.gz` and run `./rustaaja/start` from the extraction directory. The launcher selects the bundled CLI even if a different compiler is configured. Keep the directory together.
 
-The archive uses the host’s Qt 6 Widgets and Network libraries, desktop platform plugin, toml++ 3, libunistring 5 and standard C/C++ runtime. The destination needs its own [export tools](#export-dependencies).
+The archive uses the host’s Qt 6 Widgets, Network and Concurrent libraries, desktop platform plugin, toml++ 3, libunistring 5 and standard C/C++ runtime. The destination needs its own [export tools](#export-dependencies).
 
 ### Reset the build
 
@@ -183,6 +183,6 @@ Rustaaja releases must follow [Semantic Versioning 2.0.0](https://semver.org/spe
 
 ## License
 
-Rustaaja and its documentation are available under the [MIT License](LICENSE).
+Rustaaja and its documentation are available under the [MIT License](LICENSE). See the [third-party notices](THIRD_PARTY_NOTICES.txt) for dependency licenses.
 
 The [Wanderer’s Journal 2 example novel and artwork](examples/wanderers-journal-2/README.md#attribution-and-license) are licensed under CC BY 4.0. The bundled [EB Garamond](examples/wanderers-journal-2/assets/fonts/OFL.txt) and [DejaVu](examples/example-novel/assets/fonts/LICENSE.txt) fonts retain their own licenses.

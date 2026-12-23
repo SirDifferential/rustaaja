@@ -1,6 +1,6 @@
 # GUI milestones
 
-The completed tasks and implementation reports are archived below. The release checklist remains open.
+The completed tasks and implementation reports are archived below. The [0.1.0 review](12_RELEASE.md) awaits author approval.
 
 | Task | Deliverable | Prerequisite |
 |---|---|---|

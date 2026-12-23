@@ -60,7 +60,9 @@ qt_add_resources(rustaaja branding
     FILES "${CMAKE_CURRENT_SOURCE_DIR}/../favicon.ico")
 target_link_libraries(rustaaja PRIVATE rustaaja_shell)
 install(TARGETS rustaaja RUNTIME DESTINATION bin)
-install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/../LICENSE" DESTINATION share/licenses/rustaaja)
+install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/../LICENSE"
+              "${CMAKE_CURRENT_SOURCE_DIR}/../THIRD_PARTY_NOTICES.txt"
+        DESTINATION share/licenses/rustaaja)
 set(desktop_exec rustaaja)
 set(desktop_icon rustaaja)
 configure_file(rustaaja.desktop.in installed/rustaaja.desktop @ONLY)

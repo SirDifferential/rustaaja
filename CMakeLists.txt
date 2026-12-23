@@ -15,6 +15,7 @@ add_custom_target(rustaaja-cli
 add_subdirectory(gui)
 install(PROGRAMS "${RUSTAAJA_CLI}" DESTINATION bin)
 install(PROGRAMS cmake/start DESTINATION .)
+install(FILES RELEASE_NOTES.md DESTINATION .)
 
 set(archive "${CMAKE_CURRENT_BINARY_DIR}/rustaaja-linux-${CMAKE_SYSTEM_PROCESSOR}.tar.gz")
 add_custom_target(bundle ALL
@@ -22,8 +23,9 @@ add_custom_target(bundle ALL
             --prefix "${CMAKE_CURRENT_BINARY_DIR}/package/rustaaja"
     COMMAND "${CMAKE_COMMAND}" -E chdir package "${CMAKE_COMMAND}" -E tar czf
             "${archive}"
-            rustaaja/start rustaaja/bin/rustaaja rustaaja/bin/rustaaja-cli
+            rustaaja/start rustaaja/RELEASE_NOTES.md rustaaja/bin/rustaaja rustaaja/bin/rustaaja-cli
             rustaaja/share/licenses/rustaaja/LICENSE
+            rustaaja/share/licenses/rustaaja/THIRD_PARTY_NOTICES.txt
             rustaaja/share/applications/rustaaja.desktop
             rustaaja/share/icons/hicolor/256x256/apps/rustaaja.png
     COMMAND "${CMAKE_COMMAND}" -E echo "Package: ${archive}"
@@ -33,7 +35,7 @@ add_custom_target(bundle ALL
     VERBATIM)
 add_dependencies(bundle rustaaja rustaaja-cli)
 if(BUILD_TESTING)
-    add_test(NAME bundle COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/cmake/test-bundle.sh" "${archive}")
+    add_test(NAME bundle COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/cmake/test-bundle.sh" "${archive}" "${PROJECT_VERSION}")
     set_tests_properties(bundle PROPERTIES TIMEOUT 30)
 endif()
 include(cmake/Exports.cmake)

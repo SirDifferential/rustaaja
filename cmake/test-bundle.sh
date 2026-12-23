@@ -16,6 +16,11 @@ export XDG_CONFIG_HOME="$work/config" XDG_RUNTIME_DIR="$work/runtime" QT_QPA_PLA
 mkdir -m 700 "$XDG_RUNTIME_DIR"
 cd "$work"
 test -s rustaaja/share/licenses/rustaaja/LICENSE
+test -s rustaaja/share/licenses/rustaaja/THIRD_PARTY_NOTICES.txt
+grep -Fx "# Rustaaja $2" rustaaja/RELEASE_NOTES.md
+test "$(./rustaaja/bin/rustaaja-cli --version)" = "rustaaja-cli $2"
+gui_version=$(./rustaaja/start --version)
+test "${gui_version%% (*}" = "rustaaja $2"
 ./rustaaja/start --new "Test Book" &
 pid=$!
 for i in $(seq 1 100); do
