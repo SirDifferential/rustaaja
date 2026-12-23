@@ -252,14 +252,6 @@ Let's look at some of the scene files:
 
 In the exported book, this will result in either a full page image that extends into the page's bleed area, or an image centered on the page for EPUB. It makes little sense to me to mix a full page image with a scene's prose, as structurally it's better to separate the two for easier exporting.
 
-The [Golden City map](/examples/wanderers-journal-2/manuscript/part-one/chapter-06/scene-02.txt) needs all its edges visible. It has its own page and sits in the center of the text area.
-
-```
-[image src="assets/images/plate-05.jpg" layout="fullpage-fit" alt="The Golden City" /]
-```
-
-By default the map uses up to 100% of the text width. Add `width="80%"` to leave more room around it. PDF and ODT scale tall images down to fit between the top and bottom margins. EPUB gives the map its own document. For consecutive image-only scenes, set `separator_after = "none"` in `structure.toml`.
-
 [chapter-06/scene-03.txt](/examples/wanderers-journal-2/manuscript/part-one/chapter-06/scene-03.txt) is a bread & butter chapter with no bells or whistles.
 
 ```
