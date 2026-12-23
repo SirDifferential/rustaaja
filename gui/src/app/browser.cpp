@@ -7,15 +7,48 @@
 #include <QHeaderView>
 #include <QJsonObject>
 #include <QLabel>
+#include <QLineEdit>
 #include <QMimeData>
 #include <QScrollBar>
 #include <QSettings>
+#include <QStyledItemDelegate>
 #include <QTimer>
 #include <QVBoxLayout>
 #include <QtConcurrentRun>
 
 namespace rustaaja {
 namespace {
+// Edit the visual name without including the status line.
+class VisualNameDelegate final : public QStyledItemDelegate {
+    Browser &browser;
+
+  public:
+    explicit VisualNameDelegate(Browser &owner) : QStyledItemDelegate(&owner), browser(owner) {}
+    QWidget *createEditor(QWidget *parent, const QStyleOptionViewItem &,
+                          const QModelIndex &) const override {
+        return new QLineEdit(parent);
+    }
+    void setEditorData(QWidget *editor, const QModelIndex &index) const override {
+        auto field = qobject_cast<QLineEdit *>(editor);
+        field->setText(index.data(Browser::VisualName).toString());
+        field->selectAll();
+    }
+    void setModelData(QWidget *editor, QAbstractItemModel *,
+                      const QModelIndex &index) const override {
+        auto path = index.data(Browser::Path).toString();
+        auto name = qobject_cast<QLineEdit *>(editor)->text();
+        if (name == index.data(Browser::VisualName).toString())
+            return;
+        Mutation rename(Action::Rename, {path});
+        rename.name = path.section('/', -1);
+        rename.visualName = name;
+        // Let Qt close its editor before a successful rename resets the model.
+        QTimer::singleShot(0, &browser, [this, rename, item = QPersistentModelIndex(index)] {
+            if (item.isValid() && browser.onMutation)
+                browser.onMutation(rename);
+        });
+    }
+};
 class ProjectTree final : public QTreeView {
     Browser &browser;
     QStringList dragged;
@@ -69,8 +102,8 @@ class ProjectTree final : public QTreeView {
         event->setDropAction(Qt::MoveAction);
         event->accept();
         QTimer::singleShot(0, this, [this, request] {
-            if (browser.onMove)
-                browser.onMove(request);
+            if (browser.onMutation)
+                browser.onMutation(request);
         });
     }
 };
@@ -116,7 +149,8 @@ Browser::Browser(const QString &root, Preview *viewer, bool created)
     tree->header()->setSectionResizeMode(QHeaderView::Stretch);
     tree->setHorizontalScrollMode(QAbstractItemView::ScrollPerPixel);
     tree->setSelectionMode(QAbstractItemView::ExtendedSelection);
-    tree->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    tree->setItemDelegate(new VisualNameDelegate(*this));
+    tree->setEditTriggers(QAbstractItemView::SelectedClicked);
     tree->setIndentation(14);
     tree->setFrameShape(QFrame::NoFrame);
     tree->setStyleSheet("QTreeView {background:transparent;} QTreeView::item {padding:5px 2px;} "
@@ -144,8 +178,8 @@ void Browser::populate(const Catalog &book, const QString &parent, QStandardItem
     for (const auto &path : book.disk.children.value(parent)) {
         auto entry = book.disk.entries.value(path);
         auto reg = book.registered.value(path);
-        auto name = path.section('/', -1);
-        QString label = parent.isEmpty() ? rootLabel(path) : name;
+        const auto visual = parent.isEmpty() ? rootLabel(path) : names.label(path);
+        QString label = visual;
         QString status;
         const bool managed = path.startsWith("manuscript/") || path.startsWith("backmatter/");
         if (book.registered.contains(path)) {
@@ -166,8 +200,10 @@ void Browser::populate(const Catalog &book, const QString &parent, QStandardItem
         if (!status.isEmpty() && status != "Active")
             label += "\n" + status;
         auto row = new QStandardItem(label);
-        row->setEditable(false);
+        row->setEditable(!locked && (entry.type == Entry::File || entry.type == Entry::Directory) &&
+                         (managed || path.startsWith("notes/") || path.startsWith("assets/")));
         row->setData(path, Path);
+        row->setData(visual, VisualName);
         row->setData(status, Status);
         row->setData(reg.heading, Heading);
         row->setData(int(entry.type), Kind);
@@ -240,6 +276,7 @@ void Browser::reload(bool restoreView) {
     if (!items.isEmpty())
         save();
     Catalog book(files);
+    names = TreeNames(files);
     known = book.hasStructure;
     locked = book.unsupported;
     // Keep headings and relative order for surviving paths during a broken
@@ -264,6 +301,8 @@ void Browser::reload(bool restoreView) {
     }
     title->setText(book.title.isEmpty() ? "Project files" : book.title);
     QStringList issues = book.disk.warnings;
+    if (!names.error.isEmpty())
+        issues << names.error;
     for (auto i = book.errors.cbegin(); i != book.errors.cend(); ++i)
         issues << i.key() + " · " + i.value();
     warning->setVisible(!issues.isEmpty());
@@ -319,12 +358,17 @@ void Browser::reload(bool restoreView) {
 }
 QStringList Browser::watchPaths() const {
     QStringList paths{files.path()};
+    if (!names.source.missing && names.source.error.isEmpty())
+        paths << files.path() + "/" + TreeNames::path;
     for (auto i = inventory.entries.cbegin(); i != inventory.entries.cend(); ++i)
         if (i->type == Entry::File || i->type == Entry::Directory)
             paths << files.path() + "/" + i.key();
     return paths;
 }
-bool Browser::diskChanged() const { return files.scan().entries != inventory.entries; }
+bool Browser::diskChanged() const {
+    return files.scan().entries != inventory.entries ||
+           files.read(TreeNames::path, 8388608) != names.source;
+}
 void Browser::updateSizes() {
     auto name = preview->source->filename();
     if (auto b = documents.find(name)) {

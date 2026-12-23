@@ -1,5 +1,6 @@
 #pragma once
 #include "project/catalog.h"
+#include <optional>
 namespace rustaaja {
 enum class Action {
     Part,
@@ -15,10 +16,20 @@ enum class Action {
     Remove,
     Reveal
 };
+struct TreeNames {
+    static inline const QString path = ".rustaaja-gui/names.toml";
+    Source source;
+    QMap<QString, QString> labels;
+    QString error;
+    TreeNames() = default;
+    explicit TreeNames(const ProjectFiles &files);
+    QString label(const QString &item) const { return labels.value(item, item.section('/', -1)); }
+};
 struct Mutation {
     Action action;
     QStringList paths;
     QString parent, before, name, title;
+    std::optional<QString> visualName;
     bool numbered = false;
     QString separator = "default";
     bool confirmed = false;
@@ -42,6 +53,7 @@ class Structure {
 
   public:
     Catalog book;
+    TreeNames names;
     explicit Structure(const ProjectFiles &files);
     MutationResult apply(const Mutation &request) const;
     QStringList contents(QString root) const;

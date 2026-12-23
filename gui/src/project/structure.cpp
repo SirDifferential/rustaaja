@@ -4,6 +4,7 @@
 #include "project/plan.h"
 #include <QSet>
 #include <algorithm>
+#include <sstream>
 namespace rustaaja {
 QString parentPath(const QString &path) { return path.section('/', 0, -2); }
 bool inside(const QString &path, const QString &base) {
@@ -15,8 +16,30 @@ QString mapped(const QString &path, const QMap<QString, QString> &moves) {
             return i.value().isEmpty() ? QString() : i.value() + path.mid(i.key().size());
     return path;
 }
+TreeNames::TreeNames(const ProjectFiles &files) : source(files.read(path, 8388608)) {
+    if (source.missing)
+        return;
+    error = "Cannot read " + path + ". Check the visual names before changing the tree.";
+    if (!source.error.isEmpty() || !source.bytes.isValidUtf8())
+        return;
+    try {
+        auto table = toml::parse(source.bytes.toStdString());
+        QMap<QString, QString> loaded;
+        for (auto &[key, value] : table) {
+            if (!value.is_string())
+                return;
+            auto label = QString::fromStdString(value.as_string()->get());
+            if (label.trimmed().isEmpty() || label.contains('\n') || label.contains('\r'))
+                return;
+            loaded.insert(QString::fromStdString(std::string(key.str())), label);
+        }
+        labels = loaded;
+        error.clear();
+    } catch (const toml::parse_error &) {
+    }
+}
 Structure::Structure(const ProjectFiles &f)
-    : files(f), manifest(f.read("structure.toml", 8388608)), book(f) {}
+    : files(f), manifest(f.read("structure.toml", 8388608)), book(f), names(f) {}
 QStringList Structure::contents(QString root) const {
     QStringList out;
     for (auto i = book.disk.entries.cbegin(); i != book.disk.entries.cend(); ++i)
@@ -36,6 +59,43 @@ void validName(const QString &n) {
                 std::none_of(n.begin(), n.end(),
                              [](QChar c) { return c.category() == QChar::Other_Control; }),
             "Invalid name. Use one file or directory name.");
+}
+QMap<QString, QString> remapNames(const TreeNames &names, const Inventory &disk, const Mutation &m,
+                                  const MutationResult &result) {
+    QMap<QString, QString> labels;
+    for (auto it = names.labels.cbegin(); it != names.labels.cend(); ++it) {
+        auto to = mapped(it.key(), result.moved);
+        if (!to.isEmpty() && disk.entries.contains(it.key()))
+            labels.insert(to, it.value());
+    }
+    for (auto it = result.moved.cbegin(); it != result.moved.cend(); ++it)
+        if (!it.value().isEmpty() && !inside(it.key(), "assets") &&
+            nameOf(it.key()) != nameOf(it.value()))
+            labels.insert(it.value(), names.label(it.key()));
+    if (m.visualName && !result.selected.isEmpty()) {
+        auto to = result.selected.first();
+        auto label = m.visualName->trimmed();
+        if (label.isEmpty() || label == nameOf(to))
+            labels.remove(to);
+        else {
+            require(label.isValidUtf16() && !label.contains('\n') && !label.contains('\r') &&
+                        !label.contains(QChar::Null),
+                    "Invalid visual name.");
+            labels.insert(to, label);
+        }
+    }
+    return labels;
+}
+QByteArray encodeNames(const QMap<QString, QString> &labels) {
+    toml::table out;
+    for (auto it = labels.cbegin(); it != labels.cend(); ++it)
+        out.insert(it.key().toStdString(), it.value().toStdString());
+    std::ostringstream stream;
+    stream << toml::toml_formatter{out};
+    auto bytes = QByteArray::fromStdString(stream.str());
+    require(bytes.size() <= 8388608 && toml::parse(stream.str()) == out,
+            "Cannot safely save visual names.");
+    return bytes;
 }
 enum Kind { Generic, Part, Chapter, Back, Scene };
 Kind kind(const Catalog &book, const QString &path) {
@@ -199,13 +259,14 @@ MutationResult Structure::apply(const Mutation &m) const {
                       [&](auto &a, auto &b) { return order.indexOf(a) < order.indexOf(b); });
         }
         QSet<QString> reserved;
+        QSet<QString> occupied;
+        for (auto i = entries.cbegin(); i != entries.cend(); ++i)
+            occupied.insert(i.key().toCaseFolded());
         auto reserve = [&](QString to) {
             validName(nameOf(to));
             auto folded = to.toCaseFolded();
             require(!reserved.contains(folded), "Duplicate destination " + to);
-            for (auto i = entries.cbegin(); i != entries.cend(); ++i)
-                require(i.key().toCaseFolded() != folded,
-                        "Destination already exists at " + i.key());
+            require(!occupied.contains(folded), "Destination already exists at " + to);
             require(!book.registered.contains(to), "Already registered at " + to);
             reserved.insert(folded);
         };
@@ -270,7 +331,7 @@ MutationResult Structure::apply(const Mutation &m) const {
                 require(!inside(p, path), "Protected metadata under " + path);
             for (auto &p : contents(path))
                 require(entries.value(p).type != Entry::Blocked, "Unsafe descendant " + p);
-            if (asset)
+            if (asset && !(op == Action::Rename && m.name == nameOf(path)))
                 checkAsset(files, book.disk, path);
             if (op == Action::Remove) {
                 if (type != Generic) {
@@ -297,6 +358,10 @@ MutationResult Structure::apply(const Mutation &m) const {
                 require(paths.size() == 1, "Rename one item at a time.");
                 validName(m.name);
                 auto to = base + "/" + m.name;
+                if (path == to) {
+                    result.selected << path;
+                    continue;
+                }
                 reserve(to);
                 if (type != Generic) {
                     auto &a = children(tree, base);
@@ -314,6 +379,17 @@ MutationResult Structure::apply(const Mutation &m) const {
             }
             auto to = m.parent + "/" + nameOf(path);
             require(!inside(m.parent, path), "Cannot move an item inside itself.");
+            if (!asset && base != m.parent) {
+                auto name = nameOf(path);
+                int dot = item.type == Entry::File ? name.lastIndexOf('.') : -1;
+                if (dot <= 0)
+                    dot = name.size();
+                int suffix = 2;
+                while (occupied.contains(to.toCaseFolded()) ||
+                       reserved.contains(to.toCaseFolded()) || book.registered.contains(to))
+                    to = m.parent + "/" + name.left(dot) + "-" + QString::number(suffix++) +
+                         name.mid(dot);
+            }
             if (type == Generic) {
                 require(asset == inside(m.parent, "assets"), "Assets can only move within assets.");
                 require((item.type == Entry::File) == (entries.value(first).type == Entry::File),
@@ -327,7 +403,7 @@ MutationResult Structure::apply(const Mutation &m) const {
                         require(src.error.isEmpty() && !src.missing && editableText(src.bytes),
                                 "Choose a UTF-8 scene.");
                     }
-                    append(incoming, dest, nameOf(path), m);
+                    append(incoming, dest, nameOf(to), m);
                 } else
                     require(base != m.parent, "This item is already there.");
             } else {
@@ -343,7 +419,17 @@ MutationResult Structure::apply(const Mutation &m) const {
                         require(!book.registered[path].title.isEmpty() &&
                                     !book.registered[path].numbered,
                                 "Back matter needs a named, unnumbered chapter.");
-                    incoming.push_back(a[i]);
+                    if (nameOf(path) != nameOf(to)) {
+                        if (a[i].is_string())
+                            incoming.push_back(nameOf(to).toStdString());
+                        else {
+                            auto copy = *a[i].as_table();
+                            copy.insert_or_assign(type == Scene ? "file" : "directory",
+                                                  nameOf(to).toStdString());
+                            incoming.push_back(std::move(copy));
+                        }
+                    } else
+                        incoming.push_back(a[i]);
                 }
                 a.erase(a.begin() + i);
             }
@@ -362,17 +448,39 @@ MutationResult Structure::apply(const Mutation &m) const {
             for (auto &node : incoming)
                 a.insert(a.begin() + pos++, node);
         }
-        auto candidate = renderManifest(manifest.bytes, original, tree, result.moved);
+        auto candidate = op == Action::Rename && result.moved.isEmpty()
+                             ? manifest.bytes
+                             : renderManifest(manifest.bytes, original, tree, result.moved);
         auto issue = Catalog::validateStructure(candidate);
         require(issue.isEmpty(), issue);
         result.manifestChanged = candidate != manifest.bytes;
+        bool writeNames = false;
+        QByteArray encoded;
+        if (!result.moved.isEmpty() || m.visualName || creating) {
+            require(names.error.isEmpty(), names.error);
+            require(files.read(TreeNames::path, 8388608) == names.source,
+                    "Visual names changed. Refresh the tree and retry.");
+            auto labels = remapNames(names, book.disk, m, result);
+            writeNames = labels != names.labels;
+            if (writeNames) {
+                encoded = encodeNames(labels);
+                auto problem = files.ensureStatsDirectory();
+                require(problem.isEmpty(), problem);
+            }
+        }
         auto error = plan.execute();
-        if (error.isEmpty() && result.manifestChanged) {
-            auto expected = manifest;
+        auto expected = manifest;
+        if (error.isEmpty() && result.manifestChanged)
             error = files.write("structure.toml", candidate, expected);
+        QString undo;
+        if (error.isEmpty() && writeNames) {
+            auto prior = names.source;
+            error = files.write(TreeNames::path, encoded, prior);
+            if (!error.isEmpty() && result.manifestChanged)
+                undo = files.write("structure.toml", manifest.bytes, expected);
         }
         if (!error.isEmpty()) {
-            auto undo = plan.rollback();
+            undo += plan.rollback();
             result.error = error;
             if (!undo.isEmpty()) {
                 result.unsafe = true;

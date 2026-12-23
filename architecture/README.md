@@ -91,3 +91,9 @@ The editor keeps source buffers and text history across scene switches. Only the
 ## Compiler startup on Linux
 
 The GUI checks session ownership before accepting compiler results. Querying the child from the GUI after startup can fail if the process has already disappeared. Each job now has a private nonblocking eventfd with close-on-exec. In the [child setup callback](../gui/src/cli/processgroup.cpp), setsid creates the session and group and returns the leader PID. The child writes that result before exec. A failed setup reports the Linux error when possible and exits without launching the compiler. The GUI checks the recorded session against the PID reported by QProcess. Missing or mismatched confirmation fails the job. Cancellation still verifies ownership before signalling the group. The [client tests](../gui/tests/client.cpp) cover late confirmation after exit, forced session failure, absent confirmation and cancellation with descendants.
+
+## Visual names in the project tree
+
+The desktop stores visual names in `.rustaaja-gui/names.toml` as a TOML map from project-relative paths to labels. The filename is the fallback. Duplicate labels are valid. The compiler continues to identify items by the paths in `structure.toml`, and heading generation is independent of visual names.
+
+When moving into another folder, the GUI reserves unused destination names before writing. It adds a numeric suffix to conflicting incoming manuscript or notes names and retains the original label. Explicit filename edits still reject an occupied destination. The file plan uses exclusive renames. The GUI remaps descendant labels and open files according to the final paths. It writes the names file last and attempts to restore the manifest and physical paths on ordinary write failure. This does not provide crash recovery. External renames cannot carry labels automatically because the project has no stable item IDs.

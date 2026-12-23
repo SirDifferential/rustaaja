@@ -28,7 +28,7 @@ See the [GUI-03 report](../docs/gui/implementation/03-windows.md) for settings s
 
 ## Browse a book
 
-Parts and chapters appear under their folder names. Hover for the published heading, project-relative path and status. Enabled chapters use the CLI’s profile-independent numbering. Disabled and unregistered items stay visible. Additional files follow the registered ones in each manuscript folder.
+Parts, chapters and scenes initially use their folder or filename as the visual name. The tree can show the same visual name more than once. Custom names are stored by project-relative path in `.rustaaja-gui/names.toml`. Include that file when copying the book to keep the labels. Hover for the published heading, project-relative path and status. Enabled chapters use the CLI’s profile-independent numbering. Disabled and unregistered items stay visible. Additional files follow the registered ones in each manuscript folder.
 
 Click a file or press Enter to view it. Use Ctrl+click to select individual items or Shift+click for a range without switching the file on display. The window remembers the open file, selection and expanded folders locally. The window watches for external changes. **Check again** retries the disk and compiler checks.
 
@@ -39,10 +39,12 @@ Assets stay read-only. PNG and JPEG images fit the available area. Unsupported f
 Select items in the tree and open **Project** or right-click. Changes save immediately. The editor saves pending text edits first. Resolve any conflicts before continuing.
 
 - **New part** adds a folder under `manuscript/`. Select a part to add a chapter, then a chapter to add a scene. Scene names must end in `.txt`. New items appear last. The CLI reports empty active chapters until you add a scene. **New back matter chapter** creates a named, unnumbered chapter.
-- **Rename** (F2) changes the name on disk. **Properties** changes published titles, chapter numbering or the separator after a scene.
-- Drag items between siblings to reorder them or onto a compatible folder to move them. A group must share one parent and item type. Reordering leaves filenames alone. **Move or register** also lets you choose a destination from a list.
+- Right-click and choose **Rename** (F2) to edit the name on disk and the visual name independently. Clear the visual name to use the current filename. **Properties** changes published titles and chapter numbering.
+- To edit just the visual name, click an item, wait past the double-click interval and click its name again. Enter saves and Escape cancels. Double-clicking a scene opens it.
+- New scenes and scenes registered from notes use the default separator. To override it, edit `separator_after` in `structure.toml`. Moving a registered scene between chapters preserves its separator.
+- Drag items between siblings to reorder them or onto a compatible folder to move them. A group must share one parent and item type. Reordering leaves filenames alone. If a destination already has `scene.txt`, the incoming scene keeps its visual name and gets the first available filename such as `scene-2.txt`. Chapter folders work the same way. **Move or register** also lets you choose a destination from a list.
 - **Remove from build** keeps files and settings in place. **Restore to build** changes only the selected items. A disabled ancestor still excludes its children.
-- **New note** and **New notes folder** use the selected notes folder or create items under `notes/`. Dragging into a notes folder or choosing **Move to notes** moves the files immediately, without confirmation. This removes registration and published settings for the selection and its descendants. To register a note or an excluded item, choose **Move or register** and the intended manuscript folder. Accepting the registration form completes the move immediately. Registering a folder leaves its contents unregistered.
+- **New note** and **New notes folder** use the selected notes folder or create items under `notes/`. Dragging into a notes folder or choosing **Move to notes** moves the files immediately, without confirmation. This removes registration and published settings for the selection and its descendants. To register a note or an excluded item, choose **Move or register** and the intended manuscript folder. Dropping a compatible scene into a chapter registers it immediately. Registering a folder asks for its published properties and leaves its contents unregistered.
 - **Reveal in file manager** opens the folder. Update asset references before moving, renaming or deleting artwork or fonts.
 
 **Delete from disk** (Delete with the tree focused) permanently removes the confirmed local files and folders, including descendants. Review the list before confirming. There is no trash or structural undo. Text undo follows moved scenes. Changes to the manifest through the tree clear the raw manifest's undo history.

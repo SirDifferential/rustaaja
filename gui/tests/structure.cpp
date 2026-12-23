@@ -1,6 +1,7 @@
 #include "project/structure.h"
 #include "app/browser.h"
 #include "app/window.h"
+#include <QComboBox>
 #include <QLineEdit>
 #include <QMessageBox>
 #include <QPushButton>
@@ -139,7 +140,7 @@ class StructureTest : public QObject {
         QCOMPARE(read(d.filePath("notes/1.txt")), "Some words.");
         Mutation move(Action::Move, {two});
         move.parent = "notes/drafts";
-        browser->onMove(move);
+        browser->onMutation(move);
         dismiss.stop();
         QVERIFY(prompts.isEmpty());
         QCOMPARE(read(d.filePath("notes/drafts/2.txt")), "Some words.");
@@ -163,27 +164,18 @@ class StructureTest : public QObject {
         QVERIFY(browser);
         Mutation move(Action::Move, {"notes/draft.txt"});
         move.parent = ch;
-        for (bool accept : {false, true}) {
-            QStringList prompts;
-            QTimer answer;
-            connect(&answer, &QTimer::timeout, &w, [&] {
-                auto dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
-                if (!dialog)
-                    return;
-                prompts << dialog->windowTitle();
-                if (accept && dialog->windowTitle() == "Register in manuscript")
-                    dialog->accept();
-                else
-                    dialog->reject();
-            });
-            answer.start(10);
-            browser->onMove(move);
-            answer.stop();
-            QCOMPARE(prompts, QStringList{"Register in manuscript"});
-            QCOMPARE(QFileInfo::exists(d.filePath("notes/draft.txt")), !accept);
-            QCOMPARE(Catalog(browser->projectFiles()).registered.contains(ch + "/draft.txt"),
-                     accept);
-        }
+        QTimer dismiss;
+        connect(&dismiss, &QTimer::timeout, &w, [] {
+            if (auto dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget()))
+                dialog->reject();
+        });
+        dismiss.start(10);
+        browser->onMutation(move);
+        dismiss.stop();
+        QVERIFY(!QFileInfo::exists(d.filePath("notes/draft.txt")));
+        Catalog book(browser->projectFiles());
+        QVERIFY(book.registered.contains(ch + "/draft.txt"));
+        QCOMPARE(book.registered[ch + "/draft.txt"].separator, "default");
         QCOMPARE(read(d.filePath(ch + "/draft.txt")), "Draft");
     }
     void window() {
@@ -218,6 +210,7 @@ class StructureTest : public QObject {
                 if (!field)
                     dialog->reject();
                 QVERIFY(field);
+                QVERIFY(!dialog->findChild<QComboBox *>());
                 field->setText(name);
                 dialog->accept();
             });
@@ -240,6 +233,8 @@ class StructureTest : public QObject {
         trigger("New scene…");
         auto newFile = p + "/empty/start.txt";
         QCOMPARE(e->filename(), newFile);
+        QCOMPARE(tree->currentIndex().data().toString(), "start.txt");
+        QCOMPARE(Catalog(ProjectFiles(d.path())).registered[newFile].separator, "default");
         for (bool accept : {false, true}) {
             QTimer::singleShot(20, &w, [=] {
                 auto box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget());
@@ -374,6 +369,109 @@ class StructureTest : public QObject {
         run(f, m);
         QVERIFY(Catalog(f).registered.contains("manuscript/again/chap/élan.txt"));
         QCOMPARE(Catalog(f).registered["manuscript/again"].title, "A new part");
+    }
+    void visualNamesAndCollisions() {
+        QTemporaryDir d;
+        project(d);
+        ProjectFiles files(d.path());
+        Mutation label(Action::Rename, {two});
+        label.name = "2.txt";
+        label.visualName = "Arrival · Ω";
+        run(files, label);
+        QCOMPARE(read(d.filePath("structure.toml")), manifest);
+        QCOMPARE(TreeNames(files).label(two), *label.visualName);
+        put(d.filePath(next + "/2.txt"), "Other");
+        put(d.filePath(next + "/2-2.txt"), "Also kept");
+        Mutation scene(Action::Move, {two});
+        scene.parent = next;
+        auto moved = next + "/2-3.txt";
+        QCOMPARE(run(files, scene).selected, QStringList{moved});
+        QCOMPARE(read(d.filePath(moved)), "Some words.");
+        QCOMPARE(read(d.filePath(next + "/2.txt")), "Other");
+        QCOMPARE(read(d.filePath(next + "/2-2.txt")), "Also kept");
+        QCOMPARE(TreeNames(files).label(moved), *label.visualName);
+        auto reg = Catalog(files).registered.value(moved);
+        QCOMPARE(reg.separator, "rule");
+        QVERIFY(!reg.enabled);
+        Mutation chapter(Action::Move, {next});
+        chapter.parent = p;
+        put(d.filePath(p + "/end/keep.txt"), "Kept");
+        auto folder = p + "/end-2";
+        QCOMPARE(run(files, chapter).selected, QStringList{folder});
+        QCOMPARE(read(d.filePath(p + "/end/keep.txt")), "Kept");
+        QCOMPARE(TreeNames(files).label(folder), "end");
+        QCOMPARE(TreeNames(files).label(folder + "/2-3.txt"), *label.visualName);
+        QVERIFY(Catalog(files).registered.contains(folder + "/2-3.txt"));
+        Mutation remove(Action::Remove, {folder});
+        remove.confirmed = true;
+        run(files, remove);
+        QVERIFY(TreeNames(files).labels.isEmpty());
+    }
+    void nameRollback() {
+        QTemporaryDir d;
+        project(d);
+        ProjectFiles files(d.path(), [](QString path) {
+            return path == TreeNames::path ? QString("Names unavailable") : QString();
+        });
+        Mutation rename(Action::Rename, {one});
+        rename.name = "other.txt";
+        rename.visualName = "First";
+        auto result = Structure(files).apply(rename);
+        QCOMPARE(result.error, "Names unavailable");
+        QVERIFY(!result.unsafe && !result.committed);
+        QCOMPARE(read(d.filePath(one)), "Some words.");
+        QCOMPARE(read(d.filePath("structure.toml")), manifest);
+        QVERIFY(!QFileInfo::exists(d.filePath(ch + "/other.txt")));
+        put(d.filePath(TreeNames::path), "broken = [");
+        QVERIFY(!Structure(files).apply(rename).committed);
+        QCOMPARE(read(d.filePath(TreeNames::path)), "broken = [");
+    }
+    void renameTree() {
+        QTemporaryDir d;
+        project(d);
+        Window w(d.filePath("missing"));
+        QVERIFY(w.openProject(d.path()));
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        auto tree = w.findChild<QTreeView *>("projectTree");
+        QVERIFY(tree);
+        auto editor = w.findChild<RawEdit *>();
+        QVERIFY(editor);
+        QCOMPARE(tree->currentIndex().data().toString(), "1.txt");
+        QTimer::singleShot(0, &w, [] {
+            auto dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+            QVERIFY(dialog);
+            auto disk = dialog->findChild<QLineEdit *>("diskName");
+            auto visual = dialog->findChild<QLineEdit *>("visualName");
+            if (!disk || !visual)
+                dialog->reject();
+            QVERIFY(disk && visual);
+            QCOMPARE(visual->text(), "1.txt");
+            disk->setText("draft.txt");
+            visual->setText("First encounter");
+            dialog->accept();
+        });
+        for (auto action : w.findChildren<QAction *>())
+            if (action->text() == "Rename…")
+                action->trigger();
+        QCOMPARE(tree->currentIndex().data().toString(), "First encounter");
+        QCOMPARE(editor->filename(), ch + "/draft.txt");
+        auto point = tree->visualRect(tree->currentIndex()).center();
+        QTest::mouseDClick(tree->viewport(), Qt::LeftButton, Qt::NoModifier, point);
+        QTest::qWait(QApplication::doubleClickInterval() + 50);
+        QVERIFY(!tree->findChild<QLineEdit *>());
+        QTest::mouseClick(tree->viewport(), Qt::LeftButton, Qt::NoModifier, point);
+        QTRY_VERIFY(tree->findChild<QLineEdit *>());
+        auto edit = tree->findChild<QLineEdit *>();
+        auto original = read(d.filePath("structure.toml"));
+        QCOMPARE(edit->text(), "First encounter");
+        edit->setText("Arrival / revised");
+        QTest::keyClick(edit, Qt::Key_Return);
+        QTRY_COMPARE(tree->currentIndex().data().toString(), "Arrival / revised");
+        QCOMPARE(editor->filename(), ch + "/draft.txt");
+        QCOMPARE(read(d.filePath(ch + "/draft.txt")), "Some words.");
+        QCOMPARE(read(d.filePath("structure.toml")), original);
+        QCOMPARE(TreeNames(ProjectFiles(d.path())).label(ch + "/draft.txt"), "Arrival / revised");
     }
     void moves() {
         QTemporaryDir d;

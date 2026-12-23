@@ -15,6 +15,7 @@ class Browser : public QWidget {
     QMap<QString, QStandardItem *> items;
     QString current;
     Inventory inventory;
+    TreeNames names;
     QMap<QString, Registration> lastRegistered;
     QMap<QString, QStringList> lastOrder;
     QLabel *title, *warning;
@@ -27,6 +28,7 @@ class Browser : public QWidget {
   public:
     enum Role {
         Path = Qt::UserRole + 1,
+        VisualName,
         Status,
         Heading,
         Kind,
@@ -50,7 +52,7 @@ class Browser : public QWidget {
     QTreeView *view() const { return tree; }
     const ProjectFiles &projectFiles() const { return files; }
     QStringList selection() const;
-    std::function<void(Mutation)> onMove;
+    std::function<void(Mutation)> onMutation;
     void refreshStructure(const MutationResult &result, bool created);
     void reload(bool restoreView = true);
     void save() const;

@@ -1,7 +1,6 @@
 #include "app/browser.h"
 #include "app/window.h"
 #include <QCheckBox>
-#include <QComboBox>
 #include <QDesktopServices>
 #include <QDialogButtonBox>
 #include <QFormLayout>
@@ -38,9 +37,7 @@ bool form(QWidget *owner, Mutation &m, const Catalog &book, QString heading) {
     auto reg = book.registered.value(first);
     bool edit = m.action == Action::Properties;
     bool registration = m.action == Action::Move;
-    bool scene =
-        m.action == Action::Scene ||
-        (edit ? reg.scene : registration && book.disk.entries.value(first).type == Entry::File);
+    bool scene = m.action == Action::Scene;
     bool generic =
         m.action == Action::Text || m.action == Action::Folder || m.action == Action::Rename;
     QDialog dialog(owner);
@@ -50,9 +47,8 @@ bool form(QWidget *owner, Mutation &m, const Catalog &book, QString heading) {
     path->setTextFormat(Qt::PlainText);
     path->setWordWrap(true);
     layout.addRow(edit || m.action == Action::Rename ? "Item" : "Folder", path);
-    QLineEdit *name = nullptr, *title = nullptr;
+    QLineEdit *name = nullptr, *title = nullptr, *visual = nullptr;
     QCheckBox *number = nullptr;
-    QComboBox *separator = nullptr;
     if (!edit && !registration) {
         name = new QLineEdit;
         name->setObjectName("diskName");
@@ -62,14 +58,16 @@ bool form(QWidget *owner, Mutation &m, const Catalog &book, QString heading) {
             name->setText(".txt");
         name->setSelection(0, name->text().size() - (name->text().endsWith(".txt") ? 4 : 0));
         layout.addRow("Name on disk", name);
+        if (m.action == Action::Rename || scene || m.action == Action::Chapter ||
+            m.action == Action::Part) {
+            visual = new QLineEdit(m.visualName.value_or(QString()));
+            visual->setObjectName("visualName");
+            visual->setPlaceholderText(name->text());
+            QObject::connect(name, &QLineEdit::textChanged, visual, &QLineEdit::setPlaceholderText);
+            layout.addRow("Visual name", visual);
+        }
     }
-    if (scene) {
-        separator = new QComboBox;
-        separator->addItems({"default", "none", "rule", "space", "image"});
-        if (edit)
-            separator->setCurrentText(reg.separator);
-        layout.addRow("Separator after", separator);
-    } else if (!generic) {
+    if (!scene && !generic) {
         title = new QLineEdit(edit ? reg.title : QString());
         title->setObjectName("publishedTitle");
         layout.addRow("Published title", title);
@@ -88,12 +86,12 @@ bool form(QWidget *owner, Mutation &m, const Catalog &book, QString heading) {
         return false;
     if (name)
         m.name = name->text();
+    if (visual)
+        m.visualName = visual->text();
     if (title)
         m.title = title->text();
     if (number)
         m.numbered = number->isChecked();
-    if (separator)
-        m.separator = separator->currentText();
     return true;
 }
 bool prepareMove(QWidget *owner, Mutation &m, const Catalog &book) {
@@ -119,7 +117,8 @@ bool prepareMove(QWidget *owner, Mutation &m, const Catalog &book) {
         return true;
     auto registered = book.registered.contains(path);
     if (!registered && !inside(m.parent, "assets")) {
-        m.confirmed = form(owner, m, book, "Register in manuscript");
+        m.confirmed = book.disk.entries.value(path).type == Entry::File ||
+                      form(owner, m, book, "Register in manuscript");
         return m.confirmed;
     }
     if (registered && (inside(path, "backmatter") != inside(m.parent, "backmatter")))
@@ -149,7 +148,15 @@ void Window::setupStructure() {
     add("New notes folder…", Action::Folder);
     projectMenu->addSeparator();
     add("Rename…", Action::Rename)->setShortcut(Qt::Key_F2);
-    add("Properties…", Action::Properties);
+    auto properties = add("Properties…", Action::Properties);
+    connect(projectMenu, &QMenu::aboutToShow, this, [this, properties] {
+        if (!browser)
+            return;
+        auto paths = browser->selection();
+        properties->setEnabled(paths.size() == 1 &&
+                               browser->view()->currentIndex().data(Browser::Kind).toInt() ==
+                                   Entry::Directory);
+    });
     add("Remove from build", Action::Disable);
     add("Restore to build", Action::Enable);
     add("Move or register…", Action::Move);
@@ -167,7 +174,7 @@ void Window::attachStructure() {
     new QShortcut(
         QKeySequence::Delete, tree,
         [this] { mutate(Mutation(Action::Remove, browser->selection())); }, Qt::WidgetShortcut);
-    browser->onMove = [this](Mutation m) { mutate(m); };
+    browser->onMutation = [this](Mutation m) { mutate(m); };
 }
 void Window::mutate(Mutation m) {
     if (!browser || syncing || compiling)
@@ -240,12 +247,18 @@ void Window::mutate(Mutation m) {
         break;
     case Action::Properties:
     case Action::Rename:
-        if (m.paths.size() != 1 || (op == Action::Properties && !book.registered.contains(first))) {
+        if (m.paths.size() != 1 ||
+            (op == Action::Properties && (file || !book.registered.contains(first)))) {
             notice("Select one eligible item.");
             return;
         }
         m.parent = parentPath(first);
-        title = op == Action::Properties ? "Properties" : "Rename";
+        if (op == Action::Properties)
+            title = "Properties";
+        else if (m.name.isEmpty()) {
+            title = "Rename";
+            m.visualName = snapshot.names.label(first);
+        }
         break;
     case Action::Move:
         if (first.isEmpty() || !prepareMove(this, m, book))
