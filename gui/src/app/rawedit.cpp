@@ -77,9 +77,12 @@ void RawEdit::bind(Documents *documents, const QString &name, bool locked) {
     store = documents;
     path = name;
     setReadOnly(locked || !store);
-    render();
+    // A refresh unbinds the editor briefly before restoring the same scene.
+    if (store && path != temporaryModePath)
+        temporaryModePath.clear();
+    render(temporaryModePath.isEmpty() ? preferFormatted : !preferFormatted);
 }
-void RawEdit::render() {
+void RawEdit::render(bool useFormatted) {
     QScopedValueRollback guard(replacing, true);
     auto b = store ? store->find(path) : nullptr;
     pending.clear();
@@ -92,7 +95,7 @@ void RawEdit::render() {
         return;
     }
     QString error;
-    if (b->manuscript && !b->raw) {
+    if (b->manuscript && useFormatted) {
         if (map.parse(b->bytes, b->registry)) {
             formatted = true;
             b->current = words(map.prose());
@@ -108,9 +111,7 @@ void RawEdit::render() {
         error = map.error;
         b->current = -1;
         map = {};
-        b->raw = true;
-    }
-    if (b->manuscript && b->raw && error.isEmpty()) {
+    } else if (b->manuscript) {
         Projection check;
         if (!check.parse(b->bytes, b->registry))
             error = check.error;
@@ -142,7 +143,7 @@ void RawEdit::change(int pos, int removed, int added) {
             QTimer::singleShot(0, this, [this] {
                 if (formatted &&
                     document()->toRawText().replace(QChar::ParagraphSeparator, '\n') != map.text) {
-                    render();
+                    render(formatted);
                     refuse("Use a semantic command to edit this range.");
                 }
             });
@@ -169,7 +170,7 @@ void RawEdit::change(int pos, int removed, int added) {
     }
     if (!store->edit(path, pos, count, insert, typing)) {
         QTimer::singleShot(0, this, [this] {
-            render();
+            render(formatted);
             emit refused(
                 "Cannot insert this text. Check UTF-8, control characters and the 8 MiB limit.");
         });
@@ -182,7 +183,7 @@ void RawEdit::history(bool redo) {
         return;
     remember();
     if (store->undo(path, redo)) {
-        render();
+        render(formatted);
         ensureCursorVisible();
         emit edited();
     }
@@ -287,7 +288,7 @@ void RawEdit::insertFromMimeData(const QMimeData *mime) {
     remember();
     auto b = store->find(path);
     b->cursor = b->anchor = begin + text.replace("\r\n", "\n").size();
-    render();
+    render(formatted);
     ensureCursorVisible();
     emit edited();
 }

@@ -112,6 +112,11 @@ Preview::Preview() {
                              shortcut("letter", "Letter", true),
                              shortcut("verse", "Verse", true)};
 
+    auto image = formats->addAction("Insert image…", source, &RawEdit::imageRequested);
+    image->setIconText("Image");
+    image->setToolTip("Insert image");
+    formats->widgetForAction(image)->setAccessibleName("Insert image");
+
     auto error = label();
     error->setWordWrap(true);
     error->setObjectName("warning");
@@ -132,7 +137,7 @@ Preview::Preview() {
         error->setText("Raw source · " + reason +
                        " · Correct the source and retry Show formatted.");
     });
-    connect(menu, &QMenu::aboutToShow, this, [this, menu, apply] {
+    connect(menu, &QMenu::aboutToShow, this, [this, menu, apply, image] {
         menu->clear();
         auto tags = source->registry();
         auto add = [this, menu, apply](QString kind, const QSet<QString> &names) {
@@ -147,7 +152,7 @@ Preview::Preview() {
         add("Inline", tags.inlines);
         add("Paragraph", tags.blocks);
         menu->addSeparator();
-        menu->addAction("Insert image…", source, &RawEdit::imageRequested);
+        menu->addAction(image);
         menu->addAction("Insert page break", source, &RawEdit::pageBreak);
         menu->addAction("Directive properties…", source, &RawEdit::directiveProperties);
     });

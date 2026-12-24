@@ -9,6 +9,7 @@
 #include <QListWidget>
 #include <QMenu>
 #include <QPushButton>
+#include <QSpinBox>
 #include <QTextBlock>
 #include <QToolBar>
 #include <QtTest>
@@ -342,10 +343,24 @@ class ToolTest : public QObject {
         QTimer::singleShot(0, &w, [] {
             auto d = QApplication::activeModalWidget();
             QVERIFY(d);
-            d->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok)->click();
+            auto asset = d->findChild<QComboBox *>("imageAsset");
+            auto layout = d->findChild<QComboBox *>("imageLayout");
+            auto insert = d->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok);
+            QVERIFY(asset && layout && insert);
+            QCOMPARE(layout->currentIndex(), int(Illustration::FullPage));
+            QVERIFY(!d->findChild<QSpinBox *>()->isEnabled());
+            QVERIFY(!insert->isEnabled());
+            asset->setCurrentText(image);
+            QVERIFY(insert->isEnabled());
+            insert->click();
         });
-        emit e->imageRequested();
+        auto imageAction = bar->actions().at(bar->actions().size() - 3);
+        QCOMPARE(imageAction->text(), "Insert image…");
+        QTest::mouseClick(bar->widgetForAction(imageAction), Qt::LeftButton);
         QCOMPARE(e->view().assets, QStringList{image});
+        QVERIFY(e->mode(false));
+        QVERIFY(e->toPlainText().contains(R"(layout="fullpage" crop="center")"));
+        QVERIFY(e->mode(true));
         e->history(false);
         QCOMPARE(e->view().assets.size(), 0);
         QVERIFY(w.close());

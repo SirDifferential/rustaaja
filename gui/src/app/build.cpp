@@ -603,7 +603,7 @@ void BuildDialog::navigate(QTreeWidgetItem *item) {
                     to = last;
                 } else {
                     // Hidden delimiters have no exact visible range.
-                    editor->mode(false);
+                    editor->revealMode(false);
                 }
             }
             auto cursor = editor->textCursor();

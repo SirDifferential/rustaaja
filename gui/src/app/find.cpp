@@ -311,11 +311,11 @@ void FindDialog::choose(int row) {
     if (!opened || hit.start < 0) {
         selected = -1;
         if (opened && e->isFormatted())
-            e->mode(false);
+            e->revealMode(false);
         status->setText("Skipped · " + file.path + " · " + file.skipped);
         return;
     }
-    if (e->isFormatted() != file.formatted && !e->mode(file.formatted)) {
+    if (e->isFormatted() != file.formatted && !e->revealMode(file.formatted)) {
         reset();
         status->setText("Cannot open this view. Search again.");
         return;

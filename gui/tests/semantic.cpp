@@ -80,6 +80,9 @@ class SemanticTest : public QObject {
         auto actions = bar->actions();
         auto style = qobject_cast<QPushButton *>(bar->widgetForAction(actions.takeFirst()));
         QVERIFY(style && style->menu());
+        auto image = actions.takeLast();
+        QCOMPARE(image->text(), "Insert image…");
+        QVERIFY(bar->widgetForAction(image)->isVisible());
         QCOMPARE(actions.size(), 11);
         for (auto action : actions) {
             auto button = bar->widgetForAction(action);
@@ -107,12 +110,46 @@ class SemanticTest : public QObject {
                 visible << action->text();
         QCOMPARE(visible, QStringList({"emphasis", "verse"}));
         style->menu()->aboutToShow();
+        QVERIFY(style->menu()->actions().contains(image));
         for (auto action : style->menu()->actions())
             if (action->text() == "voice") {
                 editor->selectAll();
                 action->trigger();
             }
         QCOMPARE(docs.find(scene)->bytes, "[voice]Text[/voice]");
+    }
+    void modeAcrossDocuments() {
+        Fixture f("[voice]One[/voice]");
+        put(f.d.filePath(other), "[voice]Two[/voice]");
+        put(f.d.filePath("broken.txt"), "[voice]Unclosed");
+        Preview preview;
+        auto editor = preview.source;
+        auto mode = preview.findChild<QPushButton *>("editorMode");
+        QVERIFY(mode);
+        auto open = [&](QString path, bool prose = true) {
+            preview.showFile(f.files, path, f.files.scan().entries.value(path), &f.docs, prose,
+                             false);
+        };
+        open(scene);
+        QVERIFY(editor->isFormatted());
+        mode->click();
+        open("markup.toml", false);
+        open(other);
+        QVERIFY(!editor->isFormatted());
+        QCOMPARE(editor->toPlainText(), "[voice]Two[/voice]");
+        mode->click();
+        open(scene);
+        QVERIFY(editor->isFormatted());
+        QCOMPARE(editor->toPlainText(), "One");
+        open("broken.txt");
+        QVERIFY(!editor->isFormatted());
+        open(other);
+        QVERIFY(editor->isFormatted());
+        QVERIFY(editor->revealMode(false));
+        open(scene);
+        QVERIFY(editor->isFormatted());
+        QCOMPARE(f.docs.find(scene)->bytes, "[voice]One[/voice]");
+        QCOMPARE(f.docs.find(other)->bytes, "[voice]Two[/voice]");
     }
     void composition() {
         Fixture f("A");

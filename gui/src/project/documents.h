@@ -26,7 +26,6 @@ struct Buffer {
     bool dirty() const { return bytes != saved.bytes; }
     int offset(int position) const;
     QString display() const;
-    bool raw = false;
     int position(int byte) const;
     Registry registry;
     mutable std::optional<int> baseline, current;

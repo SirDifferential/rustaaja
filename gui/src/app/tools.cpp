@@ -192,7 +192,7 @@ void Window::manageStyles() {
             return;
         auto e = browser->preview->source;
         if (e->isFormatted())
-            e->mode(false);
+            e->revealMode(false);
         if (auto b = docs.find(path)) {
             auto at = item->data(Qt::UserRole + 1).toInt();
             auto c = e->textCursor();
@@ -223,14 +223,17 @@ void Window::insertImage() {
     for (auto i = disk.entries.cbegin(); i != disk.entries.cend(); ++i)
         if (i.key().startsWith("assets/images/") && i->type == Entry::File)
             asset.addItem(i.key());
-    asset.setMinimumContentsLength(25);
+    asset.setObjectName("imageAsset");
+    asset.setPlaceholderText("Choose an image from assets/images");
+    asset.setCurrentIndex(-1);
+    asset.setMinimumContentsLength(32);
     asset.setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
     QPushButton copy("Import PNG or JPEG…");
     QLineEdit alt, caption;
     alt.setPlaceholderText("Leave blank for a decorative image");
     layout.addItems({"In flow", "Full page (fill and crop)", "Full page (fit within margins)"});
     crop.addItems({"center", "top", "bottom", "left", "right"});
-    crop.setEnabled(false);
+    layout.setObjectName("imageLayout");
     QSpinBox width;
     width.setRange(1, 100);
     width.setValue(100);
@@ -246,13 +249,18 @@ void Window::insertImage() {
         "Imported files are copied unchanged into assets/images. Undo removes only the directive.");
     form.addRow(info);
     QDialogButtonBox buttons(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
-    buttons.button(QDialogButtonBox::Ok)->setText("Insert");
+    auto insert = buttons.button(QDialogButtonBox::Ok);
+    insert->setText("Insert");
     form.addRow(&buttons);
     connect(&layout, &QComboBox::currentIndexChanged, &d, [&](int mode) {
         width.setEnabled(mode != Illustration::FullPage);
         caption.setEnabled(mode == Illustration::Inline);
         crop.setEnabled(mode == Illustration::FullPage);
     });
+    layout.setCurrentIndex(Illustration::FullPage);
+    insert->setEnabled(false);
+    connect(&asset, &QComboBox::currentIndexChanged, &d,
+            [insert](int index) { insert->setEnabled(index >= 0); });
     connect(&copy, &QPushButton::clicked, &d, [&] {
         auto file = QFileDialog::getOpenFileName(
             &d, "Import image", {},

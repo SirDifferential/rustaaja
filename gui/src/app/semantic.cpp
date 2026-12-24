@@ -143,12 +143,19 @@ bool RawEdit::refuse(QString why) {
     return false;
 }
 bool RawEdit::mode(bool useFormatted) {
+    if (!revealMode(useFormatted))
+        return false;
+    preferFormatted = useFormatted;
+    temporaryModePath.clear();
+    return true;
+}
+bool RawEdit::revealMode(bool useFormatted) {
     auto b = buffer();
     if (!b || !b->manuscript)
         return refuse("Only registered prose supports formatted mode.");
     remember();
-    b->raw = !useFormatted;
-    render();
+    temporaryModePath = useFormatted == preferFormatted ? QString{} : path;
+    render(useFormatted);
     setFocus();
     return formatted == useFormatted;
 }

@@ -17,6 +17,8 @@ Rename is explicit author refactoring, not schema migration or structural undo. 
 
 ## Assets and image insertion
 
+The formatted editor shares one insert action between the **Image** toolbar button and **Style → Insert image**. The dialog defaults to full-page fill with a centered crop. Require an explicit asset selection or import before insertion.
+
 Generic browser lists all files in **Assets** and **Other files**, no assumption all are images. Support actual CLI-accepted image types with Qt decoder (verify Qt plugins); scale display fit without changing source. Decode safely, handle large/corrupt image, no arbitrary code, external resources or remote URLs; unsupported binary shows human file size. Image insertion wizard chooses existing project-relative asset or copies externally selected file into assets/images with explicit no-overwrite check; choose in-flow (width and caption), full-page fill (crop anchor) or full-page fit (width), with alt text for all three, validate attributes and generate valid compiler directive. No automatic resize/compression/conversion, no cover generator. Insert as one text undo transaction; asset copy not undone by text undo, explain orphan file. Edit/delete directive via placeholder properties or raw source. Feature image overrides authored in export profile TOML, optional simple per-original-path mapping editor if inexpensive only after author approval; initial wizard chooses base asset, preview resolves selected profile's override.
 
 ## Approximate print preview

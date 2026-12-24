@@ -21,7 +21,8 @@ class RawEdit : public QTextEdit {
     QSyntaxHighlighter *highlight;
     Projection map;
     quint64 generation = 0;
-    bool formatted = false;
+    bool formatted = false, preferFormatted = true;
+    QString temporaryModePath;
     bool light = false;
     QString pending, continuation;
     Buffer *buffer() const { return store ? store->find(path) : nullptr; }
@@ -38,7 +39,7 @@ class RawEdit : public QTextEdit {
     void semanticKey(QKeyEvent *event);
     void inputMethodEvent(QInputMethodEvent *event) override;
     void change(int pos, int removed, int added);
-    void render();
+    void render(bool useFormatted);
     int wheelDelta = 0;
     void zoomBy(int steps);
     void paintEvent(QPaintEvent *event) override;
@@ -64,6 +65,8 @@ class RawEdit : public QTextEdit {
     void directiveProperties();
     bool isFormatted() const { return formatted; }
     bool mode(bool useFormatted);
+    // Search results and diagnostics can reveal markup without changing the preference.
+    bool revealMode(bool useFormatted);
     bool replace(QString value, bool typing = false);
     bool toggle(const QString &tag);
     void cut();
