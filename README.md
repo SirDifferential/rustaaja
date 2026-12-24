@@ -282,7 +282,7 @@ And here's some LLM written documentation:
 
 ## Agentic usage
 
-I run my own agents in a [sandboxed Docker container](https://github.com/sirDifferential/codex-sandbox) which, among other tools, installs Rustaaja CLI by default. You'll want to add [project-AGENTS.md](project-AGENTS.md) into your project dir's `AGENTS.md`.
+I run my own agents in a [sandboxed Docker container](https://github.com/sirDifferential/codex-sandbox) which, among other tools, installs Rustaaja CLI by default. You'll want to add [project-AGENTS.md](docs/project-AGENTS.md) into your project dir's `AGENTS.md`.
 
 The Docker container also comes with couple of [Rustaaja skills](https://github.com/SirDifferential/codex-sandbox/tree/main/skills), including a non-tool based [Scrivener import](https://github.com/SirDifferential/codex-sandbox/blob/main/skills/scrivener-to-rustaaja/SKILL.md). Do note that the Scrivener skill allows the agent to interpret your data to a degree, so if you don't want agents *ever* touching your manuscript for even an import to rid RTF tags, don't use the Scrivener import.
 
