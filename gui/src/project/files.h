@@ -41,8 +41,15 @@ class ProjectFiles {
     ~ProjectFiles();
     ProjectFiles(const ProjectFiles &) = delete;
     ProjectFiles &operator=(const ProjectFiles &) = delete;
+    // A tree key only. Disk paths always remain relative to the project.
+    inline static const QString otherRoot = ".";
+    static bool otherFile(const QString &path);
+    static bool otherDestination(const QString &path) {
+        return path == otherRoot || otherFile(path);
+    }
     static bool component(const QString &name);
-    Inventory scan() const;
+    enum class Scope { Project, CompilerInputs };
+    Inventory scan(Scope scope = Scope::Project) const;
     Source read(const QString &relative, qint64 limit) const;
     QString write(const QString &relative, const QByteArray &bytes, Source &expected) const;
     QString ensureStatsDirectory() const;

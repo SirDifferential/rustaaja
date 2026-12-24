@@ -137,7 +137,7 @@ class StructureTest : public QObject {
         QVERIFY(menu->actions().at(7)->isEnabled());
         menu->close();
         auto otherRoot = tree->model()->match(tree->model()->index(0, 0), Browser::Path,
-                                              "other-files", 1, Qt::MatchExactly);
+                                              ProjectFiles::otherRoot, 1, Qt::MatchExactly);
         QCOMPARE(otherRoot.size(), 1);
         QCOMPARE(otherRoot.first().data().toString(), "Other files");
         QCOMPARE(otherRoot.first().data(Browser::Kind).toInt(), int(Entry::Directory));
@@ -218,9 +218,9 @@ class StructureTest : public QObject {
         dismiss.start(10);
         QVERIFY(browser->reveal(one));
         Mutation toRoot(Action::Move, {one});
-        toRoot.parent = "other-files";
+        toRoot.parent = ProjectFiles::otherRoot;
         browser->onMutation(toRoot);
-        QCOMPARE(read(d.filePath("other-files/1.txt")), "Some words.");
+        QCOMPARE(read(d.filePath("1.txt")), "Some words.");
         Mutation move(Action::Move, {two});
         move.parent = "other-files/drafts";
         browser->onMutation(move);
@@ -257,11 +257,11 @@ class StructureTest : public QObject {
         auto tree = browser.view();
         for (auto path : {first, second}) {
             Mutation out(Action::Move, {path});
-            out.parent = "other-files";
+            out.parent = ProjectFiles::otherRoot;
             auto moved = run(files, out);
             browser.refreshStructure(moved, false);
             auto note = moved.selected.first();
-            QCOMPARE(note, "other-files/" + path.section('/', -1));
+            QCOMPARE(note, path.section('/', -1));
             QCOMPARE(read(d.filePath("notes/first.txt")), "Unmanaged");
             auto remaining = path == first ? second : first;
             QVERIFY(browser.reveal(remaining));
@@ -675,13 +675,13 @@ class StructureTest : public QObject {
             m.parent = to;
             browser->onMutation(m);
         };
-        move(p, "other-files");
+        move(p, ProjectFiles::otherRoot);
         QVERIFY(Catalog(files).registered.isEmpty());
-        move("other-files/p/ch", "manuscript");
+        move("p/ch", "manuscript");
         QCOMPARE(Catalog(files).registered.size(), 1);
         QCOMPARE(Catalog(files).registered["manuscript/ch"].title,
                  numbered ? "Temporary part" : "Arrival");
-        move("other-files/p", "manuscript");
+        move("p", "manuscript");
         move("manuscript/ch", p);
         QCOMPARE(prompts, numbered ? QStringList{"Register in manuscript"} : QStringList{});
         Catalog book(files);
@@ -709,12 +709,12 @@ class StructureTest : public QObject {
         reorder.before = one;
         run(files, reorder);
         Mutation out(Action::Move, {p});
-        out.parent = "other-files";
+        out.parent = ProjectFiles::otherRoot;
         run(files, out);
-        Mutation rename(Action::Rename, {"other-files/p"});
+        Mutation rename(Action::Rename, {"p"});
         rename.name = "draft";
         run(files, rename);
-        QString base = "other-files/draft";
+        QString base = "draft";
         for (auto path : {"/ch/10.txt", "/ch/4.txt", "/ch/picture.png", "/ch/deep/a.txt",
                           "/extra/test.txt", "/loose.txt"})
             put(d.filePath(base + path), "Extra");
@@ -762,24 +762,51 @@ class StructureTest : public QObject {
             return path == TreeNames::path ? QString("Cannot write history") : QString();
         });
         Mutation out(Action::Move, {p});
-        out.parent = "other-files";
+        out.parent = ProjectFiles::otherRoot;
         auto r = Structure(files).apply(out);
         QVERIFY(!r.committed && !r.unsafe);
         QCOMPARE(r.error, "Cannot write history");
         QCOMPARE(read(d.filePath("structure.toml")), manifest);
         QCOMPARE(read(d.filePath(two)), "Some words.");
-        QVERIFY(!QFileInfo::exists(d.filePath("other-files/p")));
+        QVERIFY(!QFileInfo::exists(d.filePath("p")));
+    }
+    void looseRootFiles() {
+        QTemporaryDir d;
+        project(d);
+        ProjectFiles files(d.path());
+        put(d.filePath("1.txt"), "Keep me");
+        Mutation out(Action::Move, {one});
+        out.parent = ProjectFiles::otherRoot;
+        QCOMPARE(run(files, out).selected, QStringList{"1-2.txt"});
+        QCOMPARE(read(d.filePath("1.txt")), "Keep me");
+        QCOMPARE(read(d.filePath("1-2.txt")), "Some words.");
+        QVERIFY(!QFileInfo::exists(d.filePath("other-files")));
+        Mutation rename(Action::Rename, {"1-2.txt"});
+        for (auto name : {"build", "assets", "dedication.txt", "structure.toml", ".git",
+                          ".rustaaja-gui", "Export-Profiles"}) {
+            rename.name = name;
+            QVERIFY(!Structure(files).apply(rename).committed);
+        }
+        rename.name = "loose.txt";
+        run(files, rename);
+        Mutation remove(Action::Remove, {"loose.txt"});
+        remove.confirmed = true;
+        run(files, remove);
+        QVERIFY(!QFileInfo::exists(d.filePath("loose.txt")));
+        QCOMPARE(read(d.filePath("1.txt")), "Keep me");
+        remove.paths = {ProjectFiles::otherRoot};
+        QVERIFY(!Structure(files).apply(remove).committed);
     }
     void otherFiles() {
         QTemporaryDir d;
         project(d);
         ProjectFiles f(d.path());
         Mutation m(Action::Move, {two});
-        m.parent = "other-files";
+        m.parent = ProjectFiles::otherRoot;
         run(f, m);
-        QCOMPARE(read(d.filePath("other-files/2.txt")), "Some words.");
+        QCOMPARE(read(d.filePath("2.txt")), "Some words.");
         QVERIFY(!Catalog(f).registered.contains(two));
-        m.paths = {"other-files/2.txt"};
+        m.paths = {"2.txt"};
         m.parent = ch;
         QVERIFY(!Structure(f).apply(m).committed);
         m.confirmed = true;
@@ -787,14 +814,14 @@ class StructureTest : public QObject {
         QVERIFY(!Catalog(f).registered[two].enabled);
         QCOMPARE(Catalog(f).registered[two].separator, "rule");
         m = Mutation(Action::Folder);
-        m.parent = "other-files";
+        m.parent = ProjectFiles::otherRoot;
         m.name = "draft";
         run(f, m);
         m = Mutation(Action::Text);
-        m.parent = "other-files/draft";
+        m.parent = "draft";
         m.name = "new.md";
         run(f, m);
-        QVERIFY(QFileInfo::exists(d.filePath("other-files/draft/new.md")));
+        QVERIFY(QFileInfo::exists(d.filePath("draft/new.md")));
         put(d.filePath(ch + "/extra.txt"), "extra");
         m = Mutation(Action::Move, {ch + "/extra.txt"});
         m.parent = ch;

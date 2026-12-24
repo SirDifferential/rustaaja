@@ -485,7 +485,7 @@ void FindDialog::finish(const QList<Replacement> &changes, int row) {
         else if (!s.query.project && s.files.first().manuscript && !s.files.first().formatted)
             message += " · Markup parsed";
         else if (!s.query.project && s.files.first().path.endsWith(".toml") &&
-                 !s.files.first().path.startsWith("other-files/"))
+                 !ProjectFiles::otherFile(s.files.first().path))
             message += " · TOML parsed";
     }
     reset();

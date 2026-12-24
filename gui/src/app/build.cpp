@@ -344,7 +344,7 @@ QString BuildDialog::choose() {
 }
 bool BuildDialog::fresh() const {
     ProjectFiles disk(window.root);
-    auto now = disk.scan();
+    auto now = disk.scan(ProjectFiles::Scope::CompilerInputs);
     return now.warnings.empty() && now.entries == inputs && browser.documents.dirty().empty();
 }
 void BuildDialog::invalidate() {
@@ -423,7 +423,7 @@ void BuildDialog::submit(bool exporting, QString filename) {
     if (!window.sync(true))
         return status->setText("Resolve unsaved changes before continuing.");
     const auto &files = browser.projectFiles();
-    auto snapshot = files.scan();
+    auto snapshot = files.scan(ProjectFiles::Scope::CompilerInputs);
     if (!snapshot.warnings.empty())
         return status->setText(snapshot.warnings.first());
     if ((exporting && structure != files.read("structure.toml", 8388608)) ||

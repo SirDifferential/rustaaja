@@ -22,11 +22,11 @@ int child(int parent, const QString &name) {
         return -1;
     return ::openat(parent, name.toUtf8(), directoryFlags);
 }
-const QStringList roots = {"dedication.txt", "manuscript",  "backmatter",
-                           "other-files",    "assets",      "book.toml",
-                           "structure.toml", "markup.toml", "export-profiles"};
+const QStringList compilerRoots = {"dedication.txt", "manuscript",     "backmatter",
+                                   "assets",         "book.toml",      "structure.toml",
+                                   "markup.toml",    "export-profiles"};
 // Takes ownership of fd. All inspection stays relative to open directories.
-void visit(Inventory &out, int fd, const QString &base, int depth) {
+void visit(Inventory &out, int fd, const QString &base, int depth, ProjectFiles::Scope scope) {
     if (fd < 0) {
         out.warnings << "Cannot open folder " + base;
         return;
@@ -62,12 +62,15 @@ void visit(Inventory &out, int fd, const QString &base, int depth) {
             continue;
         }
 
-        if (base.isEmpty() && !roots.contains(name))
+        if (base.isEmpty() && (name == "build" || (scope == ProjectFiles::Scope::CompilerInputs &&
+                                                   !compilerRoots.contains(name))))
             continue;
         names << name;
     }
     std::sort(names.begin(), names.end(), [&](const QString &a, const QString &b) {
-        return base.isEmpty() ? roots.indexOf(a) < roots.indexOf(b) : a < b;
+        if (base.isEmpty() && compilerRoots.indexOf(a) != compilerRoots.indexOf(b))
+            return compilerRoots.indexOf(a) < compilerRoots.indexOf(b);
+        return a < b;
     });
     for (const auto &name : names) {
         auto path = base.isEmpty() ? name : base + "/" + name;
@@ -87,12 +90,17 @@ void visit(Inventory &out, int fd, const QString &base, int depth) {
             if (depth >= 128)
                 out.warnings << "Folder nesting limit reached at " + path;
             else
-                visit(out, child(fd, name), path, depth + 1);
+                visit(out, child(fd, name), path, depth + 1, scope);
         }
     }
     ::closedir(dir);
 }
 } // namespace
+bool ProjectFiles::otherFile(const QString &path) {
+    auto first = path.section('/', 0, 0);
+    return component(first) && !compilerRoots.contains(first) && first != "build" &&
+           first != ".git" && first != ".rustaaja-gui";
+}
 bool ProjectFiles::component(const QString &s) {
     return !s.isEmpty() && s != "." && s != ".." && s.isValidUtf16() && !s.contains('/') &&
            !s.contains('\\') && !s.contains(QChar::Null);
@@ -114,10 +122,10 @@ ProjectFiles::~ProjectFiles() {
     if (root >= 0)
         ::close(root);
 }
-Inventory ProjectFiles::scan() const {
+Inventory ProjectFiles::scan(Scope scope) const {
     Inventory out;
     // Open a fresh directory description so successive scans start at offset zero.
-    visit(out, ::openat(root, ".", directoryFlags), "", 0);
+    visit(out, ::openat(root, ".", directoryFlags), "", 0, scope);
     return out;
 }
 int ProjectFiles::parentOf(const QString &relative) const {

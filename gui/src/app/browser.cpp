@@ -109,7 +109,7 @@ QString rootLabel(const QString &path) {
     static const QMap<QString, QString> names = {{"manuscript", "Manuscript"},
                                                  {"backmatter", "Back matter"},
                                                  {"assets", "Assets"},
-                                                 {"other-files", "Other files"},
+                                                 {ProjectFiles::otherRoot, "Other files"},
                                                  {"export-profiles", "Export profiles"},
                                                  {"dedication.txt", "Dedication · dedication.txt"}};
     return names.value(path, path);
@@ -196,7 +196,7 @@ void Browser::colorRow(QStandardItem *row) const {
 void Browser::populate(const Catalog &book, const QString &parent, QStandardItem *item) {
     for (const auto &path : book.disk.children.value(parent)) {
         auto entry = book.disk.entries.value(path);
-        if (path == "other-files" && entry.type == Entry::Missing)
+        if (path == ProjectFiles::otherRoot)
             entry.type = Entry::Directory;
         auto reg = book.registered.value(path);
         const auto visual = parent.isEmpty() ? rootLabel(path) : names.label(path);
@@ -221,16 +221,15 @@ void Browser::populate(const Catalog &book, const QString &parent, QStandardItem
         if (!status.isEmpty() && status != "Active")
             label += "\n" + status;
         auto row = new QStandardItem(label);
-        row->setEditable(
-            !locked && (entry.type == Entry::File || entry.type == Entry::Directory) &&
-            (managed || path.startsWith("other-files/") || path.startsWith("assets/")));
+        row->setEditable(!locked && (entry.type == Entry::File || entry.type == Entry::Directory) &&
+                         (managed || ProjectFiles::otherFile(path) || path.startsWith("assets/")));
         row->setData(path, Path);
         row->setData(visual, VisualName);
         row->setData(status, Status);
         row->setData(reg.heading, Heading);
         row->setData(int(entry.type), Kind);
         row->setData(book.registered.contains(path), HasProperties);
-        QString tip = path;
+        QString tip = path == ProjectFiles::otherRoot ? files.path() : path;
         if (book.registered.contains(path)) {
             const bool part = parent == "manuscript";
             QString role = reg.scene                ? "Scene"
@@ -276,7 +275,7 @@ void Browser::open(const QModelIndex &index) {
     bool scene = (known && lastRegistered.value(path).scene) || path == "dedication.txt";
     bool allowed = path == "book.toml" || path == "structure.toml" || path == "markup.toml" ||
                    (path.startsWith("export-profiles/") && path.endsWith(".toml")) ||
-                   path.startsWith("other-files/") || scene ||
+                   ProjectFiles::otherFile(path) || scene ||
                    ((path.startsWith("manuscript/") || path.startsWith("backmatter/")) &&
                     path.endsWith(".txt"));
     preview->showFile(files, path, entry, &documents, scene, locked || !allowed);
@@ -338,15 +337,19 @@ void Browser::reload(bool restoreView) {
     warning->setToolTip(issues.join("\n").toHtmlEscaped());
     items.clear();
     model.clear();
-    // The first drop into Other files can create its directory.
-    if (!book.disk.entries.contains("other-files")) {
-        auto &roots = book.disk.children[""];
-        int at = 0;
-        while (at < roots.size() && (roots[at] == "dedication.txt" || roots[at] == "manuscript" ||
-                                     roots[at] == "backmatter"))
-            ++at;
-        roots.insert(at, "other-files");
-    }
+    // Group loose root entries only in the view. Keep their real paths for I/O.
+    auto &roots = book.disk.children[""];
+    QStringList other;
+    for (const auto &path : std::as_const(roots))
+        if (ProjectFiles::otherFile(path))
+            other << path;
+    roots.removeIf(ProjectFiles::otherFile);
+    int at = 0;
+    while (at < roots.size() && (roots[at] == "dedication.txt" || roots[at] == "manuscript" ||
+                                 roots[at] == "backmatter"))
+        ++at;
+    roots.insert(at, ProjectFiles::otherRoot);
+    book.disk.children.insert(ProjectFiles::otherRoot, other);
     populate(book, "", model.invisibleRootItem());
     inventory = std::move(book.disk);
     for (const auto &name : documents.dirty()) {
@@ -468,6 +471,8 @@ void Browser::refreshStructure(const MutationResult &result, bool created) {
             expanded << dest;
     }
     auto first = result.selected.value(0);
+    if (ProjectFiles::otherFile(first))
+        expanded << ProjectFiles::otherRoot;
     for (auto parent = parentPath(first); !parent.isEmpty(); parent = parentPath(parent))
         expanded << parent;
     store.setValue("expanded", expanded);
@@ -595,7 +600,7 @@ Search Browser::snapshot(Query query) {
         }
         auto entry = inventory.entries.value(path);
         if (entry.type == Entry::File && !lastRegistered.contains(path)) {
-            if (path.startsWith("other-files/") || (query.extras && path.endsWith(".txt")))
+            if (ProjectFiles::otherFile(path) || (query.extras && path.endsWith(".txt")))
                 result.add(documents, path, false, false);
             return;
         }
@@ -607,7 +612,7 @@ Search Browser::snapshot(Query query) {
     visit(visit, "manuscript");
     visit(visit, "backmatter");
     if (query.otherFiles)
-        visit(visit, "other-files");
+        visit(visit, ProjectFiles::otherRoot);
     return result;
 }
 bool Browser::reveal(const QString &path) {

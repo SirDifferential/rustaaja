@@ -7,6 +7,9 @@
 #include <algorithm>
 #include <sstream>
 namespace rustaaja {
+QString childPath(const QString &parent, const QString &name) {
+    return parent.isEmpty() || parent == ProjectFiles::otherRoot ? name : parent + "/" + name;
+}
 QString parentPath(const QString &path) { return path.section('/', 0, -2); }
 bool inside(const QString &path, const QString &base) {
     return path == base || path.startsWith(base + "/");
@@ -168,7 +171,7 @@ Kind accepts(const Catalog &book, const QString &base) {
         return Chapter;
     if (k == Chapter || k == Back)
         return Scene;
-    require(inside(base, "other-files") || inside(base, "assets"),
+    require(ProjectFiles::otherDestination(base) || inside(base, "assets"),
             "Choose a registered parent or a folder under Other files.");
     return Generic;
 }
@@ -352,7 +355,7 @@ bool references(const toml::node &node, const std::string &path) {
 void checkAsset(const ProjectFiles &files, const Inventory &disk, const QString &path) {
     for (auto i = disk.entries.cbegin(); i != disk.entries.cend(); ++i) {
         auto p = i.key();
-        bool config = p.endsWith(".toml") && !inside(p, "other-files") && !inside(p, "assets");
+        bool config = p.endsWith(".toml") && !ProjectFiles::otherFile(p) && !inside(p, "assets");
         bool prose = p == "dedication.txt" ||
                      ((inside(p, "manuscript") || inside(p, "backmatter")) && p.endsWith(".txt"));
         if ((!config && !prose) || i->type == Entry::Directory)
@@ -409,7 +412,11 @@ MutationResult Structure::apply(const Mutation &m) const {
         QSet<QString> occupied;
         for (auto i = entries.cbegin(); i != entries.cend(); ++i)
             occupied.insert(i.key().toCaseFolded());
-        auto reserve = [&](QString to) {
+        auto reservedRoot = [](const QString &to) {
+            return !to.contains('/') && !ProjectFiles::otherFile(to.toCaseFolded());
+        };
+        auto reserve = [&](QString to, bool managedRoot = false) {
+            require(managedRoot || !reservedRoot(to), "Reserved project name " + to);
             validName(nameOf(to));
             auto folded = to.toCaseFolded();
             require(!reserved.contains(folded), "Duplicate destination " + to);
@@ -418,9 +425,11 @@ MutationResult Structure::apply(const Mutation &m) const {
             reserved.insert(folded);
         };
         auto ensureParent = [&](const QString &parent) {
+            if (parent == ProjectFiles::otherRoot)
+                return;
             if (!entries.contains(parent) &&
-                QStringList{"other-files", "manuscript", "backmatter"}.contains(parent)) {
-                reserve(parent);
+                QStringList{"manuscript", "backmatter"}.contains(parent)) {
+                reserve(parent, true);
                 plan.create(parent, true);
             } else
                 require(entries.value(parent).type == Entry::Directory,
@@ -436,10 +445,10 @@ MutationResult Structure::apply(const Mutation &m) const {
                         (op == Action::Chapter && (dest == Chapter || dest == Back)) ||
                         (op == Action::Scene && dest == Scene) ||
                         ((op == Action::Folder || op == Action::Text) &&
-                         inside(m.parent, "other-files")),
+                         ProjectFiles::otherDestination(m.parent)),
                     "Invalid parent for this item.");
             validName(m.name);
-            auto to = m.parent + "/" + m.name;
+            auto to = childPath(m.parent, m.name);
             ensureParent(m.parent);
             reserve(to);
             plan.create(to, op != Action::Text && op != Action::Scene);
@@ -453,7 +462,7 @@ MutationResult Structure::apply(const Mutation &m) const {
             auto item = entries.value(path);
             auto type = kind(book, path);
             bool asset = path.startsWith("assets/");
-            bool generic = path.startsWith("other-files/") || asset;
+            bool generic = ProjectFiles::otherFile(path) || asset;
             bool extra = type == Generic &&
                          (path.startsWith("manuscript/") || path.startsWith("backmatter/"));
             require(item.type == Entry::Directory || item.type == Entry::File,
@@ -508,7 +517,7 @@ MutationResult Structure::apply(const Mutation &m) const {
             if (op == Action::Rename) {
                 require(paths.size() == 1, "Rename one item at a time.");
                 validName(m.name);
-                auto to = base + "/" + m.name;
+                auto to = childPath(base, m.name);
                 if (path == to) {
                     result.selected << path;
                     continue;
@@ -528,18 +537,20 @@ MutationResult Structure::apply(const Mutation &m) const {
                 result.selected << to;
                 continue;
             }
-            auto to = m.parent + "/" + nameOf(path);
+            auto to = childPath(m.parent, nameOf(path));
+            const bool sameParent =
+                base.isEmpty() ? m.parent == ProjectFiles::otherRoot : base == m.parent;
             require(!inside(m.parent, path), "Cannot move an item inside itself.");
-            if (!asset && base != m.parent) {
+            if (!asset && !sameParent) {
                 auto name = nameOf(path);
                 int dot = item.type == Entry::File ? name.lastIndexOf('.') : -1;
                 if (dot <= 0)
                     dot = name.size();
                 int suffix = 2;
-                while (occupied.contains(to.toCaseFolded()) ||
+                while (reservedRoot(to) || occupied.contains(to.toCaseFolded()) ||
                        reserved.contains(to.toCaseFolded()) || book.registered.contains(to))
-                    to = m.parent + "/" + name.left(dot) + "-" + QString::number(suffix++) +
-                         name.mid(dot);
+                    to = childPath(m.parent, name.left(dot) + "-" + QString::number(suffix++) +
+                                                 name.mid(dot));
             }
             if (type == Generic) {
                 require(asset == inside(m.parent, "assets"), "Assets can only move within assets.");
@@ -552,12 +563,12 @@ MutationResult Structure::apply(const Mutation &m) const {
                                           : "Drop a scene file onto a chapter.");
                     registrar.add(incoming, dest, path, nameOf(to), &m);
                 } else
-                    require(base != m.parent, "This item is already there.");
+                    require(!sameParent, "This item is already there.");
             } else {
                 auto &a = children(tree, base);
                 int i = indexOf(a, path);
                 if (dest == Generic) {
-                    require(inside(m.parent, "other-files"), "Incompatible destination.");
+                    require(ProjectFiles::otherDestination(m.parent), "Incompatible destination.");
                     remember(book, saved, path);
                 } else if ((type == Part && dest == Chapter) || (type == Chapter && dest == Part)) {
                     const auto *registered =

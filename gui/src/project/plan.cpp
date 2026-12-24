@@ -26,8 +26,8 @@ void FilePlan::move(QString from, QString to) {
     steps.append({from, to, disk.entries.value(from)});
 }
 void FilePlan::remove(QString from) {
-    auto temp =
-        parentPath(from) + "/.rustaaja-delete-" + QUuid::createUuid().toString(QUuid::Id128);
+    auto temp = childPath(parentPath(from),
+                          ".rustaaja-delete-" + QUuid::createUuid().toString(QUuid::Id128));
     steps.append({from, temp, disk.entries.value(from), true});
 }
 QString FilePlan::unlink(const QString &path, const Entry &expected) {

@@ -33,7 +33,9 @@ void project(const QTemporaryDir &d, QByteArray text = "Word word") {
     put(d.filePath("manuscript/p/c/broken.txt"), "[voice]Word");
     put(d.filePath(extra), "Word");
     put(d.filePath(otherFile), "[voice]Word");
-    put(d.filePath("notes/ignored.txt"), "Word");
+    put(d.filePath("notes/draft.txt"), "Word");
+    put(d.filePath("outline.md"), "Word");
+    put(d.filePath("build/ignored.txt"), "Word");
     put(d.filePath("other-files/binary"), QByteArray(2, char(0xff)));
     put(d.filePath("assets/x.txt"), "Word");
     put(d.filePath("dedication.txt"), "Word");
@@ -266,9 +268,12 @@ class SearchTest : public QObject {
         q.otherFiles = q.extras = true;
         auto opt = scan(tree, q);
         QCOMPARE(opt.skipped, 2);
-        QCOMPARE(opt.hits.size() - opt.skipped, 8);
+        QCOMPARE(opt.hits.size() - opt.skipped, 10);
         QCOMPARE(change(tree, opt, "[x]"), QString());
         QCOMPARE(docs.find(otherFile)->bytes, "[voice][x]");
+        QCOMPARE(docs.find("outline.md")->bytes, "[x]");
+        QCOMPARE(docs.find("notes/draft.txt")->bytes, "[x]");
+        QVERIFY(!docs.find("build/ignored.txt"));
         QCOMPARE(docs.find(extra)->bytes, "[x]");
         QVERIFY(!docs.find("assets/x.txt"));
     }

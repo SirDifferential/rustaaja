@@ -234,10 +234,10 @@ class SemanticTest : public QObject {
         QCOMPARE(f.docs.sessionWords(), 1);
         Mutation m(Action::Move, {scene});
         m.confirmed = true;
-        m.parent = "other-files";
+        m.parent = ProjectFiles::otherRoot;
         apply(m);
         QCOMPARE(f.docs.sessionWords(), 1);
-        m.paths = {"other-files/one.txt"};
+        m.paths = {"one.txt"};
         m.parent = "manuscript/p/c";
         apply(m);
         QCOMPARE(f.docs.sessionWords(), 1);

@@ -56,6 +56,7 @@ struct MutationResult {
     bool manifestChanged = false, committed = false, unsafe = false;
     qint64 deletedWords = 0;
 };
+QString childPath(const QString &parent, const QString &name);
 QString parentPath(const QString &path);
 bool inside(const QString &path, const QString &base);
 QString mapped(const QString &path, const QMap<QString, QString> &moves);

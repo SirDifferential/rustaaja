@@ -340,7 +340,7 @@ QList<Replacement> Search::plan(QString replacement, int single, QString &proble
                         warning = check.error;
                 }
                 if (!file.manuscript && file.path.endsWith(".toml") &&
-                    !file.path.startsWith("other-files/")) {
+                    !ProjectFiles::otherFile(file.path)) {
                     try {
                         (void)toml::parse(bytes.toStdString());
                     } catch (const toml::parse_error &e) {

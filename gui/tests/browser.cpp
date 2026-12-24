@@ -147,6 +147,38 @@ class BrowserTest : public QObject {
         QVERIFY(!c.disk.entries.contains(".rustaaja-gui"));
         QCOMPARE(Catalog(files).disk.entries.size(), c.disk.entries.size());
     }
+    void projectRoot() {
+        QTemporaryDir d;
+        populate(d);
+        put(d.filePath("outline.md"), "My outline");
+        put(d.filePath("notes/world.txt"), "World");
+        put(d.filePath("notes/build/index.txt"), "Nested");
+        Preview preview;
+        Browser browser(d.path(), &preview);
+        auto tree = browser.view();
+        auto other = findPath(tree, ProjectFiles::otherRoot);
+        QVERIFY(other.isValid());
+        QVERIFY(!(other.flags() & Qt::ItemIsEditable));
+        for (auto path : {"outline.md", "notes", "other-files"})
+            QCOMPARE(findPath(tree, path).parent(), other);
+        for (auto path : {"assets", "book.toml", "structure.toml", "manuscript", "dedication.txt"})
+            QVERIFY(!findPath(tree, path).parent().isValid());
+        for (auto path : {"build", ".git", ".rustaaja-gui"})
+            QVERIFY(!findPath(tree, path).isValid());
+        QVERIFY(findPath(tree, "notes/build/index.txt").isValid());
+        auto inputs = browser.projectFiles().scan(ProjectFiles::Scope::CompilerInputs);
+        QVERIFY(!inputs.entries.contains("notes/world.txt"));
+        QVERIFY(!inputs.entries.contains("outline.md"));
+        QVERIFY(inputs.entries.contains("structure.toml"));
+        QVERIFY(inputs.entries.contains(chapter + "z.txt"));
+        QVERIFY(browser.reveal("outline.md"));
+        QCOMPARE(preview.source->toPlainText(), "My outline");
+        QVERIFY(!preview.source->isReadOnly());
+        QVERIFY(!preview.source->isProse());
+        QVERIFY(browser.reveal("notes/world.txt"));
+        QCOMPARE(preview.source->toPlainText(), "World");
+        QVERIFY(!preview.source->isReadOnly());
+    }
     void confinement() {
         QTemporaryDir d, outside;
         populate(d);
@@ -207,7 +239,10 @@ class BrowserTest : public QObject {
             QCOMPARE(findPath(tree, chapter + "extra.txt").data(Browser::Status).toString(),
                      "Unregistered");
             tree->expandAll();
-            QCOMPARE(findPath(tree, "other-files").data().toString(), "Other files");
+            auto other = findPath(tree, ProjectFiles::otherRoot);
+            QCOMPARE(other.data().toString(), "Other files");
+            QCOMPARE(findPath(tree, "other-files").parent(), other);
+            QCOMPARE(findPath(tree, "other-files").data().toString(), "other-files");
             click(tree, "other-files/refs/test.md");
             QCOMPARE(text->toPlainText(), "<b>plain</b>");
             click(tree, chapter + "é.txt");
