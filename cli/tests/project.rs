@@ -73,7 +73,7 @@ fn init_refuses_overwrite_and_links() {
     assert_eq!(events[3]["warnings"], 1);
     assert_eq!(
         fs::read_to_string(dest.join(".gitignore")).unwrap(),
-        "/build/\n"
+        "/build/\n/.rustaaja-gui/stats.toml\n"
     );
     assert!(!dest.join(".git").exists());
     fs::write(dest.join("book.toml"), "preserve").unwrap();

@@ -323,7 +323,7 @@ pub fn init(path: &Path) -> Result<()> {
         ("structure.toml", include_str!("templates/structure.toml")),
         ("markup.toml", include_str!("templates/markup.toml")),
         ("manuscript/part-one/chapter-one/scene-one.txt", ""),
-        (".gitignore", "/build/\n"),
+        (".gitignore", "/build/\n/.rustaaja-gui/stats.toml\n"),
     ] {
         dir.write_new(name, data)?;
     }
