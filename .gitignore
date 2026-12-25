@@ -23,6 +23,7 @@
 !/cmake/test-bundle.sh
 !/cli/
 !/cli/Cargo.toml
+!/todo.txt
 
 # Rust code, starter templates and tests
 !/cli/src/

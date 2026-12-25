@@ -1,0 +1,66 @@
+Complete existing, interrupted task about margin in text editor. Addition: also add some empty space to the bottom of a document. This works so that the scrolling allows for some leeway in how far down a document can be scrolled, as though there were additional writing in the bottom. The cursor cannot enter this margin space. The margin space only exists to allow browsing of text with some breathing room at the top and bottom.
+
+
+
+Remember text editor zoom level across restarts.
+
+
+
+Add opacity setting for text editor formatting colors so they aren't as strong as current values. Try reducing opacity on the formatting background box colors by 30%. These can be in "project" -> "manage styles" page.
+
+On the manage styles page, also display the current color in "editor hilight". If no color is set, actually set a default color in that box.
+
+For the color selector, use a minimal color picker tool which allows using either sliders, color wheel, color triangle, or whatever is simple to implement add. Typing color codes is too awkward.
+
+
+
+Add visual indents to the text editor. This can be a single tab at the beginning of every paragraph. This needs to work so that if a paragraph (and thus single line) spans several "visual" lines, only the first "line" is indented. This indent must be visual only - raw plaintext data continues to be without indents. No need to have configuration options for the size of visual indents.
+
+The logic makes no separation between lines of any kind. Every paragraph, long, short, or dialogue, is always indented the same way. The exception is block formatted text such as verse. Each style has a checkbox for "indent in editor" which controls whether indent is added.
+
+
+
+Let's decide on a prooreading tool. We need to ideally have an external tool for this, or a library. This should not be an LLM tool, but something which is snappy and has deterministic time for proofreading words. The proofreader needs at least:
+
+* A sensible default dictionary in English
+* Ability to change the dictionary
+* Ability to add project-specific words to the dictionary
+
+In the editor when in visual editing mode (so not plaintext mode), proofreading is always on and displays a zig-zagging line beneath words that fail proofreading. Right clicking this word creates a menu which shows:
+
+* Ignore word
+* Add to dictionary
+
+The menu does not offer suggestions for "did you mean..."
+
+The project options needs a new page for removing words that have been learned.
+
+Proofreading must not cause noticeable performance drops in the text tool. It is acceptable that proofreading is delegated to a different process and eventually reports proofreading results, if that makes the program more responsive.
+
+Prooreading is only done to the text edit window, not to the manuscript tree or other parts of the user interface. It's only done for .txt files.
+
+Proofreading is a visual hint only and does not influence the build.
+
+Before writing code, offer ideas for proofreading tools we could use with pros and cons of each approach.
+
+While planning this, also start providing ideas for how a similar tool could be used with a local LLM model for eventually doing more advanced proofreading that could catch things like duplicated articles (he walked to the the door), doubled verbs that come from changing a verb but forgetting to remove the old one (he ran sprinted to the door), sentences missing words (he to the door. she ran to the.), grammatical errors and prepositions (he punched the man at his face, he lowered the plate onto the floor, he set the plate to the floor), and similar problems that require comprehending a whole sentence or paragraph.
+
+This local LLM proofreader should not run automatically but be a different validation step executed the CLI tool, with configurable model file paths.
+
+This LLM should work in stages so it looks for only one type of thing at a time and always re-reads the document between passes.
+
+
+
+Display document and session word counts at the center of the bottom bar, not at the left where they currently are. Also display entire manuscript's word count on the left, in the current location for document word count. Entire manuscript is only the files under Manuscript. This word count does not consider which documents are marked for build, as the build menu does.
+
+
+
+Smart quotes are not currently added when typing in the text view, but copying existing text with smart quotes adds them. If easy to do, add full support for typing smart quotes in the editor, and if this is hard, just disable them completely and generate them at build time. Note that this needs to consider scenarios such as
+
+```
+"This is normal dialogue"
+"This," he said, "is also normal dialogue"
+"This," he said, "is a long paragraph of dialogue that runs for a long time, and because it's a long paragraph, and the character continues to speak on the next line, we don't close the smart quotes
+"Because on this line the same speaker continues speaking."
+The man said, "Sometimes the author forgets to close the quotes.
+```
