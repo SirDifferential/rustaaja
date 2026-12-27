@@ -1,5 +1,6 @@
 #include "spelling/dictionary.h"
 #include "spelling/project.h"
+#include "spelling/worker.h"
 #include <QtTest>
 using namespace rustaaja;
 
@@ -20,6 +21,30 @@ class DictionaryTest : public QObject {
         QCoreApplication::setOrganizationName("rustaaja");
         QSettings::setDefaultFormat(QSettings::IniFormat);
         QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, folder.path());
+    }
+
+    void workerCache() {
+        SpellingWorker worker;
+        QElapsedTimer timer;
+        timer.start();
+        QCOMPARE(worker.check({{"word zzqxx", 0}}).size(), 1);
+        qInfo() << "First English lookup including load (ms)" << timer.nsecsElapsed() / 1e6;
+        QCOMPARE(worker.cachedWords(), 2);
+        QCOMPARE(worker.check({{QString("word zzqxx ").repeated(2000), 0}}).size(), 2000);
+        QCOMPARE(worker.cachedWords(), 2);
+        for (int batch = 0; batch < 12; ++batch) {
+            QString text;
+            for (int i = 0; i < 1000; ++i) {
+                text += "zzqxqz";
+                for (int n = batch * 1000 + i; n; n /= 26)
+                    text += QChar('a' + n % 26);
+                text += ' ';
+            }
+            QCOMPARE(worker.check({{text, 0}}).size(), 1000);
+            QCOMPARE(worker.cachedWords(), qMin(8192, 2 + (batch + 1) * 1000));
+        }
+        QCOMPARE(worker.check({{"word zzqxx", 10}}).first().first, 15);
+        QCOMPARE(worker.cachedWords(), 8192);
     }
 
     void projectWords() {

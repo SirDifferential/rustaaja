@@ -48,6 +48,7 @@ target_include_directories(rustaaja_client PUBLIC src)
 target_link_libraries(rustaaja_client PUBLIC Qt6::Core)
 add_library(rustaaja_shell STATIC
     src/spelling/project.h src/spelling/project.cpp
+    src/spelling/worker.h
     src/spelling/live.h src/spelling/live.cpp
     src/spelling/dictionary.h src/spelling/dictionary.cpp
     src/project/structure.h src/project/structure.cpp src/project/manifest.h src/project/manifest.cpp src/project/plan.h src/project/plan.cpp
@@ -93,6 +94,8 @@ install(FILES rustaaja.png DESTINATION share/icons/hicolor/256x256/apps)
 
 if(BUILD_TESTING)
     find_package(Qt6 6.4 REQUIRED COMPONENTS Test)
+    add_executable(spelling-benchmark EXCLUDE_FROM_ALL tests/spelling_benchmark.cpp)
+    target_link_libraries(spelling-benchmark PRIVATE rustaaja_shell Qt6::Test)
     if(PROJECT_IS_TOP_LEVEL)
         set(RUSTAAJA_CLI "${CMAKE_CURRENT_SOURCE_DIR}/../target/debug/rustaaja-cli" CACHE FILEPATH
             "Absolute path to the real compiler for integration tests")

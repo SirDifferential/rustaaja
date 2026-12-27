@@ -1,12 +1,12 @@
 # Proofreading roadmap
 
-**PR-01** and **PR-02** are complete. **PR-03** is ready for review. Follow the [proofreading design](../../PROOFREADING.md) and [repository architecture](../../README.md). The first four tasks deliver usable live spelling independently of advanced proofreading.
+**PR-01–03** are complete. **PR-04** is ready for review. The remaining tasks cover optional local inference. Follow the [proofreading design](../../PROOFREADING.md) and [repository architecture](../../README.md). The first four tasks deliver usable live spelling independently of advanced proofreading.
 
 | Done | Task | Deliverable | Requires |
 | --- | --- | --- | --- |
 | [x] | [PR-01](01_HUNSPELL.md) | Hunspell integration and default English dictionary | None |
 | [x] | [PR-02](02_LIVE_SPELLING.md) | Background checks and editor underlines | PR-01 |
-| [ ] | [PR-03](03_DICTIONARIES.md) | Project dictionary, ignore actions and options | PR-02 |
+| [x] | [PR-03](03_DICTIONARIES.md) | Project dictionary, ignore actions and options | PR-02 |
 | [ ] | [PR-04](04_SPELLING_ACCEPTANCE.md) | Responsiveness, compatibility and packaging tests | PR-03 |
 | [ ] | [PR-05](05_LOCAL_INFERENCE.md) | Optional build boundary and local llama.cpp feasibility | PR-04 |
 | [ ] | [PR-06](06_PROOFREAD_CLI.md) | Explicit CLI checks, overnight supervision and reports | PR-05 |

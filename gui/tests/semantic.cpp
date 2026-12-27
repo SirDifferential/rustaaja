@@ -172,6 +172,71 @@ class SemanticTest : public QObject {
         QVERIFY(f.e.extraSelections().isEmpty());
     }
 
+    void spellingThemes() {
+        Fixture f("[voice]zzqxx[/voice] zzqxx");
+        Preview preview;
+        auto editor = preview.source;
+        preview.resize(780, 500);
+        preview.show();
+        preview.showFile(f.files, scene, f.files.scan().entries.value(scene), &f.docs, true, false);
+        for (auto scheme : {Scheme::Green, Scheme::Amber, Scheme::Light, Scheme::Dark}) {
+            Settings settings;
+            settings.scheme = scheme;
+            preview.apply(settings);
+            QTRY_COMPARE(editor->extraSelections().size(), 2);
+            // Verify that Qt actually paints the red waves over styled and plain text.
+            const auto image = editor->viewport()->grab().toImage();
+            const auto scale = image.devicePixelRatio();
+            for (const auto &mark : editor->extraSelections()) {
+                auto from = mark.cursor, to = mark.cursor;
+                from.setPosition(mark.cursor.selectionStart());
+                to.setPosition(mark.cursor.selectionEnd());
+                const auto bounds = editor->cursorRect(from).united(editor->cursorRect(to));
+                int red = 0;
+                for (int y = bounds.center().y() * scale; y < (bounds.bottom() + 3) * scale; ++y)
+                    for (int x = bounds.left() * scale; x < bounds.right() * scale; ++x) {
+                        auto ink = image.pixelColor(x, y);
+                        if (ink.red() > ink.green() + 80 && ink.red() > ink.blue() + 80)
+                            ++red;
+                    }
+                QVERIFY2(red > 4, "Missing visible spelling underline");
+            }
+        }
+        QVERIFY(!f.b->dirty());
+    }
+
+    void rapidDictionaryChanges() {
+        Fixture f("zzqxx zzqyy");
+        ProjectDictionary project(f.files);
+        f.e.setSpellingProject(&project);
+        f.e.show();
+        for (const auto &id : {QString("first"), QString("last")}) {
+            put(f.d.filePath(id + ".aff"), "SET UTF-8\n");
+            put(f.d.filePath(id + ".dic"), id == "first" ? "1\nzzqxx\n" : "1\nzzqyy\n");
+        }
+        for (int i = 0; i < 12; ++i) {
+            auto next = project.options();
+            next.id = i % 2 ? "last" : "first";
+            next.custom = f.d.filePath(next.id + ".aff");
+            QCOMPARE(project.save(next), QString());
+            QTest::qWait(10);
+        }
+        QTRY_COMPARE(f.e.extraSelections().size(), 1);
+        QCOMPARE(f.e.extraSelections().first().cursor.selectedText(), "zzqxx");
+        put(f.d.filePath("last.dic"), "invalid\n");
+        project.refresh();
+        QTRY_VERIFY(!project.lookupError.isEmpty());
+        QVERIFY(f.e.extraSelections().isEmpty());
+        f.e.range(0, 0);
+        QTest::keyClicks(&f.e, "x");
+        QCOMPARE(f.b->bytes, "xzzqxx zzqyy");
+        put(f.d.filePath("last.dic"), "1\nxzzqxx\n");
+        project.refresh();
+        QTRY_COMPARE(f.e.extraSelections().size(), 1);
+        QCOMPARE(f.e.extraSelections().first().cursor.selectedText(), "zzqyy");
+        QVERIFY(project.lookupError.isEmpty());
+    }
+
     void liveSpelling() {
         const QByteArray text = "😀 can’t don't dog's books’ 123 3rd well-known "
                                 "diction[voice][emphasis]narr[/emphasis][/voice]y "

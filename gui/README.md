@@ -4,9 +4,9 @@ The Linux desktop executable `rustaaja` opens each book in its own process. You 
 
 ## Build and run
 
-For the GUI, CLI and deployable archive, run [the combined build](../README.md#build-and-run-on-linux). The following instructions build the GUI separately for development.
+For the GUI, CLI and deployable archive, run [the combined build](../README.md#linux). The following instructions build the GUI separately for development.
 
-Install the [CLI build dependencies](../README.md#build-and-run-on-linux), a C++20 compiler, CMake 3.22+, Ninja, Qt 6.4+ Widgets, Network, Concurrent and Test, toml++ 3.4+, GNU libunistring headers, Hunspell 1.7+ and its US English dictionary. On Debian the additional development packages are `g++ cmake ninja-build qt6-base-dev libtomlplusplus-dev libunistring-dev pkg-config libhunspell-dev hunspell-en-us`. Use `qt6-wayland` for native Wayland sessions.
+Install the [CLI build dependencies](../README.md#linux), a C++20 compiler, CMake 3.22+, Ninja, Qt 6.4+ Widgets, Network, Concurrent and Test, toml++ 3.4+, GNU libunistring headers, Hunspell 1.7+ and its US English dictionary. On Debian the additional development packages are `g++ cmake ninja-build qt6-base-dev libtomlplusplus-dev libunistring-dev pkg-config libhunspell-dev hunspell-en-us`. Use `qt6-wayland` for native Wayland sessions.
 
 From the repository root run
 
@@ -152,6 +152,14 @@ See the [integration report](../architecture/archive/gui/implementation/11-integ
 target/gui/semantic-test longScene
 target/gui/semantic-test comparison
 target/gui/search-test publicNovel
+```
+
+For [live spelling measurements and test limitations](../architecture/tasks/proofreading/04_SPELLING_ACCEPTANCE.md), use a Release build with testing enabled. The benchmark runs in a temporary project and is excluded from normal builds. Check that the output says `Live spelling true` before interpreting the timings.
+
+```sh
+cmake --build target/gui --target spelling-benchmark dictionary-test
+QT_QPA_PLATFORM=offscreen target/gui/spelling-benchmark
+target/gui/dictionary-test workerCache
 ```
 
 To test another compiler, add `-DRUSTAAJA_CLI=/absolute/path/to/rustaaja-cli` when configuring CMake. This changes only the test executable. The [GUI-02 report](../architecture/archive/gui/implementation/02-foundation.md) describes the client contract and checks.
