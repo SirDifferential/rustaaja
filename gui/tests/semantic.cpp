@@ -66,7 +66,7 @@ class SemanticTest : public QObject {
         for (bool formatted : {true, false, true}) {
             QVERIFY(e.mode(formatted));
             auto top = e.cursorRect().top();
-            QVERIFY(top >= 160);
+            QCOMPARE(top, qRound(e.document()->documentMargin()) + 72);
             e.verticalScrollBar()->setValue(100);
             QCOMPARE(e.cursorRect().top(), top - 100);
             e.verticalScrollBar()->setValue(0);

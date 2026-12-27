@@ -54,10 +54,10 @@ void RawEdit::setDisplayText(const QString &text) {
     // setPlainText resets the root frame. Keep the extra space scrollable in both modes.
     auto frame = document()->rootFrame();
     auto format = frame->frameFormat();
-    constexpr int extraSpace = 162; // 180 px including the editor's 18 px padding.
-    const auto margin = document()->documentMargin() + extraSpace;
-    format.setTopMargin(margin);
-    format.setBottomMargin(margin);
+    // The editor already supplies 18 px of padding at both ends.
+    const auto margin = document()->documentMargin();
+    format.setTopMargin(margin + 72);
+    format.setBottomMargin(margin + 162);
     frame->setFrameFormat(format);
 }
 void RawEdit::remember() {
