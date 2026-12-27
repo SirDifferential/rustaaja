@@ -604,6 +604,26 @@ bool RawEdit::pasteData(const QMimeData &data) {
     }
     return !plain.isEmpty() && replace(plain);
 }
+// Dialogue can continue across paragraphs. Choose each quote from the preceding
+// visible character so missing delimiters and hidden tags cannot flip later quotes.
+static QString smartQuotes(QString input, QStringView before) {
+    QChar previous = before.isEmpty() ? QChar() : before.back();
+    for (auto &ch : input) {
+        if (ch == u'"' || ch == u'\'') {
+            const QChar openMark = ch == u'"' ? u'“' : u'‘';
+            const QChar closeMark = ch == u'"' ? u'”' : u'’';
+            const bool opening =
+                previous.isNull() || previous.isSpace() ||
+                previous.category() == QChar::Punctuation_Open ||
+                (previous.category() == QChar::Punctuation_InitialQuote && previous != openMark) ||
+                previous == QChar::ObjectReplacementCharacter;
+            ch = opening ? openMark : closeMark;
+        }
+        previous = ch;
+    }
+    return input;
+}
+
 void RawEdit::semanticKey(QKeyEvent *e) {
     if (e->matches(QKeySequence::Copy))
         return copy();
@@ -659,7 +679,8 @@ void RawEdit::semanticKey(QKeyEvent *e) {
     }
     if (!e->text().isEmpty() && (!ctrl || e->modifiers() & Qt::AltModifier) &&
         (e->text().front().unicode() >= 32 || e->text() == "\t")) {
-        replace(e->text(), true);
+        replace(smartQuotes(e->text(), QStringView(map.text).left(textCursor().selectionStart())),
+                true);
         return;
     }
     if (e->matches(QKeySequence::SelectAll) || key == Qt::Key_Left || key == Qt::Key_Right ||
@@ -693,7 +714,8 @@ void RawEdit::inputMethodEvent(QInputMethodEvent *e) {
                 return;
             select(a, b);
         }
-        if (!replace(e->commitString()))
+        if (!replace(smartQuotes(e->commitString(),
+                                 QStringView(map.text).left(textCursor().selectionStart()))))
             return;
     }
     if (!e->preeditString().isEmpty() || e->commitString().isEmpty()) {

@@ -597,6 +597,77 @@ class SemanticTest : public QObject {
         e.history(false);
         QCOMPARE(e.textCursor().position(), 7);
     }
+    void emptyQuotePairs() {
+        Fixture f("");
+        auto &e = f.e;
+        QTest::keyClicks(&e, "\"\"");
+        QCOMPARE(f.b->bytes, QByteArray("“”"));
+        QTest::keyClick(&e, Qt::Key_Left);
+        QTest::keyClicks(&e, "This is normal dialogue");
+        QCOMPARE(f.b->bytes, QByteArray("“This is normal dialogue”"));
+        QTest::keyClick(&e, Qt::Key_Right);
+        QTest::keyClicks(&e, " ''");
+        QCOMPARE(e.toPlainText(), "“This is normal dialogue” ‘’");
+    }
+    void dialogueQuotes() {
+        Fixture f("");
+        auto &e = f.e;
+        QTest::keyClicks(&e, R"("This is normal dialogue")");
+        QTest::keyClick(&e, Qt::Key_Return);
+        QTest::keyClicks(&e, R"("This," he said, "is also normal dialogue")");
+        QTest::keyClick(&e, Qt::Key_Return);
+        QTest::keyClicks(&e, R"("This," he said, "is a long paragraph)");
+        QTest::keyClick(&e, Qt::Key_Return);
+        QTest::keyClicks(&e, R"("Because on this line the same speaker continues speaking.")");
+        QTest::keyClick(&e, Qt::Key_Return);
+        QTest::keyClicks(&e, R"(The man said, "Sometimes the author forgets to close the quotes.)");
+        QTest::keyClick(&e, Qt::Key_Return);
+        QTest::keyClick(&e, Qt::Key_Return);
+        QTest::keyClicks(&e, R"("This is normal dialogue")");
+        QCOMPARE(f.b->bytes,
+                 QByteArray("“This is normal dialogue”\n"
+                            "“This,” he said, “is also normal dialogue”\n"
+                            "“This,” he said, “is a long paragraph\n"
+                            "“Because on this line the same speaker continues speaking.”\n"
+                            "The man said, “Sometimes the author forgets to close the quotes.\n\n"
+                            "“This is normal dialogue”"));
+    }
+    void quoteSelectionAndApostrophe() {
+        Fixture f("(Text) don't");
+        auto &e = f.e;
+        e.range(1, 5);
+        QTest::keyClicks(&e, "\"Text\"");
+        QCOMPARE(e.toPlainText(), "(“Text”) don't");
+        e.range(12, 13);
+        QTest::keyClicks(&e, "'");
+        QCOMPARE(e.toPlainText(), "(“Text”) don’t");
+    }
+    void mixedQuoteInput() {
+        Fixture f("[emphasis]Text[/emphasis]");
+        auto &e = f.e;
+        QTest::keyClicks(&e, "\"");
+        e.moveCursor(QTextCursor::End);
+        QTest::keyClicks(&e, "\" ");
+        QCOMPARE(e.toPlainText(), "“Text” ");
+        QMimeData paste;
+        paste.setText("“Pasted,” “Text");
+        QVERIFY(e.pasteData(paste));
+        QTest::keyClicks(&e, "\" ");
+        QCOMPARE(e.toPlainText(), "“Text” “Pasted,” “Text” ");
+        QInputMethodEvent ime;
+        ime.setCommitString(R"("'don't'")");
+        QApplication::sendEvent(&e, &ime);
+        QCOMPARE(e.toPlainText(), "“Text” “Pasted,” “Text” “‘don’t’”");
+        auto bytes = f.b->bytes;
+        e.history(false);
+        QCOMPARE(e.toPlainText(), "“Text” “Pasted,” “Text” ");
+        e.history(true);
+        QCOMPARE(f.b->bytes, bytes);
+        QVERIFY(e.mode(false));
+        e.moveCursor(QTextCursor::End);
+        QTest::keyClicks(&e, " \"'");
+        QCOMPARE(f.b->bytes, bytes + " \"'");
+    }
     void typing() {
         Fixture f("Start");
         auto &e = f.e;
