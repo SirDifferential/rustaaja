@@ -17,6 +17,7 @@ mkdir -m 700 "$XDG_RUNTIME_DIR"
 cd "$work"
 test -s rustaaja/share/licenses/rustaaja/LICENSE
 test -s rustaaja/share/licenses/rustaaja/THIRD_PARTY_NOTICES.txt
+grep -q Hunspell rustaaja/share/licenses/rustaaja/THIRD_PARTY_NOTICES.txt
 grep -Fx "# Rustaaja $2" rustaaja/RELEASE_NOTES.md
 test "$(./rustaaja/bin/rustaaja-cli --version)" = "rustaaja-cli $2"
 gui_version=$(./rustaaja/start --version)

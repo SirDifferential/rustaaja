@@ -15,6 +15,17 @@ https://github.com/marzer/tomlplusplus
 https://www.gnu.org/software/libunistring/
 https://www.gnu.org/licenses/lgpl-3.0.html
 
+The GUI uses the system Hunspell library (Kevin Hendricks, Bjoern Jacke,
+Laszlo Nemeth and contributors, MPL 1.1 / GPL 2.0 / LGPL 2.1).
+https://github.com/hunspell/hunspell
+The US English dictionary is provided separately by hunspell-en-us
+(SCOWL, Kevin Atkinson and contributors).
+https://metadata.ftp-master.debian.org/changelogs/main/s/scowl/scowl_2020.12.07-4_copyright
+Neither the library nor dictionary data is redistributed in this archive.
+On Debian and Ubuntu see the installed package notices at
+/usr/share/doc/libhunspell-1.7-0/copyright and
+/usr/share/doc/hunspell-en-us/copyright.
+
 The Linux CLI uses the Rust standard library and the Cargo packages
 listed below. The MIT text is included for dependencies that offer it.
 The additional Unicode license is included for unicode-ident. Each notice

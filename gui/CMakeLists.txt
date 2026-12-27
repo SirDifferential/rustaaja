@@ -10,6 +10,17 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_AUTOMOC ON)
 include(CTest)
 find_package(Qt6 6.4 REQUIRED COMPONENTS Widgets Network Concurrent)
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(Hunspell REQUIRED IMPORTED_TARGET hunspell>=1.7)
+find_file(ENGLISH_AFFIX en_US.aff PATH_SUFFIXES share/hunspell share/myspell/dicts share/myspell)
+if(NOT ENGLISH_AFFIX OR NOT EXISTS "${ENGLISH_AFFIX}")
+    message(WARNING "US English dictionary missing. Install hunspell-en-us on the desktop host.")
+else()
+    get_filename_component(dictionary_dir "${ENGLISH_AFFIX}" DIRECTORY)
+    if(NOT EXISTS "${dictionary_dir}/en_US.dic")
+        message(WARNING "Missing en_US.dic beside ${ENGLISH_AFFIX}. Install hunspell-en-us.")
+    endif()
+endif()
 find_library(UNISTRING unistring REQUIRED)
 find_package(tomlplusplus 3.4 CONFIG REQUIRED)
 
@@ -36,6 +47,7 @@ add_library(rustaaja_client STATIC
 target_include_directories(rustaaja_client PUBLIC src)
 target_link_libraries(rustaaja_client PUBLIC Qt6::Core)
 add_library(rustaaja_shell STATIC
+    src/spelling/dictionary.h src/spelling/dictionary.cpp
     src/project/structure.h src/project/structure.cpp src/project/manifest.h src/project/manifest.cpp src/project/plan.h src/project/plan.cpp
     src/project/projection.cpp src/project/projection.h
     src/project/search.h src/project/search.cpp
@@ -53,7 +65,7 @@ add_library(rustaaja_shell STATIC
     src/app/settings.h src/app/settings.cpp src/app/options.cpp
     src/app/session.h src/app/session.cpp src/app/window.h src/app/window.cpp src/app/workspace.cpp)
 target_include_directories(rustaaja_shell PUBLIC "${CMAKE_CURRENT_BINARY_DIR}/generated")
-target_link_libraries(rustaaja_shell PUBLIC rustaaja_client Qt6::Widgets Qt6::Network PRIVATE Qt6::Concurrent tomlplusplus::tomlplusplus ${UNISTRING})
+target_link_libraries(rustaaja_shell PUBLIC rustaaja_client Qt6::Widgets Qt6::Network PRIVATE PkgConfig::Hunspell Qt6::Concurrent tomlplusplus::tomlplusplus ${UNISTRING})
 add_executable(rustaaja src/main.cpp)
 qt_add_resources(rustaaja branding
     PREFIX "/" BASE "${CMAKE_CURRENT_SOURCE_DIR}/.."
@@ -83,6 +95,10 @@ if(BUILD_TESTING)
         set(RUSTAAJA_CLI "${CMAKE_CURRENT_SOURCE_DIR}/../target/debug/rustaaja-cli" CACHE FILEPATH
             "Absolute path to the real compiler for integration tests")
     endif()
+    add_executable(dictionary-test tests/dictionary.cpp)
+    target_link_libraries(dictionary-test PRIVATE rustaaja_shell Qt6::Test)
+    add_test(NAME dictionary COMMAND dictionary-test)
+    set_tests_properties(dictionary PROPERTIES TIMEOUT 20)
     add_executable(fake-cli tests/fake.cpp)
     target_link_libraries(fake-cli PRIVATE Qt6::Core)
     add_executable(client-test tests/client.cpp)

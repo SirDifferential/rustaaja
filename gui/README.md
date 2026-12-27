@@ -6,7 +6,7 @@ The Linux desktop executable `rustaaja` opens each book in its own process. You 
 
 For the GUI, CLI and deployable archive, run [the combined build](../README.md#build-and-run-on-linux). The following instructions build the GUI separately for development.
 
-Install the [CLI build dependencies](../README.md#build-and-run-on-linux), a C++20 compiler, CMake 3.22+, Ninja, Qt 6.4+ Widgets, Network, Concurrent and Test, toml++ 3.4+ and GNU libunistring headers. On Debian the additional development packages are `g++ cmake ninja-build qt6-base-dev libtomlplusplus-dev libunistring-dev`. Use `qt6-wayland` for native Wayland sessions.
+Install the [CLI build dependencies](../README.md#build-and-run-on-linux), a C++20 compiler, CMake 3.22+, Ninja, Qt 6.4+ Widgets, Network, Concurrent and Test, toml++ 3.4+, GNU libunistring headers, Hunspell 1.7+ and its US English dictionary. On Debian the additional development packages are `g++ cmake ninja-build qt6-base-dev libtomlplusplus-dev libunistring-dev pkg-config libhunspell-dev hunspell-en-us`. Use `qt6-wayland` for native Wayland sessions.
 
 From the repository root run
 

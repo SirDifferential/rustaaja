@@ -103,8 +103,10 @@ sudo apt install build-essential rustc cargo libunistring5 coreutils
 GUI tool:
 
 ```
-sudo apt install cmake ninja-build qt6-base-dev qt6-wayland libtomlplusplus-dev libunistring-dev
+sudo apt install cmake ninja-build qt6-base-dev qt6-wayland libtomlplusplus-dev libunistring-dev pkg-config libhunspell-dev hunspell-en-us
 ```
+
+On a Debian machine running the packaged GUI, install `libhunspell-1.7-0` and `hunspell-en-us` alongside the other desktop runtime dependencies. The GUI uses the system dictionary in `/usr/share/hunspell`. CLI-only builds and exports need neither package.
 
 Export requirements:
 
