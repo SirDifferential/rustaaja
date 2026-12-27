@@ -67,8 +67,6 @@ With the editor focused, press **Ctrl++** or **Ctrl+-** to zoom in or out. You c
 
 Registered scenes and the dedication start in **formatted mode**. Each window remembers your choice of **Show source** or **Show formatted** when you switch documents. The colours show the project’s semantic styles. Hover over a highlight to see its enclosing styles. The editor keeps the same writing font throughout. Export profiles control the published appearance.
 
-In formatted `.txt` files, a red wavy underline marks words the US English dictionary doesn't recognize. Rustaaja checks nearby text as you scroll and waits until you finish typing a word or move the cursor. **Show source** hides the marks. Spelling checks leave the text and exports unchanged.
-
 - Use the buttons beside **Style** on the left of the formatting toolbar for the starter styles available in your project. Hover over a button for its tag name. The **Style** menu includes every registered style, including custom ones. Inline styles work on selected text or the next typing at the cursor. Paragraph styles expand to whole paragraphs. Applying the same style to fully styled text removes it. **Ctrl+I** and **Ctrl+B** use `emphasis` and `strong` if defined as inline styles.
 - The first line of every paragraph, including dialogue, starts one tab stop in. Wrapped lines return to the left margin. This is purely visual. Under **Project → Manage styles**, use **Indent in editor** to change the setting per style. Block styles such as verse start with indentation off. The innermost block controls the paragraph. Outside blocks, an inline style at the start of the paragraph can turn indentation off.
 - In formatted mode, typing straight quotes produces English curly quotes (“…” and ‘…’) and apostrophes (don’t). Type `""` to create “”, then press **Left** to write inside the pair. A quote at the start of a new paragraph opens dialogue even if the previous paragraph had no closing quote. Rustaaja leaves pasted punctuation unchanged. Use **Show source** to type a literal straight quote or correct an ambiguous mark such as a leading apostrophe in ’90s.
@@ -90,6 +88,16 @@ The status bar shows three sets of project statistics.
 Rustaaja saves open time and the daily change for saved edits in `.rustaaja-gui/stats.toml` every two minutes and on normal close. Keep this file local using `/.rustaaja-gui/stats.toml` in the project's `.gitignore`.
 
 See the [GUI-05 report](../architecture/archive/gui/implementation/05-editing.md) for safety limits and verification.
+
+## Spelling
+
+In formatted `.txt` files, a red wavy underline marks words the selected dictionary doesn't recognize. The default is US English. Rustaaja checks nearby text as you scroll and waits until you finish typing a word or move the cursor. **Show source** hides the marks. Spelling checks leave the text and exports unchanged.
+
+Right-click an underlined word to **Ignore word** until this project window closes or **Add to dictionary** to remember it in this project. Both actions cover all occurrences, including different capitalization, straight or curly apostrophes and the possessive of a learned base word. Learning a possessive by itself only adds that form. Hyphenated words are checked one component at a time.
+
+With a project open, go to **File → Options → Proofreading** to choose an installed dictionary or use **Browse** to select either file from a matching UTF-8 Hunspell `.aff` and `.dic` pair. You can search the learned words, add a word, remove selected entries or clear temporary ignores. Click **OK** to apply the changes. If a dictionary goes missing, select another one here or restore the files and use **Project → Refresh project**.
+
+You can commit `.rustaaja-gui/dictionary.txt` and `.rustaaja-gui/proofreading.toml` with the book. They store the learned words and the chosen dictionary name. Custom file paths stay in local preferences. On another computer, install a dictionary with the same name or locate the pair again. Use **Project → Refresh project** after editing either project file outside Rustaaja.
 
 ## Styles, images and print preview
 

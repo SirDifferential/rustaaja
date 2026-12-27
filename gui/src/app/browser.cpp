@@ -117,7 +117,9 @@ QString rootLabel(const QString &path) {
 }
 } // namespace
 Browser::Browser(const QString &root, Preview *viewer, bool created)
-    : files(root), preview(viewer), clock(files), documents(files, clock.dailyWords()) {
+    : files(root), preview(viewer), spelling(files), clock(files),
+      documents(files, clock.dailyWords()) {
+    preview->source->setSpellingProject(&spelling);
     key = "browser/" +
           QString::fromLatin1(
               QCryptographicHash::hash(root.toUtf8(), QCryptographicHash::Sha256).toHex());
@@ -307,6 +309,7 @@ void Browser::reload(bool restoreView) {
     names = TreeNames(files);
     known = book.hasStructure;
     locked = book.unsupported;
+    spelling.locked = locked;
     // Keep headings and relative order for surviving paths during a broken
     // manifest edit. Never infer current enabled state from the old snapshot.
     if (book.hasStructure) {

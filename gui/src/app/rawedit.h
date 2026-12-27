@@ -13,6 +13,7 @@ class Marker final : public QObject, public QTextObjectInterface {
     void drawObject(QPainter *, const QRectF &, QTextDocument *, int, const QTextFormat &) override;
 };
 
+class ProjectDictionary;
 class LiveSpelling;
 class RawEdit : public QTextEdit {
     Q_OBJECT
@@ -60,6 +61,7 @@ class RawEdit : public QTextEdit {
 
   public:
     RawEdit();
+    void setSpellingProject(ProjectDictionary *project);
     void setDisplayText(const QString &text);
     void setPageColor(QColor color);
     void remember();

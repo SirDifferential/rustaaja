@@ -2,13 +2,18 @@
 #include "spelling/live.h"
 #include <QAccessible>
 #include <QClipboard>
+#include <QContextMenuEvent>
+#include <QDialogButtonBox>
 #include <QInputMethodEvent>
 #include <QLabel>
+#include <QLineEdit>
+#include <QListWidget>
 #include <QMenu>
 #include <QMessageBox>
 #include <QMimeData>
 #include <QPushButton>
 #include <QScrollBar>
+#include <QTabWidget>
 #include <QTextBlock>
 #include <QToolBar>
 #include <QtTest>
@@ -57,6 +62,116 @@ struct Fixture {
 class SemanticTest : public QObject {
     Q_OBJECT
   private slots:
+    void spellingActions() {
+        Fixture f("zzqxx qxxzz ZZQXX’s");
+        ProjectDictionary project(f.files);
+        auto &e = f.e;
+        e.setSpellingProject(&project);
+        e.show();
+        QTRY_COMPARE(e.extraSelections().size(), 3);
+        e.range(0, 5);
+        auto invoke = [&](int pos, int action) {
+            QTextCursor cursor(e.document());
+            cursor.setPosition(pos);
+            const auto point = e.cursorRect(cursor).center();
+            QTimer::singleShot(0, &e, [&] {
+                auto popup = qobject_cast<QMenu *>(QApplication::activePopupWidget());
+                QVERIFY(popup);
+                const auto actions = popup->actions();
+                popup->close();
+                QCOMPARE(actions[0]->text(), "Ignore word");
+                QCOMPARE(actions[1]->text(), "Add to dictionary");
+                QVERIFY(actions[2]->isSeparator());
+                QCOMPARE(actions[3]->text(), "Undo");
+                actions[action]->trigger();
+            });
+            QContextMenuEvent event(QContextMenuEvent::Mouse, point,
+                                    e.viewport()->mapToGlobal(point));
+            QApplication::sendEvent(e.viewport(), &event);
+        };
+        invoke(8, 1);
+        QTRY_COMPARE(e.extraSelections().size(), 2);
+        QVERIFY(project.accepts("qxxzz"));
+        QCOMPARE(e.textCursor().selectedText(), "zzqxx");
+        invoke(2, 0);
+        QVERIFY(project.accepts("ZZQXX’s"));
+        QTest::qWait(250);
+        QVERIFY(e.extraSelections().isEmpty());
+        QVERIFY(!f.b->dirty());
+        ProjectDictionary reopened(f.files);
+        e.setSpellingProject(&reopened);
+        QTRY_COMPARE(e.extraSelections().size(), 2);
+        QCOMPARE(e.extraSelections().first().cursor.selectedText(), "zzqxx");
+        auto draft = reopened.options();
+        draft.words.clear();
+        QVERIFY(reopened.save(draft).isEmpty());
+        QTRY_COMPARE(e.extraSelections().size(), 3);
+    }
+
+    void spellingOptions() {
+        Fixture f("zzqx");
+        ProjectDictionary project(f.files);
+        Settings settings;
+        project.ignore("zzqx");
+        QVERIFY(project.learn("Zzqw").isEmpty());
+        QVERIFY(project.learn("Wqqz").isEmpty());
+        for (const bool accept : {false, true}) {
+            QTimer::singleShot(0, &f.e, [accept] {
+                auto dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+                QVERIFY(dialog);
+                auto tabs = dialog->findChild<QTabWidget *>();
+                tabs->setCurrentIndex(2);
+                QVERIFY(tabs->tabText(2).contains("Proofreading"));
+                auto list = dialog->findChild<QListWidget *>("learnedWords");
+                auto buttons = dialog->findChild<QDialogButtonBox *>();
+                auto click = [&](const QString &text) {
+                    for (auto button : dialog->findChildren<QPushButton *>())
+                        if (button->text() == text) {
+                            button->click();
+                            return;
+                        }
+                    QFAIL("Missing button");
+                };
+                QCOMPARE(list->count(), 2);
+                dialog->findChild<QLineEdit *>("wordSearch")->setText("ZQ");
+                QCOMPARE(list->count(), 1);
+                list->item(0)->setSelected(true);
+                click("Remove selected");
+                dialog->findChild<QLineEdit *>("newWord")->setText("Xqzz");
+                click("Add");
+                QCOMPARE(list->count(), 2);
+                click("Clear temporary ignores");
+                buttons->button(accept ? QDialogButtonBox::Ok : QDialogButtonBox::Cancel)->click();
+            });
+            QCOMPARE(options(&f.e, settings, &project), accept);
+            QCOMPARE(project.accepts("zzqx"), !accept);
+            QCOMPARE(project.accepts("Zzqw"), !accept);
+            QCOMPARE(project.accepts("Xqzz"), accept);
+            QVERIFY(project.accepts("Wqqz"));
+        }
+    }
+
+    void spellingSwitchDictionary() {
+        Fixture f("zzqxx word");
+        ProjectDictionary project(f.files);
+        f.e.setSpellingProject(&project);
+        f.e.show();
+        QTRY_COMPARE(f.e.extraSelections().size(), 1);
+        QCOMPARE(f.e.extraSelections().first().cursor.selectedText(), "zzqxx");
+        auto next = project.options();
+        next.id = "tiny";
+        next.custom = f.d.filePath("tiny.aff");
+        put(next.custom, "SET UTF-8\n");
+        put(f.d.filePath("tiny.dic"), "1\nzzqxx\n");
+        QCOMPARE(project.save(next), QString());
+        QTRY_COMPARE(f.e.extraSelections().size(), 1);
+        QCOMPARE(f.e.extraSelections().first().cursor.selectedText(), "word");
+        QVERIFY(QFile::remove(next.custom));
+        project.refresh();
+        QTRY_VERIFY(!project.lookupError.isEmpty());
+        QVERIFY(f.e.extraSelections().isEmpty());
+    }
+
     void liveSpelling() {
         const QByteArray text = "😀 can’t don't dog's books’ 123 3rd well-known "
                                 "diction[voice][emphasis]narr[/emphasis][/voice]y "

@@ -109,7 +109,7 @@ Window::Window(QString cli) : overrideCli(cli) {
     projectMenu = menuBar()->addMenu("&Project");
     projectMenu->setEnabled(false);
     preferences = file->addAction("O&ptions…", QKeySequence("Ctrl+,"), this, [this] {
-        if (options(this, settings))
+        if (options(this, settings, browser ? &browser->spelling : nullptr))
             apply();
     });
     file->addSeparator();
@@ -320,6 +320,7 @@ void Window::enter(QString path, bool created) {
             client->cancel();
             return;
         }
+        browser->spelling.refresh();
         sync(false);
         if (!client->busy())
             run(false);

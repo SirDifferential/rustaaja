@@ -206,6 +206,25 @@ QString ProjectFiles::ensureStatsDirectory() const {
     ::close(fd);
     return {};
 }
+// Roll back only a sidecar created by this edit, with its identity and contents intact.
+QString ProjectFiles::discardCreated(const QString &path, Source &expected) const {
+    if (expected.missing || !expected.error.isEmpty() || !path.startsWith(".rustaaja-gui/"))
+        return "Invalid rollback target.";
+    int dir = parentOf(path);
+    if (dir < 0)
+        return systemError();
+    auto closeDir = qScopeGuard([&] { ::close(dir); });
+    const auto leaf = path.section('/', -1).toUtf8();
+    struct stat st {};
+    if (ProjectFiles(absolute).read(path, expected.bytes.size()) != expected ||
+        ::fstatat(dir, leaf, &st, AT_SYMLINK_NOFOLLOW) || stamp(st) != expected.stamp ||
+        st.st_nlink != 1)
+        return "File changed before rollback.";
+    if (::unlinkat(dir, leaf, 0))
+        return systemError();
+    expected = {{}, {}, {}, true};
+    return {};
+}
 QString ProjectFiles::write(const QString &path, const QByteArray &bytes, Source &expected) const {
     if (!expected.error.isEmpty())
         return expected.error;

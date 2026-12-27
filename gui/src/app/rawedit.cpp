@@ -330,8 +330,10 @@ QMimeData *RawEdit::createMimeDataFromSelection() const {
         data->setText(c.selectedText().replace(QChar::ParagraphSeparator, '\n'));
     return data;
 }
+void RawEdit::setSpellingProject(ProjectDictionary *project) { spelling->setProject(project); }
 void RawEdit::contextMenuEvent(QContextMenuEvent *e) {
     QMenu menu(this);
+    spelling->addActions(menu, e->pos());
     auto b = store ? store->find(path) : nullptr;
     menu.addAction("Undo", this, [this] { history(false); })
         ->setEnabled(!isReadOnly() && b && !b->undo.empty());

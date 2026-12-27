@@ -1,7 +1,9 @@
 #include "spelling/live.h"
 #include "app/rawedit.h"
-#include "spelling/dictionary.h"
+#include "spelling/project.h"
 #include <QCache>
+#include <QMenu>
+#include <QMessageBox>
 #include <QRegularExpression>
 #include <QScrollBar>
 #include <QTextBlock>
@@ -19,13 +21,18 @@ class SpellingWorker {
     bool attempted = false;
 
   public:
+    SpellingOptions selection;
+    QString error;
     Ranges check(const QList<Passage> &passages) {
         if (!attempted) {
             attempted = true;
-            const auto error = dictionary.load(DictionaryFiles::defaultEnglish());
-            if (!error.isEmpty())
-                qWarning().noquote() << error;
+            const auto files = selection.resolve();
+            error = files.affix.isEmpty()
+                        ? "Dictionary unavailable. Choose a dictionary in Options."
+                        : dictionary.load(files);
         }
+        if (!error.isEmpty())
+            return {};
         // Projection markers are U+FFFC. Hyphens and markers separate words.
         // Match alphanumeric tokens whole so numbers never leave stray suffixes.
         static const QRegularExpression token(
@@ -97,9 +104,64 @@ void LiveSpelling::reset() {
     schedule();
 }
 
-void LiveSpelling::reloadDictionary() {
-    worker = std::make_shared<SpellingWorker>();
+void LiveSpelling::setProject(ProjectDictionary *dictionary) {
+    if (project)
+        disconnect(project, nullptr, this, nullptr);
+    project = dictionary;
+    if (project)
+        connect(project, &ProjectDictionary::changed, this, &LiveSpelling::projectChanged);
+    projectChanged(true);
+}
+
+void LiveSpelling::projectChanged(bool dictionaryChanged) {
+    if (dictionaryChanged) {
+        worker = std::make_shared<SpellingWorker>();
+        if (project) {
+            worker->selection.id = project->options().id;
+            worker->selection.custom = project->options().custom;
+        }
+    } else if (submitted && submitted == revision && !busy && enabled()) {
+        // The worker caches system verdicts only. Reapply the project filter immediately.
+        apply();
+        return;
+    }
     reset();
+}
+
+void LiveSpelling::addActions(QMenu &menu, QPoint point) {
+    if (!project || !enabled())
+        return;
+    const auto at = editor.cursorForPosition(point).position();
+    for (const auto &mark : editor.extraSelections()) {
+        const auto cursor = mark.cursor;
+        if (at < cursor.selectionStart() || at > cursor.selectionEnd())
+            continue;
+        // A click in the empty margin also maps to the closest cursor boundary.
+        auto start = cursor, end = cursor;
+        start.setPosition(cursor.selectionStart());
+        end.setPosition(cursor.selectionEnd());
+        const auto a = editor.cursorRect(start), b = editor.cursorRect(end);
+        if (point.y() < a.top() || point.y() > b.bottom() ||
+            (a.top() == b.top() && !a.united(b).contains(point)) ||
+            (a.top() != b.top() && ((at == cursor.selectionStart() && point.x() < a.left()) ||
+                                    (at == cursor.selectionEnd() && point.x() > b.right()))))
+            continue;
+        const auto word = cursor.selectedText();
+        menu.addAction("Ignore word", this, [this, word] {
+            if (project)
+                project->ignore(word);
+        });
+        auto add = menu.addAction("Add to dictionary", this, [this, word] {
+            if (project) {
+                const auto error = project->learn(word);
+                if (!error.isEmpty())
+                    QMessageBox::warning(&editor, "Project dictionary", error);
+            }
+        });
+        add->setEnabled(!editor.isReadOnly() && !project->locked);
+        menu.addSeparator();
+        return;
+    }
 }
 
 void LiveSpelling::hideCurrent() {
@@ -182,6 +244,8 @@ void LiveSpelling::submit() {
 }
 
 void LiveSpelling::apply() {
+    if (project)
+        project->lookupError = worker->error;
     QList<QTextEdit::ExtraSelection> decorations;
     for (auto [start, end] : watcher.result()) {
         if (start < typingAt && typingAt <= end)
@@ -190,6 +254,8 @@ void LiveSpelling::apply() {
         mark.cursor = QTextCursor(editor.document());
         mark.cursor.setPosition(start);
         mark.cursor.setPosition(end, QTextCursor::KeepAnchor);
+        if (project && project->accepts(mark.cursor.selectedText()))
+            continue;
         mark.format.setUnderlineStyle(QTextCharFormat::WaveUnderline);
         mark.format.setUnderlineColor(QColor("#ef4444"));
         decorations.append(mark);

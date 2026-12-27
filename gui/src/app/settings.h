@@ -30,5 +30,6 @@ struct Settings {
     static bool remember(const QString &canonicalRoot);
     static bool clearRecent();
 };
-bool options(QWidget *parent, Settings &settings);
+class ProjectDictionary;
+bool options(QWidget *parent, Settings &settings, ProjectDictionary *project = nullptr);
 } // namespace rustaaja

@@ -1,5 +1,7 @@
 #include "app/settings.h"
+#include "spelling/project.h"
 #include <QCheckBox>
+#include <QComboBox>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QFileDialog>
@@ -7,6 +9,7 @@
 #include <QFormLayout>
 #include <QLabel>
 #include <QLineEdit>
+#include <QListWidget>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QSpinBox>
@@ -15,7 +18,156 @@
 #include <QVBoxLayout>
 
 namespace rustaaja {
-bool options(QWidget *parent, Settings &settings) {
+namespace {
+class ProofreadingPage final : public QWidget {
+    ProjectDictionary &project;
+    SpellingOptions draft;
+    QComboBox *dictionaries = new QComboBox;
+    QListWidget *list = new QListWidget;
+    QLineEdit *search = new QLineEdit;
+    QLineEdit *input = new QLineEdit;
+    QLabel *warning = new QLabel;
+    QPushButton *clear = new QPushButton("Clear temporary ignores");
+
+    void showWords() {
+        list->clear();
+        for (auto i = draft.words.cbegin(); i != draft.words.cend(); ++i) {
+            if (i.value().contains(search->text(), Qt::CaseInsensitive)) {
+                auto item = new QListWidgetItem(i.value(), list);
+                item->setData(Qt::UserRole, i.key());
+            }
+        }
+    }
+
+    void selectCustom(const QString &path) {
+        const auto id = QFileInfo(path).completeBaseName();
+        int index = dictionaries->findData(path);
+        if (index < 0) {
+            dictionaries->addItem(id + " (local)", path);
+            index = dictionaries->count() - 1;
+            dictionaries->setItemData(index, id, Qt::UserRole + 1);
+            dictionaries->setItemData(index, path, Qt::ToolTipRole);
+        }
+        dictionaries->setCurrentIndex(index);
+    }
+
+  public:
+    explicit ProofreadingPage(ProjectDictionary &source)
+        : project(source), draft(source.options()) {
+        auto layout = new QVBoxLayout(this);
+        auto row = new QHBoxLayout;
+        row->addWidget(new QLabel("Dictionary"));
+        dictionaries->setObjectName("spellingDictionary");
+        for (const auto &pair : DictionaryFiles::installed()) {
+            if (dictionaries->findText(pair.name()) >= 0)
+                continue;
+            dictionaries->addItem(pair.name());
+            dictionaries->setItemData(dictionaries->count() - 1, pair.name(), Qt::UserRole + 1);
+            dictionaries->setItemData(dictionaries->count() - 1, pair.affix, Qt::ToolTipRole);
+        }
+        if (!draft.custom.isEmpty())
+            selectCustom(draft.custom);
+        else {
+            auto index = dictionaries->findText(draft.id);
+            if (index < 0) {
+                dictionaries->addItem(draft.id + " (missing)");
+                index = dictionaries->count() - 1;
+                dictionaries->setItemData(index, draft.id, Qt::UserRole + 1);
+            }
+            dictionaries->setCurrentIndex(index);
+        }
+        row->addWidget(dictionaries, 1);
+        auto browse = new QPushButton("Browse…");
+        row->addWidget(browse);
+        layout->addLayout(row);
+        connect(browse, &QPushButton::clicked, this, [this] {
+            auto path = QFileDialog::getOpenFileName(
+                this, "Choose a Hunspell dictionary",
+                dictionaries->currentData(Qt::ToolTipRole).toString(), "Hunspell (*.aff *.dic)");
+            if (!path.isEmpty())
+                selectCustom(path.chopped(4) + ".aff");
+        });
+        auto note =
+            new QLabel("Choose a UTF-8 dictionary. Custom file paths stay on this computer.");
+        note->setWordWrap(true);
+        layout->addWidget(note);
+        layout->addWidget(new QLabel("Words learned for this project"));
+        search->setPlaceholderText("Search learned words");
+        search->setObjectName("wordSearch");
+        list->setObjectName("learnedWords");
+        list->setSelectionMode(QAbstractItemView::ExtendedSelection);
+        layout->addWidget(search);
+        layout->addWidget(list, 1);
+        connect(search, &QLineEdit::textChanged, this, &ProofreadingPage::showWords);
+        showWords();
+        auto buttons = new QHBoxLayout;
+        input->setObjectName("newWord");
+        input->setPlaceholderText("One word");
+        auto add = new QPushButton("Add");
+        auto remove = new QPushButton("Remove selected");
+        buttons->addWidget(input, 1);
+        buttons->addWidget(add);
+        buttons->addWidget(remove);
+        layout->addLayout(buttons);
+        const bool editable = !project.locked && project.wordsError.isEmpty();
+        input->setEnabled(editable);
+        add->setEnabled(false);
+        remove->setEnabled(false);
+        connect(input, &QLineEdit::textChanged, this, [=](const QString &text) {
+            add->setEnabled(editable && !text.trimmed().isEmpty());
+        });
+        connect(add, &QPushButton::clicked, this, [this] {
+            auto error = draft.add(input->text().trimmed());
+            if (!error.isEmpty()) {
+                QMessageBox::warning(this, "Project dictionary", error);
+                return;
+            }
+            input->clear();
+            search->clear();
+            showWords();
+        });
+        connect(list, &QListWidget::itemSelectionChanged, this, [this, remove, editable] {
+            remove->setEnabled(editable && !list->selectedItems().isEmpty());
+        });
+        connect(remove, &QPushButton::clicked, this, [this] {
+            for (auto item : list->selectedItems())
+                draft.words.remove(item->data(Qt::UserRole).toString());
+            showWords();
+        });
+        clear->setEnabled(project.hasIgnores());
+        connect(clear, &QPushButton::clicked, this, [this] {
+            draft.clearIgnored = true;
+            clear->setEnabled(false);
+        });
+        layout->addWidget(clear);
+        dictionaries->setEnabled(!project.locked && project.configError.isEmpty());
+        browse->setEnabled(dictionaries->isEnabled());
+        QStringList messages;
+        if (project.locked)
+            messages << "This project is read-only.";
+        for (const auto &message : {project.configError, project.wordsError, project.lookupError})
+            if (!message.isEmpty())
+                messages << message;
+        auto pair = draft.resolve();
+        if (project.lookupError.isEmpty() &&
+            (!QFileInfo(pair.affix).isFile() || !QFileInfo(pair.words).isFile()))
+            messages << "Dictionary missing. Choose another installed dictionary or browse for the "
+                        "pair.";
+        warning->setTextFormat(Qt::PlainText);
+        warning->setWordWrap(true);
+        warning->setText(messages.join("\n"));
+        warning->setVisible(!messages.isEmpty());
+        layout->addWidget(warning);
+    }
+
+    QString save() {
+        draft.id = dictionaries->currentData(Qt::UserRole + 1).toString();
+        draft.custom = dictionaries->currentData().toString();
+        return project.save(draft);
+    }
+};
+} // namespace
+bool options(QWidget *parent, Settings &settings, ProjectDictionary *project) {
     QDialog dialog(parent);
     dialog.setWindowTitle("Options");
     QVBoxLayout layout(&dialog);
@@ -117,6 +269,9 @@ bool options(QWidget *parent, Settings &settings) {
     QObject::connect(theme, &QComboBox::currentIndexChanged, &dialog, preview);
     QObject::connect(family, &QFontComboBox::currentFontChanged, &dialog, preview);
     preview();
+    auto proof = project ? new ProofreadingPage(*project) : nullptr;
+    if (proof)
+        tabs->addTab(proof, "&Proofreading");
     auto buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
     layout.addWidget(buttons);
     QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
@@ -132,6 +287,16 @@ bool options(QWidget *parent, Settings &settings) {
         if (!next.saveChanges(settings)) {
             QMessageBox::warning(&dialog, "Options", "Could not save local preferences.");
             return;
+        }
+        if (proof) {
+            auto error = proof->save();
+            if (!error.isEmpty()) {
+                if (!settings.saveChanges(next))
+                    error += "\nCould not restore local preferences.";
+                tabs->setCurrentWidget(proof);
+                QMessageBox::warning(&dialog, "Proofreading", error);
+                return;
+            }
         }
         settings = next;
         dialog.accept();

@@ -1,5 +1,6 @@
 #pragma once
 #include "app/preview.h"
+#include "spelling/project.h"
 #include "project/catalog.h"
 #include "project/search.h"
 #include "project/structure.h"
@@ -43,6 +44,7 @@ class Browser : public QWidget {
     void applyTheme(const Theme &value);
     void diagnostics(const QList<QJsonObject> &events, bool validated);
     Preview *preview;
+    ProjectDictionary spelling;
     ProjectTime clock;
     Documents documents;
     std::function<void(QString)> onManuscriptCount;

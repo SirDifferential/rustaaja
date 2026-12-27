@@ -1,4 +1,5 @@
 #include "spelling/dictionary.h"
+#include "spelling/project.h"
 #include <QtTest>
 using namespace rustaaja;
 
@@ -15,6 +16,118 @@ class DictionaryTest : public QObject {
     }
 
   private slots:
+    void initTestCase() {
+        QCoreApplication::setOrganizationName("rustaaja");
+        QSettings::setDefaultFormat(QSettings::IniFormat);
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, folder.path());
+    }
+
+    void projectWords() {
+        QTemporaryDir root;
+        ProjectFiles files(root.path());
+        ProjectDictionary project(files);
+        project.ignore("Xzzqw");
+        QVERIFY(project.accepts("xzzqw’s"));
+        QVERIFY(!project.accepts("xzzqws"));
+        QVERIFY(project.learn("Zzqw").isEmpty());
+        QVERIFY(project.learn("zzqw").isEmpty());
+        QVERIFY(project.learn("A’b").isEmpty());
+        QVERIFY(project.learn("A'b").isEmpty());
+        QVERIFY(project.learn("Éqw").isEmpty());
+        QVERIFY(project.accepts("E\u0301QW"));
+        QVERIFY(!project.learn("two words").isEmpty());
+        QCOMPARE(files.read(".rustaaja-gui/dictionary.txt", 1024).bytes,
+                 QByteArray("A’b\nZzqw\nÉqw\n"));
+        QVERIFY(files.read(".rustaaja-gui/proofreading.toml", 1024).missing);
+        ProjectDictionary reopened(files);
+        QVERIFY(!reopened.accepts("xzzqw"));
+        QVERIFY(reopened.accepts("zzqw's"));
+        QVERIFY(reopened.accepts("a'b"));
+        auto next = reopened.options();
+        next.words.clear();
+        QVERIFY(reopened.save(next).isEmpty());
+        QVERIFY(!reopened.accepts("zzqw"));
+        QVERIFY(!project.learn("Change").isEmpty());
+        QCOMPARE(files.read(".rustaaja-gui/dictionary.txt", 1024).bytes, QByteArray());
+        project.refresh();
+        QVERIFY(project.accepts("Xzzqw"));
+        QVERIFY(!project.accepts("Zzqw"));
+        project.locked = true;
+        QVERIFY(!project.learn("Blocked").isEmpty());
+        QVERIFY(!project.accepts("Blocked"));
+        auto clear = project.options();
+        clear.clearIgnored = true;
+        QVERIFY(project.save(clear).isEmpty());
+        QVERIFY(!project.hasIgnores());
+    }
+
+    void readOnlyDictionary() {
+        QTemporaryDir root;
+        ProjectFiles files(root.path());
+        QVERIFY(files.ensureStatsDirectory().isEmpty());
+        auto path = root.filePath(".rustaaja-gui/dictionary.txt");
+        write(path, "Existing\n");
+        QVERIFY(QFile::setPermissions(path, QFileDevice::ReadOwner));
+        ProjectDictionary project(files);
+        QVERIFY(!project.learn("Blocked").isEmpty());
+        QVERIFY(!project.accepts("Blocked"));
+        QVERIFY(project.accepts("Existing"));
+        QCOMPARE(files.read(".rustaaja-gui/dictionary.txt", 1024).bytes, "Existing\n");
+    }
+
+    void customDictionary() {
+        QTemporaryDir a, b;
+        ProjectFiles first(a.path()), second(b.path());
+        ProjectDictionary other(second);
+        auto pair = files("local custom");
+        write(pair.affix, "SET UTF-8\n");
+        write(pair.words, "1\nzzqxx\n");
+        ProjectDictionary project(first);
+        auto next = project.options();
+        next.id = pair.name();
+        next.custom = pair.affix;
+        QCOMPARE(project.save(next), QString());
+        const auto config = first.read(".rustaaja-gui/proofreading.toml", 1024).bytes;
+        QVERIFY(config.contains("local custom"));
+        QVERIFY(!config.contains(folder.path().toUtf8()));
+        ProjectDictionary reopened(first);
+        QCOMPARE(reopened.options().resolve().affix, pair.affix);
+        QCOMPARE(other.options().id, "en_US");
+        QVERIFY(other.options().custom.isEmpty());
+        QVERIFY(QFile::remove(pair.words));
+        Dictionary checker;
+        QVERIFY(!checker.load(reopened.options().resolve()).isEmpty());
+        QVERIFY(!checker.accepts("word").has_value());
+        next = reopened.options();
+        next.id = "en_US";
+        next.custom.clear();
+        QCOMPARE(reopened.save(next), QString());
+        QVERIFY(ProjectDictionary(first).options().custom.isEmpty());
+    }
+
+    void failedDictionarySave() {
+        QTemporaryDir root;
+        auto pair = files("rollback");
+        write(pair.affix, "SET UTF-8\n");
+        write(pair.words, "1\nzzqw\n");
+        ProjectFiles broken(root.path(), [](QString path) -> QString {
+            return path.endsWith("dictionary.txt") ? "disk full" : "";
+        });
+        ProjectDictionary project(broken);
+        auto next = project.options();
+        next.id = pair.name();
+        next.custom = pair.affix;
+        QVERIFY(next.add("Zzzq").isEmpty());
+        QCOMPARE(project.save(next), "disk full");
+        QVERIFY(!project.accepts("Zzzq"));
+        QVERIFY(broken.read(".rustaaja-gui/proofreading.toml", 1024).missing);
+        QVERIFY(broken.read(".rustaaja-gui/dictionary.txt", 1024).missing);
+        write(root.filePath(".rustaaja-gui/dictionary.txt"), "invalid word\n");
+        project.refresh();
+        QVERIFY(!project.learn("Zzzq").isEmpty());
+        QCOMPARE(broken.read(".rustaaja-gui/dictionary.txt", 1024).bytes, "invalid word\n");
+    }
+
     void english() {
         Dictionary dictionary;
         auto files = DictionaryFiles::defaultEnglish();

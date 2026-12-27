@@ -52,6 +52,7 @@ class ProjectFiles {
     Inventory scan(Scope scope = Scope::Project) const;
     Source read(const QString &relative, qint64 limit) const;
     QString write(const QString &relative, const QByteArray &bytes, Source &expected) const;
+    QString discardCreated(const QString &path, Source &expected) const;
     QString ensureStatsDirectory() const;
     QString path() const { return absolute; }
 };
