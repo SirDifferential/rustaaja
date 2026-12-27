@@ -255,7 +255,7 @@ void Preview::showFile(const ProjectFiles &files, const QString &path, Entry ent
         store->load(path, data, manuscript);
         source->bind(store, path, locked);
     } else
-        source->setPlainText(decode(bytes));
+        source->setDisplayText(decode(bytes));
     view->setCurrentWidget(source);
 }
 } // namespace rustaaja

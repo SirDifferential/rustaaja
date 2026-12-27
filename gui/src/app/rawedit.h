@@ -55,6 +55,7 @@ class RawEdit : public QTextEdit {
 
   public:
     RawEdit();
+    void setDisplayText(const QString &text);
     void setLight(bool enabled);
     void remember();
     bool isProse() const { return buffer() && buffer()->manuscript; }

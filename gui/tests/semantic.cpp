@@ -7,6 +7,7 @@
 #include <QMessageBox>
 #include <QMimeData>
 #include <QPushButton>
+#include <QScrollBar>
 #include <QTextBlock>
 #include <QToolBar>
 #include <QtTest>
@@ -55,6 +56,37 @@ struct Fixture {
 class SemanticTest : public QObject {
     Q_OBJECT
   private slots:
+    void scrollableDocumentMargins() {
+        const auto text = QByteArray("Text\n\n").repeated(60) + "End";
+        Fixture f(text);
+        auto &e = f.e;
+        e.resize(500, 400);
+        e.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&e));
+        for (bool formatted : {true, false, true}) {
+            QVERIFY(e.mode(formatted));
+            auto top = e.cursorRect().top();
+            QVERIFY(top >= 160);
+            e.verticalScrollBar()->setValue(100);
+            QCOMPARE(e.cursorRect().top(), top - 100);
+            e.verticalScrollBar()->setValue(0);
+            QCOMPARE(e.textCursor().position(), 0);
+
+            e.verticalScrollBar()->setValue(e.verticalScrollBar()->maximum());
+            QCOMPARE(e.textCursor().position(), 0);
+            QTextCursor end(e.document());
+            end.movePosition(QTextCursor::End);
+            QVERIFY(e.viewport()->height() - e.cursorRect(end).bottom() >= 160);
+            QTest::mouseClick(e.viewport(), Qt::LeftButton, Qt::NoModifier,
+                              QPoint(100, e.viewport()->height() - 10));
+            QCOMPARE(e.textCursor().position(), end.position());
+            QVERIFY(!e.textCursor().movePosition(QTextCursor::NextCharacter));
+            e.moveCursor(QTextCursor::Start);
+            e.verticalScrollBar()->setValue(0);
+            QCOMPARE(f.b->bytes, text);
+            QVERIFY(!f.b->dirty());
+        }
+    }
     void formatBar() {
         QTemporaryDir d;
         QProcess init;

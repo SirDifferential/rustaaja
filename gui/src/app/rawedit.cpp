@@ -9,6 +9,7 @@
 #include <QScrollBar>
 #include <QSyntaxHighlighter>
 #include <QTextBlock>
+#include <QTextFrame>
 #include <QTimer>
 #include <QWheelEvent>
 
@@ -47,6 +48,17 @@ RawEdit::RawEdit() {
         }
     });
     connect(document(), &QTextDocument::contentsChange, this, &RawEdit::change);
+}
+void RawEdit::setDisplayText(const QString &text) {
+    setPlainText(text);
+    // setPlainText resets the root frame. Keep the extra space scrollable in both modes.
+    auto frame = document()->rootFrame();
+    auto format = frame->frameFormat();
+    constexpr int extraSpace = 162; // 180 px including the editor's 18 px padding.
+    const auto margin = document()->documentMargin() + extraSpace;
+    format.setTopMargin(margin);
+    format.setBottomMargin(margin);
+    frame->setFrameFormat(format);
 }
 void RawEdit::remember() {
     if (!store)
@@ -119,7 +131,7 @@ void RawEdit::render(bool useFormatted) {
     emit modeChanged(error);
     setAccessibleName("Raw source");
     highlight->setDocument(document());
-    setPlainText(b->display());
+    setDisplayText(b->display());
     auto cursor = textCursor();
     auto safe = [&](int pos) {
         pos = qBound(0, pos, document()->characterCount() - 1);

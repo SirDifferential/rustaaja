@@ -163,7 +163,7 @@ void RawEdit::showProjection(int anchor, int pos) {
     QScopedValueRollback guard(replacing, true);
     int y = verticalScrollBar()->value();
     document()->setLayoutEnabled(false);
-    setPlainText(map.text);
+    setDisplayText(map.text);
     QTextCursor all(document());
     all.select(QTextCursor::Document);
     all.setCharFormat(QTextCharFormat());
