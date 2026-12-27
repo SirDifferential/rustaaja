@@ -232,7 +232,11 @@ void RawEdit::zoomBy(int steps) {
     if (size <= 0 || !steps)
         return;
     QScopedValueRollback guard(replacing, true);
-    zoomIn(qBound(4, size + steps, 144) - size);
+    const int next = qBound(4, size + steps, 144);
+    if (next != size) {
+        zoomIn(next - size);
+        emit zoomChanged(next);
+    }
 }
 void RawEdit::wheelEvent(QWheelEvent *event) {
     if (!(event->modifiers() & Qt::ControlModifier)) {

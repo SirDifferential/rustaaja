@@ -173,7 +173,9 @@ void Preview::updateSize(qint64 bytes) { sizeLabel->setText(sizeText(bytes)); }
 void Preview::apply(const Settings &s) {
     auto theme = s.theme();
     source->setLight(s.scheme == Scheme::Light);
-    source->setFont(s.font());
+    auto font = s.font();
+    font.setPointSize(s.size + s.zoomSteps);
+    source->setFont(font);
     source->justify(s.justify);
     source->setLineWrapMode(s.wrap ? QTextEdit::WidgetWidth : QTextEdit::NoWrap);
     source->setStyleSheet(

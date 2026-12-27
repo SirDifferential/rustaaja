@@ -12,10 +12,17 @@
 namespace rustaaja {
 namespace {
 QVariantMap values(const Settings &s) {
-    return {{"cli", s.cli},           {"family", s.family},     {"size", s.size},
-            {"gutter", s.gutter},     {"autosave", s.autosave}, {"undo", s.undo},
-            {"budget", s.budget},     {"justify", s.justify},   {"wrap", s.wrap},
-            {"scheme", int(s.scheme)}};
+    return {{"cli", s.cli},
+            {"family", s.family},
+            {"size", s.size},
+            {"gutter", s.gutter},
+            {"autosave", s.autosave},
+            {"undo", s.undo},
+            {"budget", s.budget},
+            {"justify", s.justify},
+            {"wrap", s.wrap},
+            {"scheme", int(s.scheme)},
+            {"zoomSteps", s.zoomSteps}};
 }
 // A list update must see the latest disk contents inside the lock. Avoid
 // QSettings' per-process cache and unrelated preference writes for this list.
@@ -92,6 +99,7 @@ Settings Settings::load(QString &warning) {
             bad = true;
     };
     number("size", s.size, 6, 72);
+    number("zoomSteps", s.zoomSteps, 4 - s.size, 144 - s.size);
     number("gutter", s.gutter, 0, 200);
     number("autosave", s.autosave, 1, 86400);
     number("undo", s.undo, 1, 1000000);

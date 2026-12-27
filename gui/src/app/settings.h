@@ -18,6 +18,7 @@ struct Theme {
 };
 struct Settings {
     QString cli, family = "Sitka Text";
+    int zoomSteps = 0;
     int size = 14, gutter = 32, autosave = 120, undo = 10000, budget = 256;
     bool justify = false, wrap = true;
     Scheme scheme = Scheme::Green;

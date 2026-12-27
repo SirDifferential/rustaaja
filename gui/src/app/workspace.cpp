@@ -99,6 +99,12 @@ void Window::startEditor() {
         recount.start(120);
     };
     connect(editor, &RawEdit::saveRequested, saveAction, &QAction::trigger);
+    connect(editor, &RawEdit::zoomChanged, this, [this](int pointSize) {
+        const auto before = settings;
+        settings.zoomSteps = pointSize - settings.size;
+        if (!settings.saveChanges(before))
+            notice("Could not save editor zoom.");
+    });
     connect(editor, &RawEdit::edited, this, changed);
     connect(editor, &RawEdit::refused, this, &Window::notice);
     connect(editor, &QTextEdit::selectionChanged, this, [this] { recount.start(120); });

@@ -63,7 +63,7 @@ Keep backups. Multi-file changes can be interrupted by a crash. If rollback or d
 
 ## Edit and save
 
-With the editor focused, press **Ctrl++** or **Ctrl+-** to zoom in or out. You can also hold **Ctrl** and scroll the mouse wheel over the text. Zoom carries across documents and views in the window. Use **Options** to change the saved font size.
+With the editor focused, press **Ctrl++** or **Ctrl+-** to zoom in or out. You can also hold **Ctrl** and scroll the mouse wheel over the text. Rustaaja remembers the last zoom level across documents, projects and restarts. Changing the font size in **Options** resets zoom to the new size.
 
 Registered scenes and the dedication start in **formatted mode**. Each window remembers your choice of **Show source** or **Show formatted** when you switch documents. The colours show the project’s semantic styles. Hover over a highlight to see its enclosing styles. The editor keeps the same writing font throughout. Export profiles control the published appearance.
 

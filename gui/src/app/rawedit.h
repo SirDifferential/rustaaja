@@ -86,6 +86,7 @@ class RawEdit : public QTextEdit {
   signals:
     void modeChanged(QString reason);
     void edited();
+    void zoomChanged(int pointSize);
     void saveRequested();
     void imageRequested();
     void refused(QString reason);

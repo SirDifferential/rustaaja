@@ -89,6 +89,8 @@ bool options(QWidget *parent, Settings &settings) {
         if (family->currentFont().family() != settings.font().family())
             s.family = family->currentFont().family();
         s.size = size->value();
+        if (s.size != settings.size)
+            s.zoomSteps = 0;
         s.gutter = gutter->value();
         s.wrap = wrap->isChecked();
         s.justify = justify->isChecked();

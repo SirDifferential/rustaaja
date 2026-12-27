@@ -1,10 +1,3 @@
-Complete existing, interrupted task about margin in text editor. Addition: also add some empty space to the bottom of a document. This works so that the scrolling allows for some leeway in how far down a document can be scrolled, as though there were additional writing in the bottom. The cursor cannot enter this margin space. The margin space only exists to allow browsing of text with some breathing room at the top and bottom.
-
-
-
-Remember text editor zoom level across restarts.
-
-
 
 Add opacity setting for text editor formatting colors so they aren't as strong as current values. Try reducing opacity on the formatting background box colors by 30%. These can be in "project" -> "manage styles" page.
 

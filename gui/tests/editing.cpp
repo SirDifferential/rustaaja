@@ -92,6 +92,7 @@ class EditingTest : public QObject {
         QCOMPARE(size(), initial + 2);
         QVERIFY(e->mode(false));
         wheel(-120);
+        QCOMPARE(QSettings().value("preferences/zoomSteps").toInt(), 1);
         QCOMPARE(size(), initial + 1);
         QTest::keyClick(e, Qt::Key_Minus, Qt::ControlModifier);
         QCOMPARE(size(), initial);
@@ -100,6 +101,28 @@ class EditingTest : public QObject {
         QVERIFY(w.close());
         QCOMPARE(read(d.filePath(scene)), "First");
         QCOMPARE(read(d.filePath(other)), "Second");
+    }
+    void rememberZoom() {
+        QTemporaryDir d;
+        project(d);
+        int initial;
+        {
+            Window w(d.filePath("missing"));
+            QVERIFY(w.openProject(d.path()));
+            auto editor = w.findChild<RawEdit *>();
+            initial = editor->document()->defaultFont().pointSize();
+            QTest::keyClick(editor, Qt::Key_Plus, Qt::ControlModifier);
+            QVERIFY(w.close());
+        }
+        Window reopened(d.filePath("missing"));
+        QVERIFY(reopened.openProject(d.path()));
+        auto editor = reopened.findChild<RawEdit *>();
+        QCOMPARE(editor->document()->defaultFont().pointSize(), initial + 1);
+        QString warning;
+        QCOMPARE(Settings::load(warning).size, initial);
+        QVERIFY(warning.isEmpty());
+        QVERIFY(reopened.close());
+        QCOMPARE(read(d.filePath(scene)), "First");
     }
     void readCapacity() {
         QTemporaryDir d;
