@@ -1,11 +1,14 @@
 #include "app/browser.h"
 #include "app/window.h"
+#include "app/wordcount.h"
 #include <QClipboard>
 #include <QInputMethodEvent>
+#include <QLabel>
 #include <QMessageBox>
 #include <QMimeData>
 #include <QPushButton>
 #include <QSettings>
+#include <QStatusBar>
 #include <QtTest>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -155,14 +158,14 @@ class EditingTest : public QObject {
             docs.load(path, files.read(path, 1024), true);
             QVERIFY(docs.edit(path, 0, 0, "More "));
         }
-        QCOMPARE(docs.sessionWords(), 2);
+        QCOMPARE(docs.todayWords(), 2);
         auto report = docs.sync(true, cancel);
         QCOMPARE(report.saved, QStringList{other});
         QVERIFY(report.errors.join(" ").contains("Injected"));
         QCOMPARE(read(a), "First");
         QCOMPARE(read(d.filePath(other)), "More Second");
         QCOMPARE(docs.dirty(), QStringList{scene});
-        QCOMPARE(docs.sessionWords(), 2);
+        QCOMPARE(docs.todayWords(), 2);
         fail = false;
         auto retry = docs.sync(true, cancel);
         QVERIFY2(retry.ok(), qPrintable(retry.errors.join(" ")));
@@ -172,7 +175,7 @@ class EditingTest : public QObject {
         QCOMPARE(st.st_mode & 0777, 0640);
         QVERIFY(docs.sync(true, cancel).saved.isEmpty());
         QVERIFY(docs.undo(scene));
-        QCOMPARE(docs.sessionWords(), 1);
+        QCOMPARE(docs.todayWords(), 1);
         QVERIFY(docs.undo(scene, true));
         QVERIFY(docs.dirty().isEmpty());
         QVERIFY(QDir(QFileInfo(a).path())
@@ -227,11 +230,11 @@ class EditingTest : public QObject {
         QVERIFY(QFile::remove(path));
         QVERIFY(docs.sync(true, discard).ok());
         QVERIFY(!docs.find(scene));
-        QCOMPARE(docs.sessionWords(), 2);
+        QCOMPARE(docs.todayWords(), 2);
         auto note = QString("other-files/n.txt");
         docs.load(note, files.read(note, 100), false);
         QVERIFY(docs.edit(note, 0, 0, "hello "));
-        QCOMPARE(docs.sessionWords(), 2);
+        QCOMPARE(docs.todayWords(), 2);
     }
     void historyLimits() {
         QTemporaryDir d;
@@ -253,6 +256,84 @@ class EditingTest : public QObject {
         docs.limits(2, 1);
         QVERIFY(!docs.undo(other));
         QCOMPARE(docs.find(other)->bytes, "xxxSecond");
+    }
+    void dailyWords() {
+        QTemporaryDir d;
+        project(d);
+        ProjectFiles files(d.path());
+        QDate day(2026, 12, 31);
+        auto date = [&] { return day; };
+        Documents docs(files, {}, date);
+        docs.load(scene, files.read(scene, 1024), true);
+        QVERIFY(docs.edit(scene, 0, 0, "One two "));
+        QCOMPARE(docs.todayWords(), 2);
+        QCOMPARE(docs.committedWords().net, 0);
+        day = day.addDays(1);
+        // No timer tick between the last edit yesterday and the first today.
+        QVERIFY(docs.edit(scene, 0, 0, "Three "));
+        QCOMPARE(docs.todayWords(), 1);
+        QVERIFY(docs.sync(true, cancel).ok());
+        QCOMPARE(docs.todayWords(), 1);
+        QVERIFY(docs.undo(scene));
+        QCOMPARE(docs.todayWords(), 0);
+        QVERIFY(docs.undo(scene));
+        QCOMPARE(docs.todayWords(), -2);
+        QVERIFY(docs.sync(true, cancel).ok());
+        ProjectTime clock(files);
+        QVERIFY(clock.checkpoint(docs.committedWords()).isEmpty());
+        ProjectTime restored(files);
+        QVERIFY(restored.error().isEmpty());
+        Documents reopened(files, restored.dailyWords(), date);
+        QCOMPARE(reopened.todayWords(), -2);
+        day = day.addDays(1);
+        QCOMPARE(reopened.todayWords(), 0);
+        QCOMPARE(Documents(files, restored.dailyWords(), date).todayWords(), 0);
+    }
+    void wordCountFormatting() {
+        QCOMPARE(formatWordCount(0), "0");
+        QCOMPARE(formatWordCount(999), "999");
+        QCOMPARE(formatWordCount(1000), "1 000");
+        QCOMPARE(formatWordCount(123456), "123 456");
+        QCOMPARE(formatWordCount(12345678901LL), "12 345 678 901");
+        QCOMPARE(formatWordCount(-123), "-123");
+        QCOMPARE(formatWordCount(-1234567), "-1 234 567");
+    }
+    void statusCounts() {
+        QTemporaryDir d;
+        project(d);
+        auto manifest = read(d.filePath("structure.toml"));
+        manifest.replace("'b.txt'", "{file='b.txt',enabled=false}");
+        put(d.filePath("structure.toml"), manifest);
+        put(d.filePath("markup.toml"), "[tags.emphasis]\nkind='inline'");
+        put(d.filePath(other), "[emphasis]Two words[/emphasis]");
+        put(d.filePath("manuscript/unregistered.txt"), QByteArray("word ").repeated(1003));
+        put(d.filePath("backmatter/end/thanks.txt"), "Outside");
+        put(d.filePath("dedication.txt"), "Outside");
+        for (int pass = 0; pass < 2; ++pass) {
+            Window w(d.filePath("missing"));
+            QVERIFY(w.openProject(d.path()));
+            w.resize(1100, 650);
+            w.show();
+            QVERIFY(QTest::qWaitForWindowExposed(&w));
+            auto bar = w.statusBar();
+            bar->clearMessage();
+            auto total = bar->findChild<QLabel *>("manuscriptWords");
+            auto counts = bar->findChild<QLabel *>("documentWords");
+            QVERIFY(total && counts);
+            QTRY_COMPARE(total->text(),
+                         pass ? "Manuscript · 1 007 words" : "Manuscript · 1 006 words");
+            if (!pass) {
+                auto editor = w.findChild<RawEdit *>();
+                QTest::keyClicks(editor, "New ");
+                QTRY_COMPARE(total->text(), "Manuscript · 1 007 words");
+            }
+            QTRY_VERIFY(counts->text().contains("2 words   ·   +1 word today"));
+            QTRY_VERIFY_WITH_TIMEOUT(counts->isVisible(), 1000);
+            QTRY_VERIFY_WITH_TIMEOUT(qAbs(counts->geometry().center().x() - bar->width() / 2) < 10,
+                                     1000);
+            QVERIFY(total->geometry().left() < 15);
+            QVERIFY(w.close());
+        }
     }
     void timer() {
         QTemporaryDir d;
@@ -314,7 +395,9 @@ class EditingTest : public QObject {
         QCOMPARE(read(d.filePath(other)), "Second");
         auto bytes = read(d.filePath(stats));
         QVERIFY(bytes.startsWith("version = 1\ntotal_open_ms = "));
-        QCOMPARE(bytes.count('\n'), 2);
+        QVERIFY(
+            bytes.contains("word_date = \"" + QDate::currentDate().toString(Qt::ISODate).toUtf8()));
+        QVERIFY(bytes.contains("net_words = 0\n"));
     }
     void literal() {
         QTemporaryDir d;

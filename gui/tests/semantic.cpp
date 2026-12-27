@@ -259,25 +259,25 @@ class SemanticTest : public QObject {
             f.docs.remap(r);
         };
         apply(Mutation(Action::Disable, {scene}));
-        QCOMPARE(f.docs.sessionWords(), 0);
+        QCOMPARE(f.docs.todayWords(), 0);
         f.e.moveCursor(QTextCursor::End);
         QVERIFY(f.e.replace(" three"));
         QVERIFY(f.docs.sync(true, cancel).ok());
-        QCOMPARE(f.docs.sessionWords(), 1);
+        QCOMPARE(f.docs.todayWords(), 1);
         Mutation m(Action::Move, {scene});
         m.confirmed = true;
         m.parent = ProjectFiles::otherRoot;
         apply(m);
-        QCOMPARE(f.docs.sessionWords(), 1);
+        QCOMPARE(f.docs.todayWords(), 1);
         m.paths = {"one.txt"};
         m.parent = "manuscript/p/c";
         apply(m);
-        QCOMPARE(f.docs.sessionWords(), 1);
+        QCOMPARE(f.docs.todayWords(), 1);
         Mutation erase(Action::Remove, {scene});
         erase.confirmed = true;
         apply(erase);
-        QCOMPARE(f.docs.sessionWords(), -2);
-        QCOMPARE(Documents(f.files).sessionWords(), 0);
+        QCOMPARE(f.docs.todayWords(), -2);
+        QCOMPARE(Documents(f.files).todayWords(), 0);
     }
     void transitions() {
         Fixture f("[voice]A🙂[emphasis]é[/emphasis][/voice] B");
@@ -394,11 +394,11 @@ class SemanticTest : public QObject {
         e.remember();
         e.bind(&f.docs, other, false);
         QVERIFY(e.replace("more "));
-        QCOMPARE(f.docs.sessionWords(), 2);
+        QCOMPARE(f.docs.todayWords(), 2);
         e.bind(&f.docs, scene, false);
         e.history(false);
         QVERIFY(!f.b->dirty());
-        QCOMPARE(f.docs.sessionWords(), 1);
+        QCOMPARE(f.docs.todayWords(), 1);
         put(f.d.filePath("markup.toml"), "[tags]");
         f.docs.refreshRegistry();
         e.bind(&f.docs, scene, false);
@@ -519,7 +519,7 @@ class SemanticTest : public QObject {
         e.range(0, 10);
         QVERIFY(e.toggle("voice"));
         QCOMPARE(f.b->bytes, "[voice]green lamp[/voice]\n\nBlue");
-        QCOMPARE(f.docs.sessionWords(), 0);
+        QCOMPARE(f.docs.todayWords(), 0);
         e.range(2, 4);
         QVERIFY(e.toggle("voice"));
         QCOMPARE(f.b->bytes, "[voice]gr[/voice]ee[voice]n lamp[/voice]\n\nBlue");
@@ -531,7 +531,7 @@ class SemanticTest : public QObject {
         e.selectAll();
         QVERIFY(e.toggle("emphasis"));
         QVERIFY(f.b->bytes.contains("\n\n[emphasis]Blue"));
-        QCOMPARE(f.docs.sessionWords(), 0);
+        QCOMPARE(f.docs.todayWords(), 0);
         while (!f.b->undo.empty())
             e.history(false);
         QVERIFY(!f.b->dirty());
@@ -675,37 +675,37 @@ class SemanticTest : public QObject {
         e.moveCursor(QTextCursor::End);
         e.pageBreak();
         QVERIFY(f.b->bytes.endsWith("[pagebreak /]"));
-        QCOMPARE(f.docs.sessionWords(), 0);
+        QCOMPARE(f.docs.todayWords(), 0);
     }
-    void session() {
+    void dailyWords() {
         Fixture f("One [voice]tw[/voice]o");
         auto &e = f.e;
         QCOMPARE(f.b->count(), 2);
         e.moveCursor(QTextCursor::End);
         QVERIFY(e.replace(" three"));
-        QCOMPARE(f.docs.sessionWords(), 1);
+        QCOMPARE(f.docs.todayWords(), 1);
         QVERIFY(f.docs.sync(true, cancel).ok());
-        QCOMPARE(f.docs.sessionWords(), 1);
+        QCOMPARE(f.docs.todayWords(), 1);
         e.history(false);
-        QCOMPARE(f.docs.sessionWords(), 0);
+        QCOMPARE(f.docs.todayWords(), 0);
         e.history(true);
-        QCOMPARE(f.docs.sessionWords(), 1);
+        QCOMPARE(f.docs.todayWords(), 1);
         e.selectAll();
         QVERIFY(e.replace("One"));
-        QCOMPARE(f.docs.sessionWords(), -1);
+        QCOMPARE(f.docs.todayWords(), -1);
         QVERIFY(e.mode(false));
         e.moveCursor(QTextCursor::End);
         QTest::keyClicks(&e, "[");
-        QCOMPARE(f.docs.sessionWords(), -1);
+        QCOMPARE(f.docs.todayWords(), -1);
         QVERIFY(f.docs.uncertain());
         QVERIFY(f.docs.sync(true, cancel).ok());
         QTest::keyClick(&e, Qt::Key_Backspace);
         QTest::keyClicks(&e, " other");
-        QCOMPARE(f.docs.sessionWords(), 0);
+        QCOMPARE(f.docs.todayWords(), 0);
         QVERIFY(!f.docs.uncertain());
         put(f.d.filePath(scene), "External changes to file");
         QVERIFY(f.docs.sync(false, [](auto &, auto &) { return Decision::Discard; }).ok());
-        QCOMPARE(f.docs.sessionWords(), -1);
+        QCOMPARE(f.docs.todayWords(), -1);
     }
     void tree() {
         Fixture f("[voice]One[/voice] two");

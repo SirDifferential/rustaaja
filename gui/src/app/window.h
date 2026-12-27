@@ -34,7 +34,7 @@ class Window : public QMainWindow {
     QAction *createAction, *openAction, *preferences;
     QMenu *editMenu;
     QAction *saveAction;
-    QLabel *counts, *timeLabel;
+    QLabel *manuscript, *counts, *timeLabel;
     QTimer debounce, recount, poll, autosave, checkpoint, ticker;
     QFileSystemWatcher watcher;
     bool syncing = false, recheck = false;

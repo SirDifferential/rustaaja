@@ -1,6 +1,7 @@
 #include "app/build.h"
 #include "app/browser.h"
 #include "app/window.h"
+#include "app/wordcount.h"
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDesktopServices>
@@ -279,7 +280,7 @@ void BuildDialog::updateSelection() {
             else
                 n += counts[path];
         }
-        return QString::number(n) + (incomplete ? " (incomplete)" : "");
+        return formatWordCount(n) + (incomplete ? " (incomplete)" : "");
     };
     QString text = QString("%1 of %2 scenes · %3 narrative words")
                        .arg(paths.size())
@@ -320,7 +321,7 @@ void BuildDialog::count() {
         counts = worker->result();
         QSignalBlocker guard(tree);
         for (auto path : narrative)
-            leaves[path]->setText(1, counts[path] < 0 ? "?" : QString::number(counts[path]));
+            leaves[path]->setText(1, counts[path] < 0 ? "?" : formatWordCount(counts[path]));
         updateSelection();
     });
     worker->setFuture(QtConcurrent::run([paths, dirty, registry, root = window.root] {

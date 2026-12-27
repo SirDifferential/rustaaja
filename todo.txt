@@ -44,12 +44,6 @@ This LLM should work in stages so it looks for only one type of thing at a time 
 
 
 
-Display document and session word counts at the center of the bottom bar, not at the left where they currently are. Also display entire manuscript's word count on the left, in the current location for document word count. Entire manuscript is only the files under Manuscript. This word count does not consider which documents are marked for build, as the build menu does.
-
-For word count, replace session word count with "today's word count" which is counted from local timezone's midnight.
-
-
-
 Smart quotes are not currently added when typing in the text view, but copying existing text with smart quotes adds them. If easy to do, add full support for typing smart quotes in the editor, and if this is hard, just disable them completely and generate them at build time. Note that this needs to consider scenarios such as
 
 ```
@@ -60,3 +54,4 @@ Smart quotes are not currently added when typing in the text view, but copying e
 The man said, "Sometimes the author forgets to close the quotes.
 ```
 
+My concern is that copy & paste of smart quotes will persist in some places but manual smart quotes typed by hand will conflict with them.

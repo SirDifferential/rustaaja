@@ -43,8 +43,9 @@ class Browser : public QWidget {
     void applyTheme(const Theme &value);
     void diagnostics(const QList<QJsonObject> &events, bool validated);
     Preview *preview;
-    Documents documents;
     ProjectTime clock;
+    Documents documents;
+    std::function<void(QString)> onManuscriptCount;
     bool locked = false;
     QStringList watchPaths() const;
     bool diskChanged() const;

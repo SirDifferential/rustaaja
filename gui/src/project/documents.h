@@ -1,5 +1,6 @@
 #pragma once
 #include "project/projection.h"
+#include <QDate>
 #include <QElapsedTimer>
 #include <map>
 #include <optional>
@@ -28,9 +29,11 @@ struct Buffer {
     QString display() const;
     int position(int byte) const;
     Registry registry;
-    mutable std::optional<int> baseline, current;
+    mutable std::optional<int> baseline, current, unregisteredProse;
     mutable int knownDelta = 0;
+    int overnightDelta = 0;
     int count() const;
+    int manuscriptCount() const;
     int contribution() const;
 };
 
@@ -41,12 +44,19 @@ struct Report {
     bool cancelled = false;
     bool ok() const { return !cancelled && errors.isEmpty(); }
 };
+struct DailyWords {
+    QDate date;
+    qint64 net = 0;
+    bool approximate = false;
+};
 class Documents {
     const ProjectFiles &files;
     std::map<QString, Buffer> buffers;
     quint64 serial = 0;
     QMap<QString, quint64> projectReplacement;
-    qint64 budget = 256 * 1024 * 1024, used = 0, committed = 0;
+    qint64 budget = 256 * 1024 * 1024, used = 0;
+    DailyWords savedWords;
+    std::function<QDate()> localDate;
     int steps = 10000;
     QElapsedTimer typing;
     QString typingPath;
@@ -57,12 +67,21 @@ class Documents {
 
   public:
     Registry registry;
-    explicit Documents(const ProjectFiles &files) : files(files) { refreshRegistry(); }
+    explicit Documents(const ProjectFiles &files, DailyWords saved = {},
+                       std::function<QDate()> date = QDate::currentDate)
+        : files(files), savedWords(saved), localDate(std::move(date)) {
+        rollDay();
+        refreshRegistry();
+    }
     void refreshRegistry();
     void acceptStyleWrite(const QString &path, const Source &saved);
     void clearStyleHistory(const QStringList &paths);
     bool hasAsset(const QString &path) const;
-    bool pendingCount = false;
+    bool rollDay();
+    DailyWords committedWords() {
+        rollDay();
+        return savedWords;
+    }
     bool uncertain() const;
     bool splice(const QString &path, quint64 revision, int start, int end, const QByteArray &bytes,
                 bool merge = false);
@@ -80,7 +99,7 @@ class Documents {
     bool fitsHistory(qint64 cost) const { return cost <= budget; }
     void limits(int count, qint64 bytes);
     QStringList dirty() const;
-    qint64 sessionWords() const;
+    qint64 todayWords();
     Report sync(bool saving, const Resolve &resolve);
 };
 
@@ -91,11 +110,14 @@ class ProjectTime {
     Source disk;
     qint64 base = 0, start = 0;
     QString problem;
+    DailyWords savedWords;
 
   public:
     explicit ProjectTime(const ProjectFiles &files, std::function<qint64()> clock = {});
     qint64 total() const;
-    QString checkpoint();
+    DailyWords dailyWords() const { return savedWords; }
+    QString checkpoint(DailyWords words);
+    QString checkpoint() { return checkpoint(savedWords); }
     QString error() const { return problem; }
 };
 } // namespace rustaaja

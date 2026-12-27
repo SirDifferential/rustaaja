@@ -2,6 +2,7 @@
 #include "app/build.h"
 #include "app/find.h"
 #include "app/window.h"
+#include "app/wordcount.h"
 #include <QApplication>
 #include <QInputDialog>
 #include <QInputMethod>
@@ -35,6 +36,20 @@ Decision conflict(QWidget *owner, const QString &path, bool missing) {
 }
 } // namespace
 void Window::setupEditor(QMenu *file) {
+    manuscript = new QLabel;
+    manuscript->setObjectName("manuscriptWords");
+    manuscript->setToolTip(
+        "All text scenes under Manuscript, including disabled and unregistered files.");
+    counts = new QLabel;
+    counts->setObjectName("documentWords");
+    counts->setAlignment(Qt::AlignCenter);
+    counts->setToolTip("Today's net change since local midnight includes disabled scenes, back "
+                       "matter and dedication. Invalid markup keeps the last known change.");
+    timeLabel = new QLabel;
+    timeLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    statusBar()->addWidget(manuscript, 1);
+    statusBar()->addWidget(counts);
+    statusBar()->addPermanentWidget(timeLabel, 1);
     saveAction = file->addAction("&Save all", QKeySequence::Save, this, [this] { sync(true); });
     saveAction->setEnabled(false);
     editMenu = menuBar()->addMenu("&Edit");
@@ -86,10 +101,7 @@ void Window::startEditor() {
     editMenu->addAction("&Replace…", QKeySequence("Ctrl+H"), this, [find] { find->present(true); });
     auto editor = browser->preview->source;
     editMenu->setEnabled(true);
-    counts = new QLabel;
-    timeLabel = new QLabel;
-    statusBar()->addWidget(counts, 1);
-    statusBar()->addPermanentWidget(timeLabel);
+    browser->onManuscriptCount = [this](QString text) { manuscript->setText(text); };
     debounce.setSingleShot(true);
     recount.setSingleShot(true);
     auto changed = [this] {
@@ -122,7 +134,11 @@ void Window::startEditor() {
             sync(true);
     });
     connect(&checkpoint, &QTimer::timeout, this, &Window::saveTime);
-    connect(&ticker, &QTimer::timeout, this, &Window::updateTime);
+    connect(&ticker, &QTimer::timeout, this, [this] {
+        updateTime();
+        if (browser->documents.rollDay())
+            updateCounts();
+    });
     configureEditor();
     poll.start(4000);
     checkpoint.start(120000);
@@ -150,9 +166,10 @@ void Window::updateCounts() {
         if (n < 0)
             text = "Words unavailable";
         else if (e->textCursor().hasSelection())
-            text = QString("%1 of %2 words selected").arg(e->selectedWords()).arg(n);
+            text = QString("%1 of %2 words selected")
+                       .arg(formatWordCount(e->selectedWords()), formatWordCount(n));
         else
-            text = QString("%1 words").arg(n);
+            text = QString(n == 1 ? "%1 word" : "%1 words").arg(formatWordCount(n));
         text = (e->isReadOnly()    ? "Read only · "
                 : e->isFormatted() ? "Formatted · "
                                    : "Raw · ") +
@@ -160,13 +177,11 @@ void Window::updateCounts() {
         browser->updateSizes();
     }
     browser->updateSelectionCount();
-    auto delta = browser->documents.sessionWords();
-    auto pending = browser->documents.uncertain();
-    counts->setText(text + QString("%1%2%3 words this session")
+    auto delta = browser->documents.todayWords();
+    auto pending = browser->documents.uncertain() || !browser->clock.error().isEmpty();
+    counts->setText(text + QString(qAbs(delta) == 1 ? "%1%2%3 word today" : "%1%2%3 words today")
                                .arg(pending ? "≈ " : "", delta > 0 ? "+" : "")
-                               .arg(delta));
-    counts->setToolTip("Registered scenes and dedication contribute to the session. Invalid markup "
-                       "keeps the last known change.");
+                               .arg(formatWordCount(delta)));
 }
 void Window::updateTime() {
     if (browser->locked) {
@@ -174,7 +189,7 @@ void Window::updateTime() {
         return;
     }
     if (!timeError.isEmpty()) {
-        timeLabel->setText("Time unsaved");
+        timeLabel->setText("Stats unsaved");
         timeLabel->setToolTip(timeError);
         return;
     }
@@ -191,9 +206,11 @@ void Window::updateTime() {
 void Window::saveTime() {
     if (browser->locked)
         return;
-    timeError = browser->clock.checkpoint();
+    if (browser->documents.rollDay())
+        updateCounts();
+    timeError = browser->clock.checkpoint(browser->documents.committedWords());
     if (!timeError.isEmpty())
-        notice("Project time could not be saved. " + timeError);
+        notice("Project statistics could not be saved. " + timeError);
     updateTime();
 }
 bool Window::sync(bool saving, bool closing) {

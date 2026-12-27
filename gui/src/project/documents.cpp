@@ -75,6 +75,15 @@ int Buffer::count() const {
         current = manuscript ? proseWords(bytes, registry) : words(display());
     return *current;
 }
+int Buffer::manuscriptCount() const {
+    // Unregistered files are plain text in the editor, but the manuscript total
+    // must use the same prose rules whether or not a file is open.
+    if (manuscript)
+        return count();
+    if (!unregisteredProse)
+        unregisteredProse = proseWords(bytes, registry);
+    return *unregisteredProse;
+}
 int Buffer::contribution() const {
     if (!manuscript || !dirty()) {
         knownDelta = 0;
@@ -95,7 +104,8 @@ bool Documents::hasAsset(const QString &path) const {
 }
 void Documents::acceptStyleWrite(const QString &path, const Source &saved) {
     if (auto b = find(path)) {
-        committed += b->contribution();
+        rollDay();
+        savedWords.net += b->contribution() - b->overnightDelta;
         reset(*b, saved);
     }
 }
@@ -118,6 +128,7 @@ void Documents::refreshRegistry() {
     for (auto &[key, b] : buffers) {
         b.registry = registry;
         b.current.reset();
+        b.unregisteredProse.reset();
         b.baseline.reset();
         b.knownDelta = 0;
     }
@@ -134,17 +145,29 @@ QStringList Documents::dirty() const {
     return out;
 }
 bool Documents::uncertain() const {
-    if (pendingCount)
+    if (savedWords.approximate)
         return true;
     for (auto &[key, b] : buffers)
         if (b.manuscript && (b.count() < 0 || (b.baseline && *b.baseline < 0)))
             return true;
     return false;
 }
-qint64 Documents::sessionWords() const {
-    auto result = committed;
+bool Documents::rollDay() {
+    const auto date = localDate();
+    if (date == savedWords.date)
+        return false;
+    // A save after midnight must not credit yesterday's unsaved edits again.
     for (auto &[path, b] : buffers)
-        result += b.contribution();
+        b.overnightDelta = b.contribution();
+    savedWords = {date};
+    separate();
+    return true;
+}
+qint64 Documents::todayWords() {
+    rollDay();
+    auto result = savedWords.net;
+    for (auto &[path, b] : buffers)
+        result += b.contribution() - b.overnightDelta;
     return result;
 }
 void Documents::clear(QList<Change> &history) {
@@ -183,8 +206,9 @@ void Documents::reset(Buffer &b, const Source &source) {
     b.bytes = source.bytes;
     b.crlf = b.bytes.contains("\r\n");
     b.current.reset();
+    b.unregisteredProse.reset();
     b.baseline.reset();
-    b.knownDelta = 0;
+    b.knownDelta = b.overnightDelta = 0;
     b.registry = registry;
     b.deferred.reset();
     ++b.revision;
@@ -198,6 +222,7 @@ Buffer &Documents::load(const QString &path, const Source &source, bool manuscri
     if (!b.dirty() && b.manuscript != manuscript) {
         b.manuscript = manuscript;
         b.current.reset();
+        b.unregisteredProse.reset();
         b.baseline.reset();
         b.knownDelta = 0;
     }
@@ -232,10 +257,12 @@ bool Documents::splice(const QString &path, quint64 revision, int start, int end
         return true;
     if (b->bytes.size() - prior.size() + bytes.size() > limit)
         return false;
+    rollDay();
     projectReplacement.clear();
     clear(b->redo);
     b->bytes.replace(start, prior.size(), bytes);
     b->current.reset();
+    b->unregisteredProse.reset();
     ++b->revision;
     merge = merge && prior.isEmpty() && !bytes.contains('\n') && !bytes.isEmpty();
     // A pending style may have inserted a closing delimiter after the
@@ -268,6 +295,7 @@ bool Documents::undo(const QString &path, bool redo) {
     if (chain.isEmpty())
         return false;
     projectReplacement.clear();
+    rollDay();
     auto change = chain.takeLast();
     auto &before = redo ? change.removed : change.inserted;
     auto &after = redo ? change.inserted : change.removed;
@@ -275,6 +303,7 @@ bool Documents::undo(const QString &path, bool redo) {
     b->cursor = b->anchor = b->position(change.offset + after.size());
     ++b->revision;
     b->current.reset();
+    b->unregisteredProse.reset();
     (redo ? b->undo : b->redo).append(std::move(change));
     return true;
 }
@@ -315,6 +344,7 @@ QString Documents::undoReplacement() {
 }
 Report Documents::sync(bool saving, const Resolve &resolve) {
     Report report;
+    rollDay();
     separate();
     for (auto it = buffers.begin(); it != buffers.end();) {
         auto &[path, b] = *it++;
@@ -357,13 +387,14 @@ Report Documents::sync(bool saving, const Resolve &resolve) {
             report.errors << path + " — " + error;
             continue;
         }
-        committed += b.contribution();
+        savedWords.net += b.contribution() - b.overnightDelta;
+        b.overnightDelta = 0;
         b.saved = disk;
         b.deferred.reset();
         if (b.manuscript) {
             if (b.count() >= 0) {
                 if (b.baseline && *b.baseline < 0)
-                    pendingCount = true;
+                    savedWords.approximate = true;
                 b.baseline = b.count();
             } else if (b.baseline && *b.baseline >= 0)
                 *b.baseline += b.knownDelta;
@@ -379,8 +410,9 @@ namespace rustaaja {
 void Documents::remap(const MutationResult &result) {
     separate();
     projectReplacement.clear();
-    committed -= result.deletedWords;
-    pendingCount |= result.countUnknown;
+    rollDay();
+    savedWords.net -= result.deletedWords;
+    savedWords.approximate |= result.countUnknown;
     auto old = std::move(buffers);
     buffers.clear();
     for (auto &[path, b] : old) {

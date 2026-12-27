@@ -77,9 +77,13 @@ Registered scenes and the dedication start in **formatted mode**. Each window re
 
 External changes reload clean files. For an unsaved file, choose whether to overwrite the changed file, reload from disk or cancel and keep editing. If the file disappeared, you can recreate it at the original path or discard the edits. Successful saves of other files remain in place. If a save fails during close, **Cancel** returns to the editor. **Close anyway** discards every remaining unsaved change. There is no crash recovery.
 
-The status bar counts visible prose and any text selection. Selecting folders and scenes in the tree counts each active scene once. The tree indicates pending or incomplete counts. The signed session change includes writing in disabled scenes and the dedication. Styling, moving files, external reloads and editing text in **Other files** have no effect. Deleting a registered scene subtracts its words. Invalid markup can leave counts unavailable or approximate until repaired. See the [semantic editor report](../architecture/archive/gui/implementation/07-semantic.md).
+The status bar shows three sets of project statistics.
 
-The timer includes idle and minimized time. It writes `.rustaaja-gui/stats.toml` every two minutes and on normal close, even if you only read the book. Add `.rustaaja-gui/` to your project's ignore file to keep these statistics local. The application leaves ignore rules alone.
+- **Left** shows the manuscript total, including unsaved edits and every `.txt` file under `manuscript/`, even disabled or unregistered scenes. Dedication, back matter and Other files are outside this total. Tree selections and the Build dialog still use active scenes.
+- **Center** shows the current document or selection and today's net word change in this project. The daily count resets at local midnight and resumes when you reopen the project on the same day. Writing in registered scenes (including disabled scenes and back matter) and the dedication counts. Undo, redo and deleting a registered scene affect the total. Formatting, moving files, external reloads and edits in Other files do not. Invalid markup can leave counts incomplete or approximate.
+- **Right** shows total project open time, including idle and minimized time.
+
+Rustaaja saves open time and the daily change for saved edits in `.rustaaja-gui/stats.toml` every two minutes and on normal close. Keep this file local using `/.rustaaja-gui/stats.toml` in the project's `.gitignore`.
 
 See the [GUI-05 report](../architecture/archive/gui/implementation/05-editing.md) for safety limits and verification.
 

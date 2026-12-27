@@ -92,7 +92,7 @@ class ToolTest : public QObject {
         QVERIFY(f.read(pdf).contains("italic=true"));
         QVERIFY(!docs.undo(a));
         QVERIFY(!docs.find(a)->dirty());
-        QCOMPARE(docs.sessionWords(), 1);
+        QCOMPARE(docs.todayWords(), 1);
         QString error;
         QCOMPARE(styles(f.files, docs, error)["speech"].color, renamed.color);
         p.prepare(f.files, docs, "speech", {"loud", false, false, renamed.color});

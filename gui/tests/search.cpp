@@ -115,7 +115,7 @@ class SearchTest : public QObject {
         QCOMPARE(tree.documents.undoReplacement(), QString());
         for (auto &path : completed)
             QVERIFY(!tree.documents.find(path)->dirty());
-        QCOMPARE(tree.documents.sessionWords(), 0);
+        QCOMPARE(tree.documents.todayWords(), 0);
     }
     void projectNavigation() {
         QTemporaryDir d;
@@ -259,11 +259,11 @@ class SearchTest : public QObject {
         QVERIFY(!docs.find(otherFile));
         QVERIFY(!docs.find(extra));
         QCOMPARE(docs.find(b)->bytes, "[voice]two words[/voice]");
-        QCOMPARE(docs.sessionWords(), 7);
+        QCOMPARE(docs.todayWords(), 7);
         QCOMPARE(tree.projectFiles().read(a, 100).bytes, "Word word");
         for (auto path : {a, b, QString("dedication.txt"), QString("backmatter/end/z.txt")})
             QVERIFY(docs.undo(path));
-        QCOMPARE(docs.sessionWords(), 1);
+        QCOMPARE(docs.todayWords(), 1);
         QCOMPARE(docs.find(a)->bytes, "Word Word word");
         q.otherFiles = q.extras = true;
         auto opt = scan(tree, q);
@@ -338,13 +338,13 @@ class SearchTest : public QObject {
         };
         auto cancel = [](auto &, auto &) { return Decision::Cancel; };
         batch();
-        QCOMPARE(docs.sessionWords(), 5);
+        QCOMPARE(docs.todayWords(), 5);
         QVERIFY(docs.sync(true, cancel).ok());
         tree.reload();
         QVERIFY(tree.reveal(otherFile));
         QCOMPARE(docs.undoReplacement(), QString());
         QCOMPARE(docs.find(b)->bytes, "[voice]Word[/voice]");
-        QCOMPARE(docs.sessionWords(), 0);
+        QCOMPARE(docs.todayWords(), 0);
         QVERIFY(!docs.canUndoReplacement());
         QVERIFY(docs.sync(true, cancel).ok());
         tree.reload();

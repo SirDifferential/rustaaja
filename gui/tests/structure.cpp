@@ -829,7 +829,7 @@ class StructureTest : public QObject {
         run(f, m);
         QVERIFY(Catalog(f).registered.contains(ch + "/extra.txt"));
     }
-    void sessionAcrossMutations() {
+    void dailyWordsAcrossMutations() {
         QTemporaryDir d;
         project(d);
         ProjectFiles files(d.path());
@@ -840,28 +840,28 @@ class StructureTest : public QObject {
         // A disabled scene is still authored text.
         docs.load(two, files.read(two, 100), true);
         QVERIFY(docs.edit(two, 0, 0, "More "));
-        QCOMPARE(docs.sessionWords(), 1);
+        QCOMPARE(docs.todayWords(), 1);
         save();
         docs.remap(run(files, Mutation(Action::Disable, {p})));
         docs.remap(run(files, Mutation(Action::Enable, {p})));
         QVERIFY(!Catalog(files).registered[two].active);
-        QCOMPARE(docs.sessionWords(), 1);
+        QCOMPARE(docs.todayWords(), 1);
         Mutation rename(Action::Rename, {two});
         rename.name = "edited.txt";
         auto result = run(files, rename);
         docs.remap(result);
         auto path = result.selected.first();
         QVERIFY(docs.undo(path));
-        QCOMPARE(docs.sessionWords(), 0);
+        QCOMPARE(docs.todayWords(), 0);
         QVERIFY(docs.undo(path, true));
-        QCOMPARE(docs.sessionWords(), 1);
+        QCOMPARE(docs.todayWords(), 1);
         save();
         Mutation remove(Action::Remove, {path});
         remove.confirmed = true;
         docs.remap(run(files, remove));
-        QCOMPARE(docs.sessionWords(), -2);
+        QCOMPARE(docs.todayWords(), -2);
         QVERIFY(!docs.undo(path));
-        QCOMPARE(Documents(files).sessionWords(), 0);
+        QCOMPARE(Documents(files).todayWords(), 0);
     }
     void deletion() {
         QTemporaryDir d;

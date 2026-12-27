@@ -1,4 +1,5 @@
 #include "app/browser.h"
+#include "app/wordcount.h"
 #include <QApplication>
 #include <QCryptographicHash>
 #include <QDrag>
@@ -116,7 +117,7 @@ QString rootLabel(const QString &path) {
 }
 } // namespace
 Browser::Browser(const QString &root, Preview *viewer, bool created)
-    : files(root), preview(viewer), documents(files), clock(files) {
+    : files(root), preview(viewer), clock(files), documents(files, clock.dailyWords()) {
     key = "browser/" +
           QString::fromLatin1(
               QCryptographicHash::hash(root.toUtf8(), QCryptographicHash::Sha256).toHex());
@@ -488,50 +489,63 @@ void Browser::refreshStructure(const MutationResult &result, bool created) {
 namespace rustaaja {
 void Browser::updateSelectionCount() {
     auto paths = selection();
-    if (paths.empty() || (paths.size() == 1 && paths.first() == current)) {
-        selectedWords->hide();
-        return;
-    }
-    selectedWords->show();
-    if (!known || !documents.registry.error.isEmpty()) {
+    const bool showSelection = !paths.empty() && (paths.size() != 1 || paths.first() != current);
+    selectedWords->setVisible(showSelection);
+    if (!known || !documents.registry.error.isEmpty())
         selectedWords->setText("Active words unavailable");
-        return;
-    }
     QSet<QString> selected(paths.begin(), paths.end());
     QStringList missing;
-    qint64 total = 0;
-    bool unknown = false;
-    // Count each active leaf once, even if several ancestors were selected.
-    for (auto i = lastRegistered.cbegin(); i != lastRegistered.cend(); ++i) {
-        if (!i->active || !i->scene)
-            continue;
-        auto path = i.key();
-        auto parent = parentPath(path);
-        if (!selected.contains(path) && !selected.contains(parent) &&
-            !selected.contains(parentPath(parent)) && !selected.contains(path.section('/', 0, 0)))
-            continue;
+    struct Total {
+        qint64 words = 0;
+        bool pending = false, unknown = false;
+        void add(int count) {
+            if (count < 0)
+                unknown = true;
+            else
+                words += count;
+        }
+        QString label() const { return pending ? " · counting…" : unknown ? " · incomplete" : ""; }
+    } manuscript, active;
+    auto count = [&](const QString &path, Total &total) {
         auto b = documents.find(path);
         auto entry = inventory.entries.value(path);
-        int n = -1;
-        if (b && b->manuscript && (b->dirty() || b->saved.stamp == entry.stamp))
-            n = b->count();
-        else if (entry.type == Entry::File) {
-            if (!cached.contains(path) || cached[path].first != entry) {
+        if (b && (b->dirty() || b->saved.stamp == entry.stamp)) {
+            total.add(b->manuscriptCount());
+        } else if (entry.type != Entry::File) {
+            total.unknown = true;
+        } else if (auto i = cached.constFind(path); i != cached.cend() && i->first == entry) {
+            total.add(i->second);
+        } else {
+            total.pending = true;
+            if (missing.size() < 16 && !missing.contains(path))
                 missing << path;
-                continue;
-            }
-            n = cached[path].second;
         }
-        if (n < 0)
-            unknown = true;
-        else
-            total += n;
+    };
+    if (showSelection && known && documents.registry.error.isEmpty()) {
+        // Count each active leaf once, even if several ancestors were selected.
+        for (auto i = lastRegistered.cbegin(); i != lastRegistered.cend(); ++i) {
+            if (!i->active || !i->scene)
+                continue;
+            const auto &path = i.key();
+            auto parent = parentPath(path);
+            if (selected.contains(path) || selected.contains(parent) ||
+                selected.contains(parentPath(parent)) || selected.contains(path.section('/', 0, 0)))
+                count(path, active);
+        }
+        selectedWords->setText(QString("%1 active words").arg(formatWordCount(active.words)) +
+                               active.label());
     }
-    selectedWords->setText(QString("%1 active words%2")
-                               .arg(total)
-                               .arg(!missing.empty() ? " · counting…"
-                                    : unknown        ? " · incomplete"
-                                                     : ""));
+    if (onManuscriptCount) {
+        const auto &entries = inventory.entries;
+        for (auto i = entries.lowerBound("manuscript/");
+             i != entries.end() && i.key().startsWith("manuscript/"); ++i)
+            if (i->type == Entry::File && i.key().endsWith(".txt"))
+                count(i.key(), manuscript);
+        onManuscriptCount(
+            QString(manuscript.words == 1 ? "Manuscript · %1 word" : "Manuscript · %1 words")
+                .arg(formatWordCount(manuscript.words)) +
+            manuscript.label());
+    }
     if (missing.empty() || counting)
         return;
     counting = true;
@@ -550,7 +564,7 @@ void Browser::updateSelectionCount() {
         updateSelectionCount();
     });
     task->setFuture(
-        QtConcurrent::run([root = files.path(), entries, registry, paths = missing.mid(0, 16)] {
+        QtConcurrent::run([root = files.path(), entries, registry, paths = missing] {
             ProjectFiles disk(root);
             QMap<QString, int> result;
             for (auto &path : paths) {

@@ -43,7 +43,7 @@ add_library(rustaaja_shell STATIC
     src/project/delivery.cpp src/project/delivery.h
     src/project/art.cpp src/project/art.h src/app/tools.cpp src/app/printview.h src/app/printview.cpp
     src/project/documents.h src/project/documents.cpp src/project/time.cpp
-    src/app/rawedit.h src/app/rawedit.cpp
+    src/app/rawedit.h src/app/rawedit.cpp src/app/wordcount.h
     src/app/semantic.cpp
     src/project/files.h src/project/files.cpp src/project/catalog.h src/project/catalog.cpp
     src/app/browser.h src/app/browser.cpp src/app/preview.h src/app/preview.cpp
