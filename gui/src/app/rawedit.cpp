@@ -1,4 +1,5 @@
 #include "app/rawedit.h"
+#include "spelling/live.h"
 #include <QAbstractTextDocumentLayout>
 #include <QContextMenuEvent>
 #include <QKeyEvent>
@@ -38,10 +39,12 @@ RawEdit::RawEdit() {
     setUndoRedoEnabled(false);
     setReadOnly(true);
     setAccessibleName("Raw source");
+    spelling = new LiveSpelling(*this);
     highlight = new Highlight(document(), light);
     document()->documentLayout()->registerHandler(QTextFormat::UserObject + 1, new Marker(this));
     connect(this, &QTextEdit::cursorPositionChanged, this, [this] {
         if (formatted && !replacing) {
+            spelling->cursorMoved();
             pending.clear();
             continuation.clear();
             store->separate();
@@ -101,6 +104,7 @@ void RawEdit::render(bool useFormatted) {
     pending.clear();
     continuation.clear();
     formatted = false;
+    spelling->reset();
     map = {};
     if (!b) {
         emit modeChanged({});
@@ -238,6 +242,10 @@ void RawEdit::zoomBy(int steps) {
         zoomIn(next - size);
         emit zoomChanged(next);
     }
+}
+void RawEdit::resizeEvent(QResizeEvent *event) {
+    QTextEdit::resizeEvent(event);
+    spelling->schedule();
 }
 void RawEdit::wheelEvent(QWheelEvent *event) {
     if (!(event->modifiers() & Qt::ControlModifier)) {

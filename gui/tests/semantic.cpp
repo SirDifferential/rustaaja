@@ -1,4 +1,5 @@
 #include "app/browser.h"
+#include "spelling/live.h"
 #include <QAccessible>
 #include <QClipboard>
 #include <QInputMethodEvent>
@@ -56,6 +57,152 @@ struct Fixture {
 class SemanticTest : public QObject {
     Q_OBJECT
   private slots:
+    void liveSpelling() {
+        const QByteArray text = "😀 can’t don't dog's books’ 123 3rd well-known "
+                                "diction[voice][emphasis]narr[/emphasis][/voice]y "
+                                "zzq\xcc\x81x-hello\n\n"
+                                "[image src=\"assets/images/x.png\" alt=\"zzqxx\" width=\"42.5%\" /]";
+        Fixture f(text);
+        auto &e = f.e;
+        QVERIFY(e.isFormatted());
+        e.resize(230, 540);
+        e.show();
+        const int count = f.b->count();
+        const auto revision = f.b->revision;
+        e.range(0, 2);
+        QTest::keyClick(&e, Qt::Key_Plus, Qt::ControlModifier);
+        QTRY_COMPARE(e.extraSelections().size(), 2);
+        auto marks = e.extraSelections();
+        QCOMPARE(marks.first().cursor.selectedText(), "dictionnarry");
+        QCOMPARE(marks.last().cursor.selectedText(), QString("zzq\xcc\x81x"));
+        QCOMPARE(marks.first().format.underlineStyle(), QTextCharFormat::WaveUnderline);
+        QCOMPARE(marks.first().format.underlineColor(), QColor("#ef4444"));
+        QCOMPARE(e.textCursor().selectedText(), QString("😀"));
+        auto nested = marks.first().cursor;
+        nested.setPosition(nested.selectionStart() + 8);
+        QCOMPARE(nested.charFormat().underlineStyle(), QTextCharFormat::SingleUnderline);
+        QVERIFY(nested.charFormat().background().style() != Qt::NoBrush);
+        QCOMPARE(f.b->bytes, text);
+        QCOMPARE(f.b->revision, revision);
+        QCOMPARE(f.b->count(), count);
+        QVERIFY(!f.b->dirty());
+        QVERIFY(f.b->undo.isEmpty());
+        QVERIFY(e.mode(false));
+        QVERIFY(e.extraSelections().isEmpty());
+        QTest::qWait(220);
+        QVERIFY(e.extraSelections().isEmpty());
+        QVERIFY(e.mode(true));
+        QTRY_COMPARE(e.extraSelections().size(), 2);
+        e.bind(nullptr, {}, true);
+        QVERIFY(e.extraSelections().isEmpty());
+    }
+
+    void spellingFileScope() {
+        Fixture f("zzqxx");
+        auto &e = f.e;
+        e.show();
+        QTRY_COMPARE(e.extraSelections().size(), 1);
+        for (const QString &name : {QString("other.txt"), QString("other.md")}) {
+            put(f.d.filePath(name), "zzqxx");
+            const bool manuscript = name.endsWith(".md");
+            f.docs.load(name, f.files.read(name, 8388608), manuscript);
+            e.bind(&f.docs, name, false);
+            QCOMPARE(e.isFormatted(), manuscript);
+            QVERIFY(e.extraSelections().isEmpty());
+            QTest::qWait(250);
+            QVERIFY(e.extraSelections().isEmpty());
+        }
+    }
+
+    void spellingWhileEditing() {
+        Fixture f("");
+        auto &e = f.e;
+        e.show();
+        QTest::keyClicks(&e, "zzqxx");
+        QTest::qWait(300);
+        QVERIFY(e.extraSelections().isEmpty());
+        e.range(0, 0);
+        QTRY_COMPARE(e.extraSelections().size(), 1);
+        e.range(2, 2);
+        QInputMethodEvent preedit("a", {});
+        QApplication::sendEvent(&e, &preedit);
+        QTest::qWait(220);
+        QVERIFY(e.extraSelections().isEmpty());
+        QInputMethodEvent cancel;
+        QApplication::sendEvent(&e, &cancel);
+        QTRY_COMPARE(e.extraSelections().size(), 1);
+        e.range(5, 5);
+        QTest::keyClicks(&e, "x");
+        QVERIFY(e.extraSelections().isEmpty());
+        QTest::keyClicks(&e, " ");
+        QTRY_COMPARE(e.extraSelections().size(), 1);
+        QMimeData data;
+        data.setText("zzqxx");
+        QVERIFY(e.pasteData(data));
+        QTRY_COMPARE(e.extraSelections().size(), 2);
+        e.history(false);
+        QTRY_COMPARE(e.extraSelections().size(), 1);
+        e.history(true);
+        QTRY_COMPARE(e.extraSelections().size(), 2);
+        QCOMPARE(f.b->bytes, "zzqxxx zzqxx");
+        e.selectAll();
+        QVERIFY(e.toggle("voice"));
+        QTRY_COMPARE(e.extraSelections().size(), 2);
+        QCOMPARE(f.b->bytes, "[voice]zzqxxx zzqxx[/voice]");
+    }
+
+    void spellingScroll() {
+        Fixture f("zzqxx\n" + QByteArray("word\n").repeated(120) + "zzqqyy");
+        auto &e = f.e;
+        e.resize(350, 240);
+        e.show();
+        QTRY_COMPARE(e.extraSelections().size(), 1);
+        QCOMPARE(e.extraSelections().first().cursor.selectedText(), "zzqxx");
+        e.verticalScrollBar()->setValue(e.verticalScrollBar()->maximum());
+        QTRY_VERIFY(!e.extraSelections().isEmpty() &&
+                    e.extraSelections().first().cursor.selectedText() == "zzqqyy");
+    }
+
+    void spellingWithoutWrapping() {
+        Fixture f("zzqxx " + QByteArray("word ").repeated(800) + "zzqqyy");
+        auto &e = f.e;
+        e.setLineWrapMode(QTextEdit::NoWrap);
+        e.resize(350, 240);
+        e.show();
+        QTRY_COMPARE(e.extraSelections().size(), 1);
+        QCOMPARE(e.extraSelections().first().cursor.selectedText(), "zzqxx");
+        e.horizontalScrollBar()->setValue(e.horizontalScrollBar()->maximum());
+        QTRY_VERIFY(!e.extraSelections().isEmpty() &&
+                    e.extraSelections().first().cursor.selectedText() == "zzqqyy");
+    }
+
+    void spellingStaleReply() {
+        // Hold the worker pool until the editor has switched documents.
+        auto pool = &LiveSpelling::pool();
+        const int maximum = pool->maxThreadCount();
+        pool->setMaxThreadCount(1);
+        QSemaphore started, release;
+        pool->start([&] {
+            started.release();
+            release.tryAcquire(1, 3000);
+        });
+        started.acquire();
+        Fixture f("zzqxx");
+        auto &e = f.e;
+        e.show();
+        QTest::qWait(250);
+        QTest::keyClicks(&e, "a");
+        put(f.d.filePath(other), "correct zzqqyy");
+        f.docs.load(other, f.files.read(other, 8388608), true);
+        e.bind(&f.docs, other, false);
+        QTest::qWait(200);
+        release.release();
+        pool->setMaxThreadCount(maximum);
+        QCOMPARE(f.b->bytes, "azzqxx");
+        QTRY_COMPARE(e.extraSelections().size(), 1);
+        QCOMPARE(e.extraSelections().first().cursor.selectedText(), "zzqqyy");
+    }
+
     void scrollableDocumentMargins() {
         const auto text = QByteArray("Text\n\n").repeated(60) + "End";
         Fixture f(text);

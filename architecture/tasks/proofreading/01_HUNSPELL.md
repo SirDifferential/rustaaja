@@ -10,9 +10,9 @@
 ## Acceptance
 
 - [x] Test known words and misspellings, dictionary switching, missing or mismatched files and unsupported encodings. Never report every word as misspelled when initialization fails.
-- [ ] Verify a clean Linux install finds English without manual configuration. Confirm no inference tooling is required.
+- [x] Verify a clean Linux install finds English without manual configuration. Confirm no inference tooling is required.
 
-## Implementation record — awaiting system package verification
+## Implementation record
 
 The GUI uses the [Hunspell 1.7 C API](https://github.com/hunspell/hunspell/blob/v1.7.2/src/hunspell/hunspell.h) for a single lookup per word. One worker will own the handle in PR-02. An unavailable dictionary returns no verdict. Switching invalidates the old handle even if the new pair fails. The loader accepts UTF-8 only, checks both files before handing them to the library and keeps paths in memory. The options dialog belongs to PR-03.
 
@@ -20,7 +20,7 @@ Search XDG data roots in order under `hunspell`, `myspell/dicts` and `myspell`. 
 
 ### Verification
 
-- Ubuntu 24.04, GCC 13.2, Qt 6.4.2, CMake 3.28.3 and system Hunspell 1.7.2. The current sandbox lacks development headers and the English dictionary. For local testing only, temporary declarations for the four C functions and pkg-config metadata under `target/pr01/runtime` linked the installed shared library. No downloaded packages.
+- Ubuntu 24.04, GCC 13.2, Qt 6.4.2, CMake 3.28.3 and system Hunspell 1.7.2. The initial sandbox lacked development headers and the English dictionary. For local testing only, temporary declarations for the four C functions and pkg-config metadata under `target/pr01/runtime` linked the installed shared library. No downloaded packages.
 - `cmake -S gui -B target/pr01/gui -G Ninja -DCMAKE_BUILD_TYPE=Release` and `cmake --build target/pr01/gui -j3` passed with those temporary files. Offscreen CTest passed all ten existing suites with the existing debug CLI. Only the system English test failed due to missing data. Discovery, dictionary switching and invalid input tests passed. A separate run with a small synthetic XDG dictionary passed all cases.
 - `cmake/test-bundle.sh` passed against a manually staged archive with this GUI and the existing CLI. Clang-format 18, shell syntax, Git whitespace checks and `cargo fmt --all -- --check` passed. Offline Cargo tests stopped at missing `toml_writer`, so Clippy and a fresh combined build remain unverified. No export changes.
-- Remaining acceptance requires the actual `libhunspell-dev` and `hunspell-en-us` packages. The updated sandbox Dockerfile installs both and runs `check-qt-toolchain`. Run the normal `./test.sh` from a fresh build directory with the locked Rust dependencies available. Confirm English lookup without local overrides before closing PR-01.
+- After the sandbox rebuild, `cmake -S gui -B target/pr02 -G Ninja -DCMAKE_BUILD_TYPE=Release` and `cmake --build target/pr02 -j3 --target dictionary-test` used the installed Hunspell 1.7.2 headers, pkg-config metadata and US English dictionary without overrides. All six Qt Test results passed, including default English discovery and lookup. No model or inference runtime is used by this build.

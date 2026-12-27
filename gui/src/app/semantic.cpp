@@ -1,4 +1,5 @@
 #include "app/rawedit.h"
+#include "spelling/live.h"
 #include <QAbstractTextDocumentLayout>
 #include <QApplication>
 #include <QClipboard>
@@ -210,6 +211,7 @@ void RawEdit::showProjection(int anchor, int pos) {
     };
     select(safe(anchor), safe(pos));
     verticalScrollBar()->setValue(y);
+    spelling->reset();
 }
 int RawEdit::lineCount() const {
     return formatted ? buffer()->bytes.count('\n') + 1 : document()->blockCount();
@@ -275,7 +277,10 @@ bool RawEdit::replace(QString value, bool typing) {
     Projection insert;
     if (!insert.parse(bytes, buf->registry))
         return refuse(insert.error);
-    return edit(insert, bytes, typing);
+    const bool applied = edit(insert, bytes, typing);
+    if (applied && typing)
+        spelling->typed();
+    return applied;
 }
 
 bool RawEdit::edit(const Projection &insert, const QByteArray &bytes, bool typing) {
@@ -760,6 +765,7 @@ void RawEdit::inputMethodEvent(QInputMethodEvent *e) {
         QInputMethodEvent preedit(e->preeditString(), e->attributes());
         QTextEdit::inputMethodEvent(&preedit);
     }
+    spelling->composition(!e->preeditString().isEmpty());
     e->accept();
 }
 

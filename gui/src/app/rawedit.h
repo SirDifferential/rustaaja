@@ -13,12 +13,14 @@ class Marker final : public QObject, public QTextObjectInterface {
     void drawObject(QPainter *, const QRectF &, QTextDocument *, int, const QTextFormat &) override;
 };
 
+class LiveSpelling;
 class RawEdit : public QTextEdit {
     Q_OBJECT
     Documents *store = nullptr;
     QString path;
     bool replacing = false, typing = false;
     QSyntaxHighlighter *highlight;
+    LiveSpelling *spelling;
     Projection map;
     quint64 generation = 0;
     bool formatted = false, preferFormatted = true;
@@ -45,6 +47,7 @@ class RawEdit : public QTextEdit {
     int wheelDelta = 0;
     void zoomBy(int steps);
     void paintEvent(QPaintEvent *event) override;
+    void resizeEvent(QResizeEvent *event) override;
     void wheelEvent(QWheelEvent *event) override;
     void keyPressEvent(QKeyEvent *event) override;
     void mousePressEvent(QMouseEvent *event) override;

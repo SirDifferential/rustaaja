@@ -47,6 +47,7 @@ add_library(rustaaja_client STATIC
 target_include_directories(rustaaja_client PUBLIC src)
 target_link_libraries(rustaaja_client PUBLIC Qt6::Core)
 add_library(rustaaja_shell STATIC
+    src/spelling/live.h src/spelling/live.cpp
     src/spelling/dictionary.h src/spelling/dictionary.cpp
     src/project/structure.h src/project/structure.cpp src/project/manifest.h src/project/manifest.cpp src/project/plan.h src/project/plan.cpp
     src/project/projection.cpp src/project/projection.h

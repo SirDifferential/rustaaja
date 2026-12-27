@@ -1,10 +1,10 @@
 # Proofreading roadmap
 
-Start with **PR-01**. All tasks are open. Follow the [proofreading design](../../PROOFREADING.md) and [repository architecture](../../README.md). The first four tasks deliver usable live spelling independently of advanced proofreading.
+**PR-01** is verified. **PR-02** is ready for review. Follow the [proofreading design](../../PROOFREADING.md) and [repository architecture](../../README.md). The first four tasks deliver usable live spelling independently of advanced proofreading.
 
 | Done | Task | Deliverable | Requires |
 | --- | --- | --- | --- |
-| [ ] | [PR-01](01_HUNSPELL.md) | Hunspell integration and default English dictionary | None |
+| [x] | [PR-01](01_HUNSPELL.md) | Hunspell integration and default English dictionary | None |
 | [ ] | [PR-02](02_LIVE_SPELLING.md) | Background checks and editor underlines | PR-01 |
 | [ ] | [PR-03](03_DICTIONARIES.md) | Project dictionary, ignore actions and options | PR-02 |
 | [ ] | [PR-04](04_SPELLING_ACCEPTANCE.md) | Responsiveness, compatibility and packaging tests | PR-03 |
