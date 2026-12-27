@@ -31,6 +31,8 @@ Formatted copy: text/plain decoded visible prose and custom local MIME applicati
 
 ## Navigation
 
+Use Qt block text indentation of one tab stop in the formatted projection only. Give each logical line its own first-line indent, including dialogue and empty lines. Wrapped continuations return to the margin. The innermost enclosing block determines indentation, default off. Otherwise use the innermost inline style at the first character, default on. Reevaluate the leading style on edits at paragraph start. Store only non-default choices in the project's `.rustaaja-gui/colors.toml` as a boolean `indent` alongside opacity. This setting never changes prose, cursor offsets or export formatting.
+
 Wrap to available viewport width, scroll. Visual line is screen wrap, true line = actual source newline (visible prose line, hidden block/directive delimiter not an extra cursor destination). Up/down preserve preferred visual x, PageUp/Down, Home/End visual start/end; Ctrl+Left/Right word-wise, Ctrl+Shift+Left/Right select words, Ctrl+Delete deletes next word, Ctrl+Up/Down move true-line boundaries even if semantic paragraph spans single newline; Ctrl+Shift+Up/Down select similarly. Enter exactly one newline, editing always active (no Vim). Shift-selection native. Test resize wraps without source changes, long line, blank lines, preserved verse and Unicode. Go to line source line number; raw mode exact, formatted jump to nearest visible interval if hidden. Scrollbar native; editor justification preference only layout, never export/source. IME composition, dead keys, accessibility, high DPI tested.
 
 ## Performance

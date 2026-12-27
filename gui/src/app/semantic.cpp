@@ -173,6 +173,23 @@ bool RawEdit::revealMode(bool useFormatted) {
     setFocus();
     return formatted == useFormatted;
 }
+void RawEdit::indentParagraph(const QTextBlock &block) {
+    const auto start = block.position();
+    bool indent = true;
+    if (start < map.cells.size()) {
+        const auto &first = map.cells[start];
+        if (!first.blocks.isEmpty())
+            indent = colors.value(first.blocks.last()).indent.value_or(false);
+        else if (!first.tags.isEmpty())
+            indent = colors.value(first.tags.last()).indent.value_or(true);
+    }
+    auto format = block.blockFormat();
+    const auto distance = indent ? tabStopDistance() : 0;
+    if (format.textIndent() != distance) {
+        format.setTextIndent(distance);
+        QTextCursor(block).setBlockFormat(format);
+    }
+}
 void RawEdit::showProjection(int anchor, int pos) {
     QScopedValueRollback guard(replacing, true);
     int y = verticalScrollBar()->value();
@@ -181,7 +198,8 @@ void RawEdit::showProjection(int anchor, int pos) {
     QTextCursor all(document());
     all.select(QTextCursor::Document);
     all.setCharFormat(QTextCharFormat());
-    all.setBlockFormat(QTextBlockFormat());
+    for (auto block = document()->begin(); block.isValid(); block = block.next())
+        indentParagraph(block);
     decorate(0, map.text.size());
     document()->setLayoutEnabled(true);
     auto safe = [&](int at) {
@@ -313,6 +331,8 @@ bool RawEdit::edit(const Projection &insert, const QByteArray &bytes, bool typin
         QScopedValueRollback guard(replacing, true);
         auto c = textCursor();
         c.insertText(insert.text, cellFormat(extra.first(), colors, page));
+        if (a == c.block().position())
+            indentParagraph(c.block());
         setTextCursor(c);
         ensureCursorVisible();
         emit edited();

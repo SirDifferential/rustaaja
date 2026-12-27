@@ -158,6 +158,10 @@ void Window::manageStyles() {
             color.setText(selected.name());
         }
     });
+    QCheckBox indent("Indent in editor");
+    indent.setObjectName("editorIndent");
+    indent.setToolTip(
+        "Indent the first visual line. Block styles take precedence over inline styles.");
     QCheckBox definitions("Add empty definitions to missing export profiles");
     QDialogButtonBox buttons(QDialogButtonBox::Save | QDialogButtonBox::Cancel);
     QPushButton remove("Delete style");
@@ -171,6 +175,7 @@ void Window::manageStyles() {
     form.addRow("Tag name", &name);
     form.addRow("Kind", &kind);
     form.addRow("Whitespace", &space);
+    form.addRow(&indent);
     form.addRow("Editor highlight", colorRow);
     form.addRow("Opacity", opacityRow);
     form.addRow("Preview", &sample);
@@ -181,6 +186,7 @@ void Window::manageStyles() {
     form.addRow(&buttons);
     connect(&kind, &QComboBox::currentIndexChanged, &d, [&](int i) {
         space.setEnabled(i);
+        indent.setChecked(!i);
         if (!i)
             space.setCurrentIndex(0);
     });
@@ -193,6 +199,7 @@ void Window::manageStyles() {
         automatic = !current.color.isValid();
         color.setText(automatic ? defaultColor().name() : current.color.name());
         opacity.setValue(current.opacity);
+        indent.setChecked(current.indent);
         remove.setEnabled(choice.currentIndex() != 0);
         definitions.setChecked(choice.currentIndex() == 0);
         refs.hide();
@@ -207,8 +214,8 @@ void Window::manageStyles() {
         auto old = choice.currentIndex() ? choice.currentText() : QString{};
         Style style;
         if (!deleting) {
-            style = {name.text(), bool(kind.currentIndex()), bool(space.currentIndex()),
-                     QColor(color.text()), opacity.value()};
+            style = {name.text(),          bool(kind.currentIndex()), bool(space.currentIndex()),
+                     QColor(color.text()), opacity.value(),           indent.isChecked()};
             if (style.name.isEmpty())
                 return info->setText("Enter a tag name.");
             if (!color.text().isEmpty() &&
@@ -237,9 +244,9 @@ void Window::manageStyles() {
         }
         if (plan.changes.empty())
             return info->setText("No changes.");
-        const bool highlightOnly = plan.changes.size() == 1 && plan.changes.contains(palettePath) &&
-                                   plan.history.isEmpty();
-        if ((!highlightOnly && !confirmStyle(&d, plan)) || browser->locked)
+        const bool editorOnly = plan.changes.size() == 1 && plan.changes.contains(palettePath) &&
+                                plan.history.isEmpty();
+        if ((!editorOnly && !confirmStyle(&d, plan)) || browser->locked)
             return;
         auto editor = browser->preview->source;
         editor->remember();

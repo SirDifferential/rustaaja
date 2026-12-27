@@ -27,6 +27,7 @@ class RawEdit : public QTextEdit {
     QColor page = Qt::black;
     QString pending, continuation;
     Buffer *buffer() const { return store ? store->find(path) : nullptr; }
+    void indentParagraph(const QTextBlock &block);
     void decorate(int from, int to);
     void showProjection(int anchor, int cursor);
     void select(int from, int to);

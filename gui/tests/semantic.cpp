@@ -435,6 +435,52 @@ class SemanticTest : public QObject {
         }
         QFAIL("No scene statistics");
     }
+    void visualParagraphIndents() {
+        QWidget window;
+        const QByteArray original = QByteArray("word ").repeated(40) +
+                                    "\n“Text”\n\n[verse]\n[voice]One[/voice]\nTwo\n[/verse]\n"
+                                    "[voice]First[/voice]\nLast";
+        Fixture f(original);
+        auto &e = f.e;
+        e.setParent(&window);
+        e.resize(280, 550);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        auto first = e.document()->begin();
+        const auto tab = e.tabStopDistance();
+        QVERIFY(first.layout()->lineCount() > 1);
+        QCOMPARE(first.layout()->lineAt(0).x() - first.layout()->lineAt(1).x(), tab);
+        auto indent = [&](int n) {
+            return e.document()->findBlockByNumber(n).blockFormat().textIndent();
+        };
+        QCOMPARE(indent(1), tab);
+        QCOMPARE(indent(2), tab);
+        QCOMPARE(indent(3), 0);
+        QCOMPARE(indent(4), 0);
+        QCOMPARE(indent(5), tab);
+        QCOMPARE(indent(6), tab);
+        e.colors["verse"].indent = true;
+        e.colors["voice"].indent = false;
+        QVERIFY(e.mode(true));
+        QCOMPARE(indent(3), tab);
+        QCOMPARE(indent(4), tab);
+        QCOMPARE(indent(5), 0);
+        QCOMPARE(indent(6), tab);
+        QVERIFY(e.mode(false));
+        QCOMPARE(indent(0), 0);
+        QCOMPARE(e.toPlainText().toUtf8(), original);
+        QVERIFY(e.mode(true));
+        QCOMPARE(f.b->bytes, original);
+        QVERIFY(!f.b->dirty());
+        const int start = e.document()->findBlockByNumber(5).position();
+        e.range(start, start);
+        QTest::keyClicks(&e, "X");
+        QCOMPARE(indent(5), tab);
+        QVERIFY(!f.b->bytes.contains('\t'));
+        e.history(false);
+        QCOMPARE(indent(5), 0);
+        QCOMPARE(f.b->bytes, original);
+    }
     void highlightHeight() {
         QWidget window; // Keep the editor narrow even under a maximising compositor.
         Fixture f("[emphasis]A     B[/emphasis]\n\n[verse]\n"

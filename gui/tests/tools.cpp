@@ -3,6 +3,7 @@
 #include "app/window.h"
 #include "project/art.h"
 #include "project/styles.h"
+#include <QCheckBox>
 #include <QColorDialog>
 #include <QComboBox>
 #include <QDialogButtonBox>
@@ -392,6 +393,9 @@ class ToolTest : public QObject {
             d->findChild<QComboBox *>("existingStyle")->setCurrentText("speech");
             QCOMPARE(d->findChild<QLineEdit *>("editorColor")->text(), renamed.color.name());
             QCOMPARE(d->findChild<QSpinBox *>("highlightOpacity")->value(), 50);
+            auto indent = d->findChild<QCheckBox *>("editorIndent");
+            QVERIFY(indent && indent->isChecked());
+            indent->click();
             d->findChild<QLineEdit *>("editorColor")->setText("#336699");
             d->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Save)->click();
             QCOMPARE(d->result(), int(QDialog::Accepted));
@@ -399,6 +403,22 @@ class ToolTest : public QObject {
         manage->trigger();
         QString error;
         QCOMPARE(editorColors(f.files, error)["speech"].color, QColor("#336699"));
+        QCOMPARE(e->document()->find("Word").blockFormat().textIndent(), 0);
+        QTimer::singleShot(0, &w, [] {
+            auto d = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+            QVERIFY(d);
+            auto choice = d->findChild<QComboBox *>("existingStyle");
+            auto indent = d->findChild<QCheckBox *>("editorIndent");
+            choice->setCurrentText("speech");
+            QVERIFY(!indent->isChecked());
+            choice->setCurrentText("poem");
+            QVERIFY(!indent->isChecked());
+            indent->click();
+            d->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Save)->click();
+            QCOMPARE(d->result(), int(QDialog::Accepted));
+        });
+        manage->trigger();
+        QCOMPARE(editorColors(f.files, error)["poem"].indent, std::optional<bool>(true));
         e->moveCursor(QTextCursor::Start);
         QTimer::singleShot(0, &w, [] {
             auto d = QApplication::activeModalWidget();

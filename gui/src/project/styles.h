@@ -6,6 +6,7 @@ struct EditorHighlight {
     static constexpr int defaultOpacity = 70;
     QColor color;
     int opacity = defaultOpacity;
+    std::optional<bool> indent;
     bool operator==(const EditorHighlight &) const = default;
     QColor base(const QString &tag, bool light) const;
     QColor background(const QString &tag, QColor page) const;
@@ -15,6 +16,7 @@ struct Style {
     bool block = false, lines = false;
     QColor color;
     int opacity = EditorHighlight::defaultOpacity;
+    bool indent = !block;
 };
 struct Reference {
     QString path;
