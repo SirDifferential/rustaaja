@@ -1,5 +1,5 @@
 #pragma once
-#include "project/documents.h"
+#include "project/styles.h"
 #include <QTextEdit>
 #include <QTextObjectInterface>
 class QSyntaxHighlighter;
@@ -24,6 +24,7 @@ class RawEdit : public QTextEdit {
     bool formatted = false, preferFormatted = true;
     QString temporaryModePath;
     bool light = false;
+    QColor page = Qt::black;
     QString pending, continuation;
     Buffer *buffer() const { return store ? store->find(path) : nullptr; }
     void decorate(int from, int to);
@@ -56,11 +57,11 @@ class RawEdit : public QTextEdit {
   public:
     RawEdit();
     void setDisplayText(const QString &text);
-    void setLight(bool enabled);
+    void setPageColor(QColor color);
     void remember();
     bool isProse() const { return buffer() && buffer()->manuscript; }
     Registry registry() const { return buffer() ? buffer()->registry : Registry{}; }
-    QMap<QString, QColor> colors;
+    QMap<QString, EditorHighlight> colors;
     void pageBreak();
     bool insertDirective(QByteArray bytes);
     void directiveProperties();

@@ -32,3 +32,9 @@ QSettings or maintained typed settings; global local recent projects list (dedup
 ## Theme
 
 Green on black (default) and Amber on black retain their original palettes. Light uses warm off-white surfaces and dark text. Dark uses a black editor and near-black panels. The scheme is stored in local preferences. If no scheme is stored, the previous amber preference still applies. Native OS dialogs and decorations may reflect the desktop theme. Sitka Text selected if installed; no bundle/licensing assumption; if missing explicit configured fallback OS serif/monospace as appropriate, notify once and allow selection. Fonts/sizes in GUI preferences only, no impact export. Palette/QSS for surrounding widgets + typed theme for editor colours, tag overlays, selection, diagnostics (red error, yellow warning, green success, neutral stale, future red wavy spellchecking). Default colors in examples/gui/theme.toml illustrative, customizable. Qt scalable icons, native high-DPI support, contrast test. No Scrivener theme needed. Future spelling dictionary/language/local custom words and next active manuscript misspelling navigation only after release; do not implement now.
+
+## Style highlights
+
+The project-local `.rustaaja-gui/colors.toml` maps each tag to a hex colour string at the default 70% opacity, or a table with integer `opacity` (0–100) and optional `color` (`#RRGGBB`). Omitting the colour keeps theme adaptation when only the opacity changes. Missing tags use the theme colour and default opacity. The style dialog shows the resolved colour even when no override exists.
+
+Composite the highlight against the editor page once for both the paragraph fill and character background. This keeps the colour consistent where the two overlap. The swatch shows the base colour and the preview shows the blended result. Export profiles and manuscript text are independent of these settings.

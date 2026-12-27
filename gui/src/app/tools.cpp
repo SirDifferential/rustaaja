@@ -4,16 +4,19 @@
 #include "project/art.h"
 #include "project/styles.h"
 #include <QCheckBox>
+#include <QColorDialog>
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QFileDialog>
 #include <QFormLayout>
+#include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMenu>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QSlider>
 #include <QSpinBox>
 namespace rustaaja {
 namespace {
@@ -78,7 +81,8 @@ void Window::manageStyles() {
     QString error;
     auto registry = styles(files, docs, error);
     const auto originalRegistry = files.read("markup.toml", 8388608);
-    const auto originalPalette = files.read(".rustaaja-gui/colors.toml", 8388608);
+    const QString palettePath = ".rustaaja-gui/colors.toml";
+    const auto originalPalette = files.read(palettePath, 8388608);
     if (!error.isEmpty())
         return notice(error);
     QDialog d(this);
@@ -91,7 +95,69 @@ void Window::manageStyles() {
     kind.addItems({"Inline", "Block"});
     space.addItems({"Collapse", "Preserve lines"});
     QLineEdit name, color;
-    color.setPlaceholderText("Automatic or #RRGGBB");
+    const auto theme = settings.theme();
+    const bool light = settings.scheme == Scheme::Light;
+    QPushButton pick("Choose…"), reset("Default");
+    pick.setObjectName("chooseColor");
+    pick.setIconSize(QSize(32, 18));
+    reset.setToolTip("Use the theme colour and default opacity");
+    QSlider slider(Qt::Horizontal);
+    QSpinBox opacity;
+    opacity.setObjectName("highlightOpacity");
+    opacity.setSuffix("%");
+    slider.setRange(0, 100);
+    opacity.setRange(0, 100);
+    connect(&slider, &QSlider::valueChanged, &opacity, &QSpinBox::setValue);
+    connect(&opacity, &QSpinBox::valueChanged, &slider, &QSlider::setValue);
+    auto colorRow = new QHBoxLayout;
+    colorRow->addWidget(&pick);
+    colorRow->addWidget(&color);
+    colorRow->addWidget(&reset);
+    auto opacityRow = new QHBoxLayout;
+    opacityRow->addWidget(&slider);
+    opacityRow->addWidget(&opacity);
+    QLabel sample("Sample text");
+    sample.setAlignment(Qt::AlignCenter);
+    sample.setMargin(6);
+    bool automatic = true;
+    auto defaultColor = [&] { return EditorHighlight{}.base(name.text(), light); };
+    auto updateSample = [&] {
+        QColor selected(color.text());
+        if (!selected.isValid())
+            selected = defaultColor();
+        QPixmap swatch(pick.iconSize());
+        swatch.fill(selected);
+        pick.setIcon(QIcon(swatch));
+        auto background =
+            EditorHighlight{selected, opacity.value()}.background(name.text(), theme.page);
+        auto ink = theme.ink;
+        if ((qGray(background.rgb()) < 128) == light)
+            ink = light ? QColor("#faf7ef") : QColor("#252c30");
+        sample.setStyleSheet(
+            QString("background:%1; color:%2;").arg(background.name(), ink.name()));
+    };
+    connect(&color, &QLineEdit::textChanged, &d, updateSample);
+    connect(&opacity, &QSpinBox::valueChanged, &d, updateSample);
+    connect(&color, &QLineEdit::textEdited, &d, [&] { automatic = false; });
+    connect(&name, &QLineEdit::textChanged, &d, [&] {
+        if (automatic)
+            color.setText(defaultColor().name());
+    });
+    connect(&reset, &QPushButton::clicked, &d, [&] {
+        automatic = true;
+        color.setText(defaultColor().name());
+        opacity.setValue(EditorHighlight::defaultOpacity);
+    });
+    connect(&pick, &QPushButton::clicked, &d, [&] {
+        QColor initial(color.text());
+        auto selected =
+            QColorDialog::getColor(initial.isValid() ? initial : defaultColor(), &d,
+                                   "Editor highlight", QColorDialog::DontUseNativeDialog);
+        if (selected.isValid()) {
+            automatic = false;
+            color.setText(selected.name());
+        }
+    });
     QCheckBox definitions("Add empty definitions to missing export profiles");
     QDialogButtonBox buttons(QDialogButtonBox::Save | QDialogButtonBox::Cancel);
     QPushButton remove("Delete style");
@@ -105,7 +171,9 @@ void Window::manageStyles() {
     form.addRow("Tag name", &name);
     form.addRow("Kind", &kind);
     form.addRow("Whitespace", &space);
-    form.addRow("Editor highlight", &color);
+    form.addRow("Editor highlight", colorRow);
+    form.addRow("Opacity", opacityRow);
+    form.addRow("Preview", &sample);
     form.addRow(&definitions);
     form.addRow(info);
     form.addRow(&refs);
@@ -122,7 +190,9 @@ void Window::manageStyles() {
         kind.setCurrentIndex(current.block);
         space.setEnabled(current.block);
         space.setCurrentIndex(current.lines);
-        color.setText(current.color.isValid() ? current.color.name() : QString{});
+        automatic = !current.color.isValid();
+        color.setText(automatic ? defaultColor().name() : current.color.name());
+        opacity.setValue(current.opacity);
         remove.setEnabled(choice.currentIndex() != 0);
         definitions.setChecked(choice.currentIndex() == 0);
         refs.hide();
@@ -138,15 +208,17 @@ void Window::manageStyles() {
         Style style;
         if (!deleting) {
             style = {name.text(), bool(kind.currentIndex()), bool(space.currentIndex()),
-                     QColor(color.text())};
+                     QColor(color.text()), opacity.value()};
             if (style.name.isEmpty())
                 return info->setText("Enter a tag name.");
             if (!color.text().isEmpty() &&
                 (!style.color.isValid() || style.color.name() != color.text().toLower()))
-                return info->setText("Enter a colour like #224466 or leave it blank.");
+                return info->setText("Choose a colour or enter a value like #224466.");
+            if (automatic && style.color == defaultColor())
+                style.color = {};
         }
         if (originalRegistry != files.read("markup.toml", 8388608) ||
-            originalPalette != files.read(".rustaaja-gui/colors.toml", 8388608))
+            originalPalette != files.read(palettePath, 8388608))
             return info->setText("Styles changed on disk. Reopen this dialog.");
         StylePlan plan;
         plan.prepare(files, docs, old, style, definitions.isChecked());
@@ -165,7 +237,9 @@ void Window::manageStyles() {
         }
         if (plan.changes.empty())
             return info->setText("No changes.");
-        if (!confirmStyle(&d, plan) || browser->locked)
+        const bool highlightOnly = plan.changes.size() == 1 && plan.changes.contains(palettePath) &&
+                                   plan.history.isEmpty();
+        if ((!highlightOnly && !confirmStyle(&d, plan)) || browser->locked)
             return;
         auto editor = browser->preview->source;
         editor->remember();

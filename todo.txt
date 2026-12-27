@@ -1,12 +1,3 @@
-
-Add opacity setting for text editor formatting colors so they aren't as strong as current values. Try reducing opacity on the formatting background box colors by 30%. These can be in "project" -> "manage styles" page.
-
-On the manage styles page, also display the current color in "editor hilight". If no color is set, actually set a default color in that box.
-
-For the color selector, use a minimal color picker tool which allows using either sliders, color wheel, color triangle, or whatever is simple to implement add. Typing color codes is too awkward.
-
-
-
 Add visual indents to the text editor. This can be a single tab at the beginning of every paragraph. This needs to work so that if a paragraph (and thus single line) spans several "visual" lines, only the first "line" is indented. This indent must be visual only - raw plaintext data continues to be without indents. No need to have configuration options for the size of visual indents.
 
 The logic makes no separation between lines of any kind. Every paragraph, long, short, or dialogue, is always indented the same way. The exception is block formatted text such as verse. Each style has a checkbox for "indent in editor" which controls whether indent is added.

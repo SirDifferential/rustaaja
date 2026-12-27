@@ -19,14 +19,27 @@ QByteArray format(const toml::table &table) {
     stream << toml::toml_formatter(table);
     return QByteArray::fromStdString(stream.str()) + "\n";
 }
-QMap<QString, QColor> colors(const QByteArray &bytes) {
-    QMap<QString, QColor> out;
+QMap<QString, EditorHighlight> colors(const QByteArray &bytes) {
+    QMap<QString, EditorHighlight> out;
     auto table = parse(bytes, palettePath);
     for (auto &[key, node] : table) {
-        auto color = QString::fromStdString(node.value_or(std::string{}));
-        if (!QRegularExpression("^#[0-9A-Fa-f]{6}$").match(color).hasMatch())
-            throw QString("Invalid editor colour in ") + palettePath;
-        out.insert(QString::fromStdString(std::string(key.str())), QColor(color));
+        EditorHighlight highlight;
+        auto value = &node;
+        if (auto options = node.as_table()) {
+            auto opacity = (*options)["opacity"].as_integer();
+            value = options->get("color");
+            if (!opacity || opacity->get() < 0 || opacity->get() > 100 ||
+                options->size() != (value ? 2u : 1u))
+                throw QString("Invalid editor highlight in ") + palettePath;
+            highlight.opacity = int(opacity->get());
+        }
+        if (value) {
+            auto color = QString::fromStdString(value->value_or(std::string{}));
+            if (!QRegularExpression("^#[0-9A-Fa-f]{6}$").match(color).hasMatch())
+                throw QString("Invalid editor colour in ") + palettePath;
+            highlight.color = QColor(color);
+        }
+        out.insert(QString::fromStdString(std::string(key.str())), highlight);
     }
     return out;
 }
@@ -109,7 +122,7 @@ QByteArray rewrite(const QString &path, QByteArray bytes, const std::string &gro
     return result;
 }
 } // namespace
-QMap<QString, QColor> editorColors(const ProjectFiles &files, QString &error) {
+QMap<QString, EditorHighlight> editorColors(const ProjectFiles &files, QString &error) {
     auto src = files.read(palettePath, limit);
     error = src.error;
     try {
@@ -135,7 +148,7 @@ QMap<QString, Style> styles(const ProjectFiles &files, Documents &docs, QString 
         result.insert(name, {name, registry.blocks.contains(name),
                              t["tags"][name.toStdString()]["whitespace"].value_or(std::string{}) ==
                                  "preserve-lines",
-                             palette.value(name)});
+                             palette.value(name).color, palette.value(name).opacity});
     return result;
 }
 void StylePlan::prepare(const ProjectFiles &files, Documents &docs, QString old, const Style &style,
@@ -305,12 +318,24 @@ void StylePlan::prepare(const ProjectFiles &files, Documents &docs, QString old,
         auto palette = colors(local);
         auto previous = palette;
         palette.remove(old);
-        if (!removing && style.color.isValid())
-            palette.insert(name, style.color.name());
+        if (style.opacity < 0 || style.opacity > 100)
+            throw QString("Highlight opacity must be between 0 and 100 percent.");
+        if (!removing &&
+            (style.color.isValid() || style.opacity != EditorHighlight::defaultOpacity))
+            palette.insert(name, {style.color, style.opacity});
         if (previous != palette) {
             toml::table out;
-            for (auto it = palette.cbegin(); it != palette.cend(); ++it)
-                out.insert(it.key().toStdString(), it->name().toStdString());
+            for (auto it = palette.cbegin(); it != palette.cend(); ++it) {
+                const auto key = it.key().toStdString();
+                if (it->opacity == EditorHighlight::defaultOpacity && it->color.isValid()) {
+                    out.insert(key, it->color.name().toStdString());
+                } else {
+                    toml::table options{{"opacity", it->opacity}};
+                    if (it->color.isValid())
+                        options.insert("color", it->color.name().toStdString());
+                    out.insert(key, std::move(options));
+                }
+            }
             changes.insert(palettePath, format(out));
         }
         if (renaming || kindChanged)

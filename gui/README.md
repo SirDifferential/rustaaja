@@ -90,7 +90,7 @@ See the [GUI-05 report](../architecture/archive/gui/implementation/05-editing.md
 
 ## Styles, images and print preview
 
-Use **Project → Manage styles** to create a tag or edit its name, kind and editor highlight. Choose **Block** for whole paragraphs. **Preserve lines** keeps single line breaks in a block such as verse. Leave the highlight blank for an automatic colour or enter a background colour such as `#253044`. Colours are local to the project in `.rustaaja-gui/colors.toml`.
+Use **Project → Manage styles** to create a tag or edit its name, kind and editor highlight. Choose **Block** for whole paragraphs. **Preserve lines** keeps single line breaks in a block such as verse. **Editor highlight** shows the current colour, including the theme default. Click **Choose…** to pick a colour visually or enter a hex value such as `#253044`. Adjust **Opacity** from 0% to 100% and check the preview. The default is 70%. **Default** restores the theme colour and default opacity. Save to apply the change. These settings live in `.rustaaja-gui/colors.toml` and affect only this project's editor.
 
 For new tags the wizard offers to add an empty style to each export profile. Empty definitions inherit the surrounding typography. If you skip this, define the style before exporting text that uses it. Edit [export typography](../architecture/cli/STYLE_SYSTEM.md) in the profile TOML.
 

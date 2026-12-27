@@ -39,7 +39,9 @@ void RawEdit::select(int from, int to) {
     c.setPosition(to, QTextCursor::KeepAnchor);
     setTextCursor(c);
 }
-static QColor shade(const QString &tag, bool light) {
+QColor EditorHighlight::base(const QString &tag, bool light) const {
+    if (color.isValid())
+        return color;
     if (light) {
         if (tag == "epigraph")
             return QColor("#dce6f3");
@@ -58,6 +60,16 @@ static QColor shade(const QString &tag, bool light) {
         return QColor("#624127");
     static const QList<QColor> colors = {"#174639", "#493250", "#23465b", "#53442b", "#284333"};
     return colors[qHash(tag, 0) % colors.size()];
+}
+// Composite once against the page so overlapping paragraph and character
+// backgrounds never apply the same opacity twice.
+QColor EditorHighlight::background(const QString &tag, QColor page) const {
+    const auto ink = base(tag, page.lightness() >= 128);
+    auto blend = [this](int foreground, int background) {
+        return (foreground * opacity + background * (100 - opacity) + 50) / 100;
+    };
+    return QColor(blend(ink.red(), page.red()), blend(ink.green(), page.green()),
+                  blend(ink.blue(), page.blue()));
 }
 // Trim the highlight, leaving Qt's line metrics and glyphs untouched.
 static constexpr qreal highlightHeight = 0.90;
@@ -90,17 +102,19 @@ void RawEdit::paintEvent(QPaintEvent *event) {
                 continue;
             const auto last = lines->lineAt(lines->lineCount() - 1);
             rect.setBottom(rect.top() + last.y() + last.height() * highlightHeight);
-            painter.fillRect(rect, shade(map.cells[i].blocks.last(), light));
+            const auto &tag = map.cells[i].blocks.last();
+            painter.fillRect(rect, colors.value(tag).background(tag, page));
         }
     }
     QTextEdit::paintEvent(event);
 }
-static QTextCharFormat cellFormat(const Cell &cell, const QMap<QString, QColor> &colors,
-                                  bool light) {
+static QTextCharFormat cellFormat(const Cell &cell, const QMap<QString, EditorHighlight> &colors,
+                                  QColor page) {
+    const bool light = page.lightness() >= 128;
     QTextCharFormat f;
     auto stack = cell.blocks + cell.tags;
     if (!stack.isEmpty()) {
-        const auto background = colors.value(stack.last(), shade(stack.last(), light));
+        const auto background = colors.value(stack.last()).background(stack.last(), page);
         f.setBackground(highlightBrush(background));
         if (colors.contains(stack.last())) {
             const bool darkColor = qGray(background.rgb()) < 128;
@@ -111,7 +125,7 @@ static QTextCharFormat cellFormat(const Cell &cell, const QMap<QString, QColor> 
         if (stack.size() > 1) {
             f.setUnderlineStyle(QTextCharFormat::SingleUnderline);
             const auto &outer = stack[stack.size() - 2];
-            auto underline = colors.value(outer, shade(outer, light));
+            auto underline = colors.value(outer).base(outer, light);
             f.setUnderlineColor(light ? underline.darker(180) : underline.lighter(260));
         }
     }
@@ -132,7 +146,7 @@ void RawEdit::decorate(int from, int to) {
         if (!a.tags.isEmpty() || !a.blocks.isEmpty() || !a.marker.isEmpty()) {
             c.setPosition(i);
             c.setPosition(j, QTextCursor::KeepAnchor);
-            c.setCharFormat(cellFormat(a, colors, light));
+            c.setCharFormat(cellFormat(a, colors, page));
         }
         i = j;
     }
@@ -298,7 +312,7 @@ bool RawEdit::edit(const Projection &insert, const QByteArray &bytes, bool typin
             map.cells.insert(a + j, extra[j]);
         QScopedValueRollback guard(replacing, true);
         auto c = textCursor();
-        c.insertText(insert.text, cellFormat(extra.first(), colors, light));
+        c.insertText(insert.text, cellFormat(extra.first(), colors, page));
         setTextCursor(c);
         ensureCursorVisible();
         emit edited();

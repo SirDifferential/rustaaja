@@ -75,10 +75,11 @@ void RawEdit::remember() {
     }
     store->separate();
 }
-void RawEdit::setLight(bool enabled) {
-    if (light == enabled)
+void RawEdit::setPageColor(QColor color) {
+    if (page == color)
         return;
-    light = enabled;
+    page = color;
+    light = page.lightness() >= 128;
     if (formatted) {
         const auto cursor = textCursor();
         showProjection(cursor.anchor(), cursor.position());

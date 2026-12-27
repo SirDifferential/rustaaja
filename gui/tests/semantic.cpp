@@ -436,14 +436,20 @@ class SemanticTest : public QObject {
         QFAIL("No scene statistics");
     }
     void highlightHeight() {
+        QWidget window; // Keep the editor narrow even under a maximising compositor.
         Fixture f("[emphasis]A     B[/emphasis]\n\n[verse]\n"
                   "A long verse that wraps several times inside a narrow window and reaches the "
                   "end.\n[/verse]");
         auto &e = f.e;
+        e.colors["verse"] = {QColor("#003366"), 50};
+        e.colors["emphasis"] = {QColor("#003366"), 50};
+        e.setPageColor(Qt::white);
         e.setStyleSheet("QTextEdit { background:#ffffff; }");
+        e.setParent(&window);
         e.resize(230, 550);
-        e.show();
-        QVERIFY(QTest::qWaitForWindowExposed(&e));
+        window.resize(e.size());
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
         for (int size : {14, 19}) {
             e.setFont(QFont("DejaVu Serif", size));
             auto pixmap = e.viewport()->grab();
@@ -453,7 +459,7 @@ class SemanticTest : public QObject {
                 auto pixel = [&](int y) {
                     return pixels.pixelColor(qRound(x * scale), qRound(y * scale));
                 };
-                QVERIFY(pixel(line.top() + 1) != QColor(Qt::white));
+                QCOMPARE(pixel(line.top() + 1), QColor("#8099b3"));
                 QVERIFY(pixel(line.top() + int(line.height() * 0.8)) != QColor(Qt::white));
                 QCOMPARE(pixel(line.bottom()), QColor(Qt::white));
             };

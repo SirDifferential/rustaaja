@@ -3,12 +3,14 @@
 #include "app/window.h"
 #include "project/art.h"
 #include "project/styles.h"
+#include <QColorDialog>
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMenu>
 #include <QPushButton>
+#include <QSlider>
 #include <QSpinBox>
 #include <QTextBlock>
 #include <QToolBar>
@@ -99,7 +101,37 @@ class ToolTest : public QObject {
         QCOMPARE(p.commit(f.files, docs), QString());
         auto palette = editorColors(f.files, error);
         QVERIFY(!palette.contains("speech"));
-        QCOMPARE(palette["loud"], renamed.color);
+        QCOMPARE(palette["loud"].color, renamed.color);
+    }
+    void highlightOpacity() {
+        Fixture f;
+        Documents docs(f.files);
+        const QString path = ".rustaaja-gui/colors.toml";
+        put(f.d.filePath(path), "voice = '#643214'");
+        QString error;
+        auto colors = editorColors(f.files, error);
+        QVERIFY(error.isEmpty());
+        QCOMPARE(colors["voice"].opacity, 70);
+        QCOMPARE(colors["voice"].background("voice", Qt::black), QColor("#46230e"));
+        StylePlan p;
+        p.prepare(f.files, docs, "poem", {"poem", true, true, {}, 0}, false);
+        QCOMPARE(p.error, QString());
+        QCOMPARE(p.changes.keys(), QStringList{path});
+        QCOMPARE(p.commit(f.files, docs), QString());
+        colors = editorColors(f.files, error);
+        QVERIFY(error.isEmpty());
+        QVERIFY(!colors["poem"].color.isValid());
+        QCOMPARE(colors["poem"].background("poem", Qt::white), QColor(Qt::white));
+        QCOMPARE(colors["voice"].opacity, 70);
+        p.prepare(f.files, docs, "voice", {"voice", false, false, renamed.color, 100}, false);
+        QCOMPARE(p.changes.keys(), QStringList{path});
+        QCOMPARE(p.commit(f.files, docs), QString());
+        colors = editorColors(f.files, error);
+        QCOMPARE(colors["voice"].background("voice", Qt::black), renamed.color);
+        QCOMPARE(colors["poem"].opacity, 0);
+        put(f.d.filePath(path), "[voice]\nopacity = 101");
+        editorColors(f.files, error);
+        QVERIFY(!error.isEmpty());
     }
     void definitions() {
         Fixture f;
@@ -324,7 +356,22 @@ class ToolTest : public QObject {
             QVERIFY(d);
             d->findChild<QComboBox *>("existingStyle")->setCurrentText("voice");
             d->findChild<QLineEdit *>("tagName")->setText("speech");
-            d->findChild<QLineEdit *>("editorColor")->setText("#254577");
+            auto color = d->findChild<QLineEdit *>("editorColor");
+            QCOMPARE(color->text(), EditorHighlight{}.base("speech", false).name());
+            auto opacity = d->findChild<QSpinBox *>("highlightOpacity");
+            QCOMPARE(opacity->value(), 70);
+            auto pick = d->findChild<QPushButton *>("chooseColor");
+            QVERIFY(pick && !pick->icon().isNull());
+            QTimer::singleShot(0, &w, [] {
+                auto picker = qobject_cast<QColorDialog *>(QApplication::activeModalWidget());
+                QVERIFY(picker);
+                picker->setCurrentColor(renamed.color);
+                picker->accept();
+            });
+            pick->click();
+            QCOMPARE(color->text(), renamed.color.name());
+            d->findChild<QSlider *>()->setValue(50);
+            QCOMPARE(opacity->value(), 50);
             QTimer::singleShot(0, &w, [] {
                 auto box = QApplication::activeModalWidget();
                 QVERIFY(box);
@@ -338,7 +385,20 @@ class ToolTest : public QObject {
         QVERIFY(e->toPlainText().contains("[speech]Word"));
         QVERIFY(e->mode(true));
         auto word = e->document()->find("Word");
-        QCOMPARE(word.charFormat().background().color(), renamed.color);
+        QCOMPARE(word.charFormat().background().color(), QColor("#13233c"));
+        QTimer::singleShot(0, &w, [] {
+            auto d = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+            QVERIFY(d);
+            d->findChild<QComboBox *>("existingStyle")->setCurrentText("speech");
+            QCOMPARE(d->findChild<QLineEdit *>("editorColor")->text(), renamed.color.name());
+            QCOMPARE(d->findChild<QSpinBox *>("highlightOpacity")->value(), 50);
+            d->findChild<QLineEdit *>("editorColor")->setText("#336699");
+            d->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Save)->click();
+            QCOMPARE(d->result(), int(QDialog::Accepted));
+        });
+        manage->trigger();
+        QString error;
+        QCOMPARE(editorColors(f.files, error)["speech"].color, QColor("#336699"));
         e->moveCursor(QTextCursor::Start);
         QTimer::singleShot(0, &w, [] {
             auto d = QApplication::activeModalWidget();

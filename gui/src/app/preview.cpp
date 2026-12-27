@@ -172,7 +172,7 @@ void Preview::addPrintPreview(QAction *action) {
 void Preview::updateSize(qint64 bytes) { sizeLabel->setText(sizeText(bytes)); }
 void Preview::apply(const Settings &s) {
     auto theme = s.theme();
-    source->setLight(s.scheme == Scheme::Light);
+    source->setPageColor(theme.page);
     auto font = s.font();
     font.setPointSize(s.size + s.zoomSteps);
     source->setFont(font);

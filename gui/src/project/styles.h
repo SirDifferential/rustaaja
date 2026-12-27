@@ -2,10 +2,19 @@
 #include "project/documents.h"
 #include <QColor>
 namespace rustaaja {
+struct EditorHighlight {
+    static constexpr int defaultOpacity = 70;
+    QColor color;
+    int opacity = defaultOpacity;
+    bool operator==(const EditorHighlight &) const = default;
+    QColor base(const QString &tag, bool light) const;
+    QColor background(const QString &tag, QColor page) const;
+};
 struct Style {
     QString name;
     bool block = false, lines = false;
     QColor color;
+    int opacity = EditorHighlight::defaultOpacity;
 };
 struct Reference {
     QString path;
@@ -25,5 +34,5 @@ struct StylePlan {
     QString commit(const ProjectFiles &files, Documents &docs) const;
 };
 QMap<QString, Style> styles(const ProjectFiles &files, Documents &docs, QString &error);
-QMap<QString, QColor> editorColors(const ProjectFiles &files, QString &error);
+QMap<QString, EditorHighlight> editorColors(const ProjectFiles &files, QString &error);
 } // namespace rustaaja
