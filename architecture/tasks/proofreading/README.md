@@ -12,10 +12,13 @@
 | [ ] | [PR-06](06_PROOFREAD_CLI.md) | Explicit CLI checks, overnight supervision and reports | PR-05 |
 | [ ] | [PR-07](07_REPORT_UI.md) | Optional GUI report and end-to-end acceptance | PR-06 |
 
+## Current priority
+
+- [ ] [PR-08 — Deterministic proofreading in the Rust CLI](08_DETERMINISTIC_CHECKS.md) was implemented ahead of the remaining PR-06 work at the author’s request. Awaiting acceptance. Use the results to decide which checks still need model context.
+
 ## After llama.cpp
 
 - [ ] [Local crash reports and unsaved edit recovery](../CRASH_RECOVERY.md) follows acceptance of PR-07 and applies to both build configurations.
-- [ ] [PR-08 — Deterministic proofreading in the Rust CLI](08_DETERMINISTIC_CHECKS.md) makes rule-based checks available without a model and tests source matching across both builds.
 
 ## Delivery rules
 

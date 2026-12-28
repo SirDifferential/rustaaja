@@ -1,8 +1,36 @@
 # Local proofreading on Linux
 
-This optional CLI command looks for possible errors in **saved text**. It makes no edits, gives no rewrites and has no effect on validation or exports. The GUI spelling checker works independently. Model results can include false alarms and miss errors. Review the original text at each reported location.
+Both modes inspect **saved text**. They make no edits and have no effect on validation or exports. The GUI spelling checker works independently.
 
-## Run one chapter
+## Deterministic checks
+
+Every build supports these commands. Run them in a book directory or put `--project PATH` before `proofread`.
+
+```sh
+rustaaja-cli proofread --deterministic
+rustaaja-cli proofread --deterministic --chapter manuscript/part-one/chapter-08
+rustaaja-cli --project /path/to/project proofread --deterministic --json
+```
+
+The check uses no model, GPU, worker, settings file or run directory. It supports the same scene selectors as the model checks below. Model options cannot be combined with `--deterministic`.
+
+| Rule | What it flags |
+| --- | --- |
+| `repeated-article` | Adjacent repetitions of *a*, *an* or *the*, ignoring case |
+| `repeated-word` | Other words repeated across whitespace. Grammatical repeats like *had had*, emphasis and possible stutters are for review. Punctuation and hyphens interrupt a repeat. |
+| `possessive-style` | Always flag an extra *s* after the apostrophe in capitalized names ending in *s*. Both *Aurochs’* and *Aurochs'* follow the house style. |
+| `repeated-punctuation` | Repeated commas, semicolons or colons, or exactly two periods. Ellipses, repeated exclamation marks and question marks are allowed. |
+| `quotation-balance` | Unpaired English single or double quotes within each scene. The scanner recognizes nested quotes, common apostrophes and dialogue continued by repeating the opener at the next paragraph. |
+
+`likely` marks probable mechanical errors. `review` means the intended wording or punctuation depends on context. Capitalization alone cannot establish that a word is a name. The possessive check compares written endings and cannot infer missing apostrophes. Quotation boundaries, especially single quotes near possessives, can be ambiguous.
+
+Use `--json` for one version 1 object on stdout. It reports `mode`, `status`, the fixed `possessive_style` (`apostrophe-only`), counts for `checked`, `total` and `findings`, and a `scenes` array. Each scene includes its path, registration flag, revision, error and ordered findings. Findings include the rule, confidence, visible quote, one-based line and Unicode column, and zero-based UTF-8 byte offsets with an exclusive end. The source range may cross inline tags. No report is saved automatically.
+
+A complete scan exits 0 even with findings. Invalid usage or setup exits 2. Unreadable, malformed or changed scenes produce a partial report and exit 3. Check coverage before interpreting an empty report.
+
+## Optional model checks
+
+Model results can include false alarms and miss errors. Review the original text at each reported location.
 
 From the repository root, build the CLI with the optional feature. Provide a trusted local llama.cpp `llama-server` executable, a GGUF model and `/usr/bin/curl` with Unix socket support. Rustaaja uses the server's embedded chat template, tokenizer and grammar support. The tested llama.cpp revision is `7b923e6`. No running server or Ollama installation is needed.
 
@@ -24,11 +52,11 @@ For a combined GUI and CLI package, use `./build.sh -DRUSTAAJA_LOCAL_PROOFREADIN
 - Without a selector, scan all regular `.txt` files under `manuscript/`, including disabled scenes and unregistered drafts. Registered scenes come first in book order. Symlinks are never followed.
 - Use `--active-only` for enabled registered scenes. Add `--backmatter` or `--dedication` to include those sources.
 - Repeat `--scene manuscript/part-one/chapter-08/scene-01.txt` to select individual files or repeat `--chapter manuscript/part-one/chapter-08` for chapters. Paths are relative to the book root. Use one selector kind per invocation. Back matter and dedication still require their inclusion flags.
-- The default sweep covers [18 checks](../architecture/PROOFREADING.md#check-catalogue) in six groups. Use `--pass missing-be` to focus on one check. List IDs with `proofread --capabilities`. The possessive style prompt assumes an apostrophe alone after names ending in *s*. Treat this convention as a review preference.
+- The default model sweep covers [18 checks](../architecture/PROOFREADING.md#check-catalogue) in six groups. Use `--pass missing-be` to focus on one check. List IDs with `proofread --capabilities`. The possessive style prompt assumes an apostrophe alone after names ending in *s*. Treat this convention as a review preference.
 
-Screening uses balanced windows of roughly 500 words. The CLI rereads each scene for every group, hides formatting tags and skips image directives. A fresh request reviews each flagged paragraph with nearby context. It can return **one** short quote per paragraph or clear the flag. A quote must occur exactly once inside the target paragraph. If the quote fails this check, the verifier gets one more attempt without neighboring text. Oversized screening windows are split. A flagged paragraph that cannot fit verification or still lacks unique evidence remains unresolved.
+Screening uses balanced windows of roughly 500 words. The CLI rereads each scene for every group, hides formatting tags and skips image directives. A fresh request reviews each flagged paragraph with nearby context. It can return **one** short quote per paragraph or clear the flag. A quote must match exactly once within the flagged sentences of the target paragraph. Quotes from unflagged sentences or across sentence boundaries are rejected. If the quote fails this check, the verifier gets one more attempt without neighboring text. Oversized screening windows are split. A flagged paragraph that cannot fit verification or still lacks unique evidence remains unresolved.
 
-## Save settings on this machine
+## Save model settings on this machine
 
 Use `$XDG_CONFIG_HOME/rustaaja/proofreading.toml` (normally `~/.config/rustaaja/proofreading.toml`). Use absolute paths outside the book. Command-line options override the corresponding settings. With only one model configured, the same loaded model handles screening and verification with fresh contexts.
 
@@ -47,7 +75,7 @@ verifier_model = "/absolute/path/to/models/gemma-4-31B-it-Q4_K_M.gguf"
 verifier_gpu_layers = 16
 ```
 
-## Inspect or resume a run
+## Inspect or resume a model run
 
 The CLI prints a run ID and a report path to stderr before starting the worker. Use `--json` for a single JSON report on stdout. The separate compiler NDJSON protocol does not carry proofreading results.
 
@@ -59,7 +87,7 @@ rustaaja-cli proofread --status RUN_ID --json
 rustaaja-cli proofread --active-only --resume RUN_ID
 ```
 
-Replace `RUN_ID` with the printed ID. To resume, repeat the original selection, check and model options. The CLI checkpoints after each screening window and verified or unresolved paragraph. It retries one failed worker request in a fresh process per invocation. An interrupted request may be repeated. A changed selection, source revision, markup configuration or model installation requires a fresh run. The status command reads the last checkpoint without running inference.
+Replace `RUN_ID` with the printed ID. To resume, repeat the original selection, check and model options. The CLI checkpoints after each screening window and verified or unresolved paragraph. It retries one failed worker request in a fresh process per invocation. An interrupted request may be repeated. A changed selection, source revision, markup configuration or model installation requires a fresh run. Earlier checkpoints without sentence IDs cannot resume under the stricter evidence check. The status command reads the last checkpoint without running inference.
 
 A completed sweep exits 0 even with findings. A worker failure before screening exits 1. Invalid arguments or setup errors exit 2. A partial run exits 3. Inspect the report for remaining work. An empty list of quotes in a partial run says nothing about unexamined text. A successful status lookup only means the report was readable.
 

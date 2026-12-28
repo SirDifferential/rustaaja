@@ -184,7 +184,17 @@ Compile all three formats of the "I Shouldn't Have Robbed a God" which is includ
 
 This should write `paperback.pdf`, `epub.epub` and `odt.odt` under `examples/wanderers-journal-2/build/`.
 
-For the optional [local proofreading CLI](docs/proofreading.md), build with `./build.sh -DRUSTAAJA_LOCAL_PROOFREADING=ON`. Only an explicit `rustaaja-cli proofread` run needs a local llama.cpp server executable, curl and a GGUF model.
+For doing a fast proofread pass, do:
+
+```
+rustaaja-cli --project examples/wanderers-journal-2 proofread --deterministic
+```
+
+There's also an experimental local LLM mode which can be built with:
+
+```
+./build.sh -DRUSTAAJA_LOCAL_PROOFREADING=ON`
+```
 
 ### Windows
 

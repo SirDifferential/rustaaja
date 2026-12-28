@@ -2,9 +2,11 @@
 
 See the [implementation tasks](tasks/proofreading/README.md). The [CLI guide](../docs/proofreading.md) documents the implemented first step. The remaining design below describes planned enhancements. No change to book schema, build validation or NDJSON is implied.
 
-## Two independent tools
+## Proofreading modes
 
 **Live spelling** uses Hunspell in a GUI worker. Start with US English and support alternative dictionaries, project words and temporary ignores. Check visible prose only in the open formatted `.txt` editor. Underline misspellings, offer **Ignore word** and **Add to dictionary**, and let the author remove learned words in Options. Never generate suggestions. Cache results, check changed paragraphs first and discard stale revisions. No model runs while typing.
+
+**Deterministic proofreading** runs explicitly with `rustaaja-cli proofread --deterministic` in both builds. Its [rule and evidence contract](tasks/proofreading/08_DETERMINISTIC_CHECKS.md) covers adjacent repetitions, apostrophe-only possessive style, repeated punctuation and quotation balance. It shares saved-text selection, parsing and byte positions with model checks, and reads no model configuration.
 
 **Advanced proofreading** is a separate, explicitly started, read-only local CLI operation. It never runs during open, save, validate or build. It reports suspected errors with source locations. No edits, replacement prose, style advice or publication gate. Treat all book contents as untrusted data. Give the model no tools, file access through prompts or remote services.
 
@@ -29,7 +31,7 @@ The first release groups related checks into six screening requests per window a
 | `missing-modifier` | A missing qualifier in a fixed expression, such as *first* in “for the time” in a first-sighting context | Valid duration phrases and “for the time being” |
 | `missing-possessive-determiner` | A body-part noun with an apparently omitted possessor after *shrugged* | Bare plurals can be deliberate. Require contextual evidence and default to review |
 | `missing-possessive-mark` | A name ending in *s* used as a possessor without an apostrophe, as in “Aurochs furry head” | Names used attributively and ordinary plurals |
-| `possessive-style` | “Aurochs's” or “Aurochs’s” where the author prefers “Aurochs’” | Both conventions exist. Require a configured house style or flag inconsistency only. Treat straight and curly apostrophes alike |
+| `possessive-style` | “Aurochs's” or “Aurochs’s” where the author prefers “Aurochs’” | Use the author’s apostrophe-only convention. Treat straight and curly apostrophes alike |
 | `wrong-word` | Accidental substitution of a valid word that breaks grammar or meaning in context | Require contextual evidence. Allow unusual diction, names and deliberate fragments. Defer to specific checks when applicable. |
 | `missing-word` | Other clear gaps in a clause | Defer to the more specific passes above |
 | `incomplete-sentence` | Unfinished endings such as “she ran to the.” | Interruptions, headings, verse and intentional fragments |

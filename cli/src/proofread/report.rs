@@ -1,4 +1,8 @@
-use super::{Document, Project, Result, Worker, source::Input};
+use super::{
+    Project, Result,
+    server::Worker,
+    source::{Document, Input},
+};
 use serde::{Deserialize, Serialize};
 use std::os::fd::AsRawFd;
 use std::{
@@ -17,6 +21,7 @@ pub struct Scene {
     pub windows: usize,
     pub screened: usize,
     pub groups_done: usize,
+    pub targets: BTreeMap<usize, BTreeSet<usize>>,
     pub candidates: BTreeMap<usize, BTreeSet<usize>>,
     pub verified: BTreeSet<usize>,
     pub unresolved: BTreeSet<usize>,
@@ -59,9 +64,10 @@ impl Scene {
         self.error = Some(error);
         self.findings.clear();
     }
-    pub fn record(&mut self, doc: &Document, paragraph: usize, quote: String) {
+    pub fn record(&mut self, doc: &Document, paragraph: usize, range: std::ops::Range<usize>) {
         let (line, column, start_byte, end_byte) =
-            doc.paragraphs[paragraph].locate(&doc.raw, &quote).unwrap();
+            doc.paragraphs[paragraph].location(doc, range.clone());
+        let quote = doc.paragraphs[paragraph].text[range].to_owned();
         self.findings.push(Finding {
             line,
             column,
@@ -170,7 +176,12 @@ impl<'a> Report<'a> {
                 }
                 let doc = scene.read(project)?;
                 let windows = doc.windows().len();
-                if prior.candidates.keys().any(|&i| i >= doc.paragraphs.len())
+                if prior.targets.keys().ne(prior.candidates.keys())
+                    || prior.targets.iter().any(|(&i, ids)| {
+                        i >= doc.paragraphs.len()
+                            || ids.is_empty()
+                            || *ids.last().unwrap() >= doc.paragraphs[i].sentences().count()
+                    })
                     || prior.screened > report.groups.len() * windows
                     || prior.screened < prior.groups_done * windows
                     || prior.screened > (prior.groups_done + 1) * windows
@@ -281,7 +292,7 @@ fn fingerprint(
         .map_err(|e| e.to_string())?;
     let markup = project.root.text("markup.toml").map_err(|e| e.message)?;
     crate::stage::digest(&(
-        "screen-v1",
+        "sentence-targets-v1",
         book,
         markup,
         scenes,

@@ -23,8 +23,10 @@ pub struct Cli {
 
 #[derive(Subcommand)]
 pub enum Command {
-    /// Screen saved text with a local GGUF model and verify flagged paragraphs.
-    #[cfg(feature = "local-proofreading")]
+    /// Check saved manuscript text for possible errors without editing it.
+    #[command(
+        after_help = "To check another project, run rustaaja-cli --project /path/to/project proofread --deterministic"
+    )]
     Proofread(Box<novel::proofread::Options>),
     /// Create a new project.
     Init { directory: PathBuf },

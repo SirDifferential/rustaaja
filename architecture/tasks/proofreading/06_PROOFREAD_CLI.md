@@ -48,7 +48,7 @@ Use deterministic scans for adjacent repeats and potential name variants. Resolv
 
 ## PR-06c — Overnight scheduling and verification
 
-- [x] Implement explicit overnight mode with preflight controls, a throughput estimate, deadline and reserved verification time. Interleave scenes and prioritize mandatory coverage before repeats.
+- [ ] Implement explicit overnight mode with preflight controls, a throughput estimate, deadline and reserved verification time. Interleave scenes and prioritize mandatory coverage before repeats.
 - [ ] Run scout, independent second reader and verifier sequentially with one resident model and fresh request contexts. Keep the first reader’s findings hidden from the second. Include apparently clean passages in repeat sampling.
 - [ ] Bound retries, subdivisions and optional sweeps. Track new verified findings per repeat and stop low-yield repetition. Run periodic independent clean and known-error controls.
 - [ ] Merge duplicates by revision, scene, location and underlying issue. Keep distinct occurrences and independent defects. Require exact evidence and separate uncertain verdicts. Test duplicate reports across chunks, categories and readers.

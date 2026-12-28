@@ -152,36 +152,42 @@ fn rejects_absent_anchors_and_limits_response_size() {
 }
 
 #[test]
-fn repeated_sweep_counts_only_new_occurrences() {
+fn mixed_evidence_and_repeated_sweeps() {
     use crate::{Answer, Coverage, Score};
-    let mark = |occurrence| Anchor {
-        quote: "word".into(),
+    let mark = |word: &str, occurrence| Anchor {
+        quote: word.into(),
         occurrence,
     };
     let mut data = case();
-    data.text = "word word word".into();
-    data.expected = vec![mark(1), mark(3)];
+    data.text = "α β β γ".into();
+    data.expected = vec![mark("α", 1), mark("γ", 1)];
     let mut seen = Coverage::default();
     let mut first = Score::default();
     first
         .record(
             &data,
             Answer {
-                findings: vec![mark(1), mark(1), mark(2)],
+                findings: vec![mark("α", 9), mark("α", 1), mark("β", 2), mark("absent", 1)],
             },
             &mut seen,
         )
         .unwrap();
     assert_eq!(
-        (first.hits, first.missed, first.extra, first.duplicates),
-        (1, 1, 1, 1)
+        (
+            first.hits,
+            first.missed,
+            first.extra,
+            first.duplicates,
+            first.rejected
+        ),
+        (1, 1, 0, 1, 2)
     );
     let mut combined = Score::default();
     combined
         .record(
             &data,
             Answer {
-                findings: vec![mark(1), mark(3)],
+                findings: vec![mark("α", 1), mark("γ", 2)],
             },
             &mut seen,
         )
@@ -193,14 +199,14 @@ fn repeated_sweep_counts_only_new_occurrences() {
             combined.extra,
             combined.duplicates
         ),
-        (2, 0, 1, 2)
+        (2, 0, 0, 2)
     );
     assert!(
         combined
             .record(
                 &data,
                 Answer {
-                    findings: vec![mark(1); 8]
+                    findings: vec![mark("α", 1); 8]
                 },
                 &mut seen
             )

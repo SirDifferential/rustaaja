@@ -105,6 +105,7 @@ struct Score {
     extra: usize,
     missed: usize,
     duplicates: usize,
+    rejected: usize,
 }
 
 #[derive(Clone, Default)]
@@ -119,11 +120,21 @@ impl Score {
         if count >= 8 {
             return Err("Finding cap reached. Split the evaluation window");
         }
-        let found = anchors(&case.text, answer.findings)?;
+        let mut found = BTreeSet::new();
+        let mut accepted = 0;
+        for mut anchor in answer.findings {
+            if novel::proofread::unique_quote(&case.text, &anchor.quote).is_some() {
+                anchor.occurrence = 1;
+                found.insert(anchor);
+                accepted += 1;
+            } else {
+                self.rejected += 1;
+            }
+        }
         let expected = anchors(&case.text, case.expected.clone())?;
         let before = seen.findings.len();
         seen.findings.extend(found);
-        seen.duplicates += count - (seen.findings.len() - before);
+        seen.duplicates += accepted - (seen.findings.len() - before);
         self.cases += 1;
         self.words += case.text.split_whitespace().count();
         self.duplicates += seen.duplicates;
@@ -172,7 +183,7 @@ fn evaluate(server: &mut server::Server, cases: &[Case], timeout: u32) -> Result
             println!(
                 "{}",
                 json!({"sweeps": if repeat {2} else {1}, "pass":pass, "cases":s.cases,
-                "tp":s.hits,"fp":s.extra,"fn":s.missed,"duplicates":s.duplicates,
+                "tp":s.hits,"fp":s.extra,"fn":s.missed,"duplicates":s.duplicates,"rejected":s.rejected,
                 "duplicate_rate":ratio(s.duplicates,s.hits+s.extra+s.duplicates),
                 "precision":ratio(s.hits,s.hits+s.extra),"recall":ratio(s.hits,s.hits+s.missed),
                 "fp_per_10k_words":ratio(s.extra * 10000,s.words)})

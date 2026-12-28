@@ -90,7 +90,6 @@ fn run() -> io::Result<Status> {
         }
         _ => {}
     }
-    #[cfg(feature = "local-proofreading")]
     if let Ok(Cli {
         command: Command::Proofread(options),
         project,
@@ -157,7 +156,6 @@ fn run() -> io::Result<Status> {
                 return sink.inspect(&cli.project, false, false, None, false, Some(detail));
             }
             Command::Build(b) => return sink.preflight(&cli.project, b),
-            #[cfg(feature = "local-proofreading")]
             Command::Proofread(_) => (
                 Status::Arguments,
                 "E0401",

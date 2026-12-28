@@ -139,6 +139,16 @@ fn full_partial_repeat_faults_and_cleanup() {
     assert_eq!(targets, ["epub", "odt", "pdf"]);
     let good = snapshot(&build);
     assert_eq!(good.len(), 4);
+    let validation = run(&t, &["validate", "--strict"], 0);
+    let check = Command::new(env!("CARGO_BIN_EXE_rustaaja-cli"))
+        .current_dir(&t.0)
+        .args(["proofread", "--deterministic", "--active-only"])
+        .output()
+        .unwrap();
+    assert!(check.status.success(), "{check:?}");
+    assert_eq!(snapshot(&build), good);
+    assert_eq!(snapshot(&t.0), before);
+    assert_eq!(run(&t, &["validate", "--strict"], 0), validation);
     run(&t, &full, 0);
     assert_eq!(snapshot(&build), good);
     let partial = run(&t, &["build", "all", "--chapters", "3", "--strict"], 0);
