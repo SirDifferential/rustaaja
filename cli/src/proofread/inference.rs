@@ -56,7 +56,7 @@ fn ids(answer: &str, units: &[Unit<'_>]) -> Result<BTreeSet<(usize, usize)>> {
     Ok(flags)
 }
 
-fn answer(reply: &Value, budget: u64) -> Result<String> {
+pub(super) fn answer(reply: &Value, budget: u64) -> Result<String> {
     let choice = &reply["choices"][0];
     let usage = &reply["usage"];
     if choice["finish_reason"] != "stop"
@@ -86,7 +86,7 @@ pub enum Verdict {
 }
 
 impl Server {
-    fn fits(&self, req: &Value) -> Result<bool> {
+    pub(super) fn fits(&self, req: &Value) -> Result<bool> {
         if req["messages"].to_string().len() > 12000 {
             return Ok(false);
         }
@@ -117,11 +117,28 @@ impl Server {
         group: &[&str],
         units: &[Unit<'_>],
     ) -> Result<BTreeSet<(usize, usize)>> {
+        self.read_window(group, units, false)
+    }
+
+    pub(super) fn read_window(
+        &mut self,
+        group: &[&str],
+        units: &[Unit<'_>],
+        second: bool,
+    ) -> Result<BTreeSet<(usize, usize)>> {
         if units.is_empty() {
             return Ok(BTreeSet::new());
         }
         if units.len() <= 128 {
-            let req = screening(group, units);
+            let mut req = screening(group, units);
+            if second {
+                req["seed"] = json!(43);
+                let system = &mut req["messages"][0]["content"];
+                *system = json!(system.as_str().unwrap().replace(
+                    "Check every clause in order.",
+                    "Inspect each clause in reverse order."
+                ));
+            }
             if self.fits(&req)? {
                 return ids(&answer(&self.complete(&req, 150)?, 384)?, units);
             }
@@ -144,11 +161,11 @@ impl Server {
                 .min_by_key(|i| i.abs_diff(mid))
                 .unwrap_or(mid);
             let (left, right) = text.split_at(cut);
-            return self.screen(group, &[(*i, left), (*i, right)]);
+            return self.read_window(group, &[(*i, left), (*i, right)], second);
         }
         let (left, right) = units.split_at(units.len() / 2);
-        let mut flags = self.screen(group, left)?;
-        flags.extend(self.screen(group, right)?);
+        let mut flags = self.read_window(group, left, second)?;
+        flags.extend(self.read_window(group, right, second)?);
         Ok(flags)
     }
 

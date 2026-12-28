@@ -1,7 +1,7 @@
 use super::{
     Options, Project, Result, Status, catalogue,
     config::{external, workers},
-    inference,
+    inference, overnight,
     report::{self, Report, Scene},
     server::{Server, Worker},
     source,
@@ -137,6 +137,7 @@ fn sweep(project: &Project, report: &mut Report, screen: &Worker, verify: &Worke
 }
 
 fn execute(path: &Path, opts: &Options) -> Result<Status> {
+    let started = std::time::Instant::now();
     let groups = match opts.pass.as_deref() {
         Some(id) => {
             catalogue::instruction(id)?;
@@ -150,12 +151,15 @@ fn execute(path: &Path, opts: &Options) -> Result<Status> {
         .anchor()
         .canonicalize()
         .map_err(|e| e.to_string())?;
-    let (screen, verify) = workers(opts, &book)?;
+    let (screen, verify, seconds) = workers(opts, &book)?;
     external(&report::root()?, &book)?;
     let files = source::select(&project, opts)?;
     let mut scenes = vec![];
     for file in files {
-        let scene = Scene::new(file, &project);
+        let mut scene = Scene::new(file, &project);
+        if opts.overnight {
+            overnight::plan(&mut scene, &project);
+        }
         eprintln!(
             "{}  {}",
             scene.path,
@@ -174,10 +178,15 @@ fn execute(path: &Path, opts: &Options) -> Result<Status> {
         &verify,
         &project,
         opts.resume.as_deref(),
+        opts.overnight.then(|| overnight::Night::new(opts, seconds)),
     )?;
     report.save()?;
     eprintln!("Run {}  {}", report.run_id, report.file.display());
-    let result = sweep(&project, &mut report, &screen, &verify);
+    let result = if opts.overnight {
+        overnight::run(&project, &mut report, &screen, &verify, started)
+    } else {
+        sweep(&project, &mut report, &screen, &verify)
+    };
     for scene in &mut report.scenes {
         if scene.error.is_none() {
             if let Err(error) = scene.read(&project) {
@@ -186,14 +195,22 @@ fn execute(path: &Path, opts: &Options) -> Result<Status> {
         }
     }
     report.error = result.err();
+    if opts.overnight {
+        overnight::summarize(&mut report);
+    }
+    let interrupted = opts.overnight && overnight::cancelled();
     let complete = report.error.is_none()
         && report.scenes.iter().all(|s| {
             s.error.is_none()
                 && s.groups_done == report.groups.len()
                 && s.verified.len() == s.candidates.len()
         });
-    let failed = report.error.is_some() && report.scenes.iter().all(|s| s.screened == 0);
-    report.status = if complete {
+    let failed = report.error.is_some()
+        && report.error.as_deref() != Some("Overnight time budget exhausted")
+        && report.scenes.iter().all(|s| s.screened == 0);
+    report.status = if interrupted {
+        "interrupted"
+    } else if complete {
         "complete"
     } else if failed {
         "failed"
@@ -202,7 +219,9 @@ fn execute(path: &Path, opts: &Options) -> Result<Status> {
     };
     report.save()?;
     report.print(opts.json);
-    Ok(if complete {
+    Ok(if interrupted {
+        Status::Interrupted
+    } else if complete {
         Status::Success
     } else if failed {
         Status::Validation
@@ -215,7 +234,7 @@ pub fn run(path: &Path, opts: &Options) -> Status {
     if opts.capabilities {
         println!(
             "{}",
-            serde_json::json!({"version":1,"groups":catalogue::GROUPS,"report_version":1,"resume":true,"overnight":false})
+            serde_json::json!({"version":1,"groups":catalogue::GROUPS,"report_version":1,"resume":true,"overnight":true})
         );
         return Status::Success;
     }

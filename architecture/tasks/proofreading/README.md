@@ -1,6 +1,6 @@
 # Proofreading roadmap
 
-**PR-01–04** are complete. **PR-05** has a working developer probe, [two CPU trials](05_LOCAL_INFERENCE.md#second-cpu-trial-with-five-larger-models) an [RTX 3070 trial](05_LOCAL_INFERENCE.md#rtx-3070-trial) and [optimization experiments A–G](05_OPTIMIZATION.md). The [first CLI implementation](../../../docs/proofreading.md) uses the [chapter 8 configuration](05_CHAPTER_08.md). Broader labelled evaluation, overnight supervision and GUI integration remain open. Follow the [proofreading design](../../PROOFREADING.md) and [repository architecture](../../README.md). The first four tasks deliver usable live spelling independently of advanced proofreading.
+**PR-01–04** are complete. **PR-05** has a working developer probe, [two CPU trials](05_LOCAL_INFERENCE.md#second-cpu-trial-with-five-larger-models) an [RTX 3070 trial](05_LOCAL_INFERENCE.md#rtx-3070-trial) and [optimization experiments A–G](05_OPTIMIZATION.md). The [first CLI implementation](../../../docs/proofreading.md) uses the [chapter 8 configuration](05_CHAPTER_08.md). The [overnight CLI](../../../docs/proofreading.md#overnight-mode) is available in model-enabled builds. Broader labelled evaluation, extended unattended trials and GUI integration remain open. Follow the [proofreading design](../../PROOFREADING.md) and [repository architecture](../../README.md). The first four tasks deliver usable live spelling independently of advanced proofreading.
 
 | Done | Task | Deliverable | Requires |
 | --- | --- | --- | --- |

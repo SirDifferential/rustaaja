@@ -1,5 +1,6 @@
 use super::{
     Project, Result,
+    overnight::{Night, Progress},
     server::Worker,
     source::{Document, Input},
 };
@@ -17,7 +18,9 @@ use std::{
 pub struct Scene {
     pub path: String,
     pub registered: bool,
-    revision: String,
+    pub revision: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub overnight: Option<Progress>,
     pub windows: usize,
     pub screened: usize,
     pub groups_done: usize,
@@ -26,18 +29,24 @@ pub struct Scene {
     pub verified: BTreeSet<usize>,
     pub unresolved: BTreeSet<usize>,
     pub retries: usize,
-    findings: Vec<Finding>,
+    pub findings: Vec<Finding>,
     pub error: Option<String>,
 }
 
 #[derive(Serialize, Deserialize)]
-struct Finding {
-    line: usize,
-    column: usize,
-    start_byte: usize,
-    end_byte: usize,
-    quote: String,
-    paragraph: usize,
+pub struct Finding {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub check: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uncertain: Option<bool>,
+    pub line: usize,
+    pub column: usize,
+    pub start_byte: usize,
+    pub end_byte: usize,
+    pub quote: String,
+    pub paragraph: usize,
 }
 
 impl Scene {
@@ -69,6 +78,9 @@ impl Scene {
             doc.paragraphs[paragraph].location(doc, range.clone());
         let quote = doc.paragraphs[paragraph].text[range].to_owned();
         self.findings.push(Finding {
+            check: None,
+            reason: None,
+            uncertain: None,
             line,
             column,
             start_byte,
@@ -86,6 +98,8 @@ pub struct Report<'a> {
     fingerprint: String,
     pub recoveries: Vec<String>,
     pub peak_worker_kib: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub overnight: Option<Night>,
     #[serde(skip)]
     _lock: fs::File,
     #[serde(skip)]
@@ -111,6 +125,7 @@ impl<'a> Report<'a> {
         verify: &'a Worker,
         project: &Project,
         resume: Option<&str>,
+        night: Option<Night>,
     ) -> Result<Self> {
         let fingerprint = fingerprint(project, &scenes, &groups, screen, verify)?;
         let dir = if let Some(id) = resume {
@@ -142,6 +157,7 @@ impl<'a> Report<'a> {
             prior_seconds: 0,
             recoveries: vec![],
             peak_worker_kib: None,
+            overnight: night,
             status: "running",
             scenes,
             groups,
@@ -162,7 +178,17 @@ impl<'a> Report<'a> {
             {
                 return Err("Run settings, selection or source revisions changed".into());
             }
+            if let Some(night) = &mut report.overnight {
+                let old = previous.overnight.ok_or("Not an overnight checkpoint")?;
+                night.restore(old);
+            } else if previous.overnight.is_some() {
+                return Err("Use --overnight when resuming this run".into());
+            }
             for (scene, mut prior) in report.scenes.iter_mut().zip(previous.scenes) {
+                if report.overnight.is_some() {
+                    super::overnight::restore(scene, prior, project, report.groups.len())?;
+                    continue;
+                }
                 if prior.path != scene.path
                     || prior.revision != scene.revision
                     || prior.error.is_some()
@@ -198,6 +224,9 @@ impl<'a> Report<'a> {
         Ok(report)
     }
     pub fn save(&mut self) -> Result<()> {
+        if self.overnight.is_some() {
+            super::overnight::summarize(self);
+        }
         self.elapsed_seconds = self
             .prior_seconds
             .saturating_add(self.start.elapsed().as_secs());
@@ -226,6 +255,16 @@ impl<'a> Report<'a> {
         }
         if let Some(error) = &self.error {
             eprintln!("proofread: {error}");
+        }
+        if let Some(night) = &self.overnight {
+            night.print(&self.scenes, &self.recoveries, self.groups.len());
+            println!(
+                "{} in {}s  {}",
+                self.status,
+                self.elapsed_seconds,
+                self.file.display()
+            );
+            return;
         }
         for s in &self.scenes {
             if let Some(error) = &s.error {
@@ -268,6 +307,7 @@ struct Checkpoint {
     elapsed_seconds: u64,
     recoveries: Vec<String>,
     peak_worker_kib: Option<u64>,
+    overnight: Option<Night>,
 }
 
 // Compare the caller's trusted configuration to saved state. Never execute a
@@ -291,6 +331,24 @@ fn fingerprint(
         .canonicalize()
         .map_err(|e| e.to_string())?;
     let markup = project.root.text("markup.toml").map_err(|e| e.message)?;
+    if scenes.first().is_some_and(|s| s.overnight.is_some()) {
+        // Overnight state checks each revision separately, allowing one requeue.
+        let paths = scenes
+            .iter()
+            .map(|s| (&s.path, s.registered))
+            .collect::<Vec<_>>();
+        return crate::stage::digest(&(
+            "overnight-v1",
+            book,
+            markup,
+            paths,
+            groups,
+            screen,
+            verify,
+            stamps,
+        ))
+        .map_err(|e| e.message);
+    }
     crate::stage::digest(&(
         "sentence-targets-v1",
         book,
@@ -340,6 +398,19 @@ pub fn status(id: &str, json: bool) -> Result<crate::Status> {
             report["elapsed_seconds"],
             file.display()
         );
+        if report["overnight"].is_object() {
+            let state: Checkpoint =
+                serde_json::from_value(report.clone()).map_err(|_| "Invalid overnight report")?;
+            if let Some(error) = report["error"].as_str() {
+                println!("{error}");
+            }
+            state.overnight.unwrap().print(
+                &state.scenes,
+                &state.recoveries,
+                report["groups"].as_array().ok_or("Missing groups")?.len(),
+            );
+            return Ok(crate::Status::Success);
+        }
         for scene in report["scenes"].as_array().ok_or("Invalid report")? {
             println!(
                 "{}  {} windows screened, {} findings",

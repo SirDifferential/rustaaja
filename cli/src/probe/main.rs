@@ -1,5 +1,8 @@
 //! Developer-only PR-05 evaluation. Never opens a book or writes an evaluation corpus.
 mod server;
+fn stop_worker() -> bool {
+    false
+}
 
 use clap::Parser;
 use serde::Deserialize;

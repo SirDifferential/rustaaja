@@ -59,6 +59,8 @@ pub enum Status {
     Export = 3,
     Environment = 4,
     Internal = 5,
+    #[cfg(feature = "local-proofreading")]
+    Interrupted = 130,
 }
 
 #[derive(Default)]

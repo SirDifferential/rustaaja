@@ -69,6 +69,10 @@ mod enabled {
                     r#"#!/bin/sh
 export MODE={mode}
 export MODEL="$2"
+if [ "$MODE" = night-oom ]; then
+  while [ "$1" != "--gpu-layers" ] && [ "$#" -gt 0 ]; do shift; done
+  [ "$2" = 0 ] || exit 137
+fi
 exec "$(dirname "$0")/{}" --ignored --exact enabled::worker
 "#,
                     std::env::current_exe()
@@ -166,7 +170,50 @@ exec "$(dirname "$0")/{}" --ignored --exact enabled::worker
                 assert_eq!(req["messages"].as_array().unwrap().len(), 2);
                 let user = req["messages"][1]["content"].as_str().unwrap();
                 assert!(!user.contains("[emphasis]"));
-                let response = if model.ends_with("screen") {
+                let response = if mode.starts_with("night") {
+                    if user == "1: the the" {
+                        if mode == "night-blind" { "0" } else { "1" }
+                    } else if user == "1: the" {
+                        "0"
+                    } else if req.get("response_format").is_some() {
+                        assert!(model.ends_with("verify"));
+                        assert!(user.contains("Target: é the the."));
+                        if mode == "night-cancel" && !root.join("ok").exists() {
+                            fs::write(root.join("waiting"), "").unwrap();
+                            std::thread::sleep(std::time::Duration::from_secs(10));
+                        }
+                        if mode == "night-second" {
+                            r#"{"findings":[{"check":"repeated-word","quote":"the the","uncertain":false},{"check":"repeated-article","quote":"the the","uncertain":false}]}"#
+                        } else if mode == "night-mixed" {
+                            r#"{"findings":[{"check":"repeated-article","quote":"the the","uncertain":true},{"check":"repeated-article","quote":"absent","uncertain":false}]}"#
+                        } else {
+                            r#"{"findings":[{"check":"repeated-article","quote":"the the","uncertain":false},{"check":"repeated-article","quote":"the the","uncertain":true}]}"#
+                        }
+                    } else {
+                        assert!(model.ends_with("screen"));
+                        if mode == "night-stall" {
+                            std::thread::sleep(std::time::Duration::from_secs(10));
+                        }
+                        if mode == "night-restart"
+                            && fs::File::create_new(root.join("crashed")).is_ok()
+                        {
+                            std::process::exit(7)
+                        }
+                        if mode == "night-changed"
+                            && fs::File::create_new(root.join("changed")).is_ok()
+                        {
+                            fs::write(root.join("book").join(SCENE), "Ω").unwrap();
+                        }
+                        if mode == "night-second" && req["seed"] == 42
+                            || mode == "night-clean"
+                            || user == "1: Ω"
+                        {
+                            "0"
+                        } else {
+                            "1"
+                        }
+                    }
+                } else if model.ends_with("screen") {
                     if mode == "interrupt" {
                         // A second screening request would repeat checkpointed work.
                         fs::File::create_new(root.join("screened")).unwrap();
@@ -357,5 +404,168 @@ exec "$(dirname "$0")/{}" --ignored --exact enabled::worker
         fs::write(&model, "GGUF").unwrap();
         f.run(&["--model", model.to_str().unwrap()], 2);
         assert!(!f.0.join("rustaaja/proofreading").exists());
+    }
+
+    #[test]
+    fn overnight_second_reader_and_deduplication() {
+        for mode in ["night-second", "night-restart"] {
+            let f = Fixture::new(mode);
+            let v = f.run(&["--overnight"], 0);
+            let s = &v["scenes"][0];
+            assert_eq!(v["status"], "complete");
+            assert_eq!(v["overnight"]["screened"], 6);
+            assert_eq!(v["overnight"]["repeated"], 6);
+            assert_eq!(v["overnight"]["reviewed"], 1);
+            assert_eq!(s["findings"].as_array().unwrap().len(), 1);
+            assert_eq!(s["findings"][0]["uncertain"], false);
+            assert_eq!(s["findings"][0]["check"], "repeated-article");
+            assert_eq!(
+                v["overnight"]["second_reader_findings"],
+                usize::from(mode == "night-second")
+            );
+            assert_eq!(
+                v["overnight"]["failures"],
+                usize::from(mode == "night-restart")
+            );
+            assert_eq!(s["overnight"]["by_check"]["agreement"], 1);
+            let resumed = f.run(&["--overnight", "--resume", &f.id()], 0);
+            assert_eq!(resumed["scenes"], v["scenes"]);
+        }
+    }
+
+    #[test]
+    fn overnight_deadline_and_controls() {
+        let f = Fixture::new("night-stall");
+        let start = std::time::Instant::now();
+        let v = f.run(&["--overnight", "--budget-seconds", "1"], 3);
+        assert!(start.elapsed().as_secs() < 5);
+        assert_eq!(v["status"], "partial");
+        assert_eq!(v["overnight"]["screened"], 0);
+        let f = Fixture::new("night-blind");
+        let v = f.run(&["--overnight", "--pass", "agreement", "--cpu-fallback"], 1);
+        assert_eq!(v["status"], "failed");
+        assert_eq!(v["overnight"]["failures"], 3);
+        assert_eq!(v["overnight"]["screened"], 0);
+        f.run(&["--deterministic", "--overnight"], 2);
+        f.run(&["--budget-seconds", "1"], 2);
+    }
+
+    #[test]
+    fn overnight_changed_scene_and_low_yield() {
+        let f = Fixture::new("night-changed");
+        let v = f.run(&["--overnight"], 0);
+        assert_eq!(v["scenes"][0]["overnight"]["changes"], 1);
+        assert_eq!(v["scenes"][0]["findings"], json!([]));
+        let f = Fixture::new("night-clean");
+        for name in ["a", "b"] {
+            fs::write(f.0.join(format!("book/manuscript/{name}.txt")), SAMPLE).unwrap();
+        }
+        let v = f.run(&["--overnight"], 0);
+        assert_eq!(v["overnight"]["screened"], 18);
+        assert_eq!(v["overnight"]["repeated"], 12);
+        for (i, scene) in v["scenes"].as_array().unwrap().iter().enumerate() {
+            assert_eq!(
+                scene["overnight"]["second"],
+                json!([i, i + 1, i + 2, i + 3])
+            );
+        }
+    }
+
+    #[test]
+    fn overnight_graceful_stop_and_resume() {
+        use std::{
+            process::Stdio,
+            time::{Duration, Instant},
+        };
+        let f = Fixture::new("night-cancel");
+        let mut child = f
+            .command(&["--overnight"])
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        let start = Instant::now();
+        while !f.0.join("waiting").exists() {
+            if start.elapsed() > Duration::from_secs(5) || child.try_wait().unwrap().is_some() {
+                let _ = child.kill();
+                let _ = child.wait();
+                panic!("worker did not reach overnight verification")
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        // SAFETY: this PID belongs to the child held by this test.
+        unsafe {
+            libc::kill(child.id() as i32, libc::SIGTERM);
+        }
+        let out = child.wait_with_output().unwrap();
+        assert_eq!(out.status.code(), Some(130));
+        let v: Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(v["status"], "interrupted");
+        assert_eq!(v["overnight"]["pending"], 1);
+        fs::write(f.0.join("ok"), "").unwrap();
+        let resumed = f.run(&["--overnight", "--resume", &f.id()], 0);
+        assert_eq!(resumed["overnight"]["screened"], 6);
+        assert_eq!(resumed["overnight"]["reviewed"], 1);
+    }
+
+    #[test]
+    fn overnight_partial_evidence_is_preserved() {
+        let f = Fixture::new("night-mixed");
+        let v = f.run(&["--overnight", "--pass", "repeated-article"], 3);
+        assert_eq!(v["status"], "partial");
+        assert_eq!(v["overnight"]["pending"], 1);
+        assert_eq!(v["overnight"]["failures"], 0);
+        let hits = v["scenes"][0]["findings"].as_array().unwrap();
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0]["uncertain"], true);
+        assert_eq!(hits[0]["quote"], "the the");
+        assert!(!v.to_string().contains("absent"));
+    }
+
+    #[test]
+    fn overnight_falls_back_to_cpu_only_when_permitted() {
+        let f = Fixture::new("night-oom");
+        let v = f.run(
+            &[
+                "--overnight",
+                "--pass",
+                "repeated-article",
+                "--cpu-fallback",
+            ],
+            0,
+        );
+        assert_eq!(v["overnight"]["failures"], 2);
+        assert_eq!(v["overnight"]["last_worker"], "batch 32, GPU layers 0");
+        assert_eq!(v["scenes"][0]["retries"], 2);
+        let f = Fixture::new("night-oom");
+        let v = f.run(&["--overnight", "--pass", "repeated-article"], 1);
+        assert_eq!(v["overnight"]["failures"], 3);
+        assert_eq!(v["overnight"]["last_worker"], "batch 32, GPU layers 8");
+    }
+
+    #[test]
+    fn overnight_failed_checkpoint_preserves_previous_report() {
+        use std::os::unix::process::CommandExt;
+        let f = Fixture::new("night-clean");
+        let original = f.run(&["--overnight", "--pass", "agreement"], 0);
+        let id = f.id();
+        let mut command = f.command(&["--overnight", "--pass", "agreement", "--resume", &id]);
+        // SAFETY: apply a one-byte file limit to this child alone. The failed
+        // checkpoint write must not replace the previously published report.
+        unsafe {
+            command.pre_exec(|| {
+                libc::signal(libc::SIGXFSZ, libc::SIG_IGN);
+                let limit = libc::rlimit {
+                    rlim_cur: 1,
+                    rlim_max: 1,
+                };
+                if libc::setrlimit(libc::RLIMIT_FSIZE, &limit) != 0 {
+                    return Err(std::io::Error::last_os_error());
+                }
+                Ok(())
+            });
+        }
+        assert!(!command.output().unwrap().status.success());
+        assert_eq!(f.run(&["--status", &id], 0), original);
     }
 }

@@ -303,7 +303,7 @@ The Docker container also comes with couple of [Rustaaja skills](https://github.
 ## Local LLM proofreading
 
 * Run [`./download-models.sh`](download-models.sh) to fetch some 100 GB of model data into `models/` directory.
-* Build rustaaja buth local LLM profreading support:
+* Build rustaaja with local LLM profreading support:
 
 ```
   ./build.sh -DRUSTAAJA_LOCAL_PROOFREADING=ON
@@ -318,4 +318,10 @@ The Docker container also comes with couple of [Rustaaja skills](https://github.
     --model "$PWD/models/gemma-4-31B-it-Q4_K_M.gguf"
 ```
 
-* TODO: proofread a whole novel overnight
+* To do an "overnight" proofread pass with local models:
+
+```sh
+./target/build/package/rustaaja/bin/rustaaja-cli \
+  --project examples/wanderers-journal-2 proofread --overnight \
+  --model "$PWD/models/gemma-4-31B-it-Q4_K_M.gguf"
+```

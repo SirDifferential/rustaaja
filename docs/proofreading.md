@@ -75,6 +75,49 @@ verifier_model = "/absolute/path/to/models/gemma-4-31B-it-Q4_K_M.gguf"
 verifier_gpu_layers = 16
 ```
 
+## Overnight mode
+
+Use the model-enabled CLI with the settings above. The command starts immediately. The default budget is eight hours. Save your changes first. From the book directory, run
+
+```sh
+rustaaja-cli proofread --overnight
+```
+
+To select another project and limit the run to two hours, use
+
+```sh
+rustaaja-cli --project /path/to/project proofread --overnight --budget-seconds 7200
+```
+
+The same `--scene`, `--chapter`, `--active-only`, `--backmatter`, `--dedication`, `--pass` and model options work here. Set `overnight_seconds = 28800` in the machine settings to change the default. The command-line budget takes precedence. The supported range is 1–604800 seconds. The time limit applies to inference and scheduling. Final source checks and writing the report can take additional time.
+
+1. The CLI inventories saved scenes and prints a run ID and report path. A known repetition and a clean control test the worker before use and periodically thereafter. The first completed window gives a rough time estimate. Short opening scenes can skew it.
+2. The first reader rotates through scenes and check groups. It can spend up to 75% of the budget on screening. The remaining time is available for verification. A separate verifier reads each flagged sentence with nearby context. It may clear the flag or return several exact quotes. The CLI rejects evidence that cannot be uniquely located in the target sentence.
+3. If mandatory work finishes early, a second reader scans again using a different seed and reverse inspection prompt. It also checks passages cleared by the first reader. It receives no earlier decisions. The CLI spends at most 70% of the remaining time on repeat screening and reviews new candidates in batches of up to 12 windows. It stops after a batch adds no new verified findings, after one repeat per window or when time runs short. A complete report requires the first sweep and verification. The optional reading may be shorter.
+4. The report separates verified candidates and uncertain results. A verified quote establishes a source location. The author decides whether the wording needs attention. Inspect coverage, errors and pending reviews first. Zero findings in an incomplete run never establish a clean manuscript.
+
+Only one model runs at a time. On a worker failure the CLI retries with a smaller batch, then reduces GPU offload. Add `--cpu-fallback` to allow a CPU-only retry instead. Make sure the model fits in system RAM before enabling this. A request gets at most two retries. The supervisor stops after six worker failures across the run. Exhausted requests stay visible as gaps. After correcting a persistent failure, start a new run to reset these limits.
+
+### Check the morning report
+
+```sh
+rustaaja-cli proofread --status RUN_ID
+rustaaja-cli proofread --status RUN_ID --json
+rustaaja-cli proofread --overnight --resume RUN_ID
+```
+
+Replace `RUN_ID` with the printed ID. Repeat the same selection, model and check options on resume, including `--overnight`. Each invocation gets a fresh time budget. A changed scene loses its old findings and can be requeued once. A continually changing scene is marked unstable. A changed selection, markup configuration or model installation requires a fresh run.
+
+Ctrl+C or SIGTERM stops the owned worker, saves progress and exits 130. After a forced stop, resume from the last saved checkpoint. Only one writer can hold the run lock. The report records completed windows per check, sentence reviews, repeat yield, retries, memory observations and unresolved requests. The stored reason describes the check. It contains no suggested rewrite.
+
+For a Linux desktop with a user systemd session, the following optional command keeps the process independent of the terminal. Use absolute paths and configure the model first. Check the user journal for the run ID. The session must stay active and the computer must stay awake. A reboot or host failure requires an explicit resume.
+
+```sh
+systemd-run --user --unit=rustaaja-proofread --collect \
+  /absolute/path/to/rustaaja-cli --project /path/to/book proofread --overnight
+journalctl --user -u rustaaja-proofread
+```
+
 ## Inspect or resume a model run
 
 The CLI prints a run ID and a report path to stderr before starting the worker. Use `--json` for a single JSON report on stdout. The separate compiler NDJSON protocol does not carry proofreading results.
@@ -87,10 +130,10 @@ rustaaja-cli proofread --status RUN_ID --json
 rustaaja-cli proofread --active-only --resume RUN_ID
 ```
 
-Replace `RUN_ID` with the printed ID. To resume, repeat the original selection, check and model options. The CLI checkpoints after each screening window and verified or unresolved paragraph. It retries one failed worker request in a fresh process per invocation. An interrupted request may be repeated. A changed selection, source revision, markup configuration or model installation requires a fresh run. Earlier checkpoints without sentence IDs cannot resume under the stricter evidence check. The status command reads the last checkpoint without running inference.
+Replace `RUN_ID` with the printed ID. To resume, repeat the original selection, check and model options. In ordinary single-sweep mode the CLI checkpoints after each screening window and verified or unresolved paragraph. It retries one failed worker request in a fresh process per invocation. An interrupted request may be repeated. A changed selection, source revision, markup configuration or model installation requires a fresh run. Earlier checkpoints without sentence IDs cannot resume under the stricter evidence check. The status command reads the last checkpoint without running inference.
 
 A completed sweep exits 0 even with findings. A worker failure before screening exits 1. Invalid arguments or setup errors exit 2. A partial run exits 3. Inspect the report for remaining work. An empty list of quotes in a partial run says nothing about unexamined text. A successful status lookup only means the report was readable.
 
 Reports live under `$XDG_STATE_HOME/rustaaja/proofreading/RUN_ID/report.json` (normally `~/.local/state/rustaaja/proofreading/`). They contain private file paths, short evidence, source revisions, progress and settings. Delete the run directory when no longer needed. Each finding uses a one-based line and Unicode column and a zero-based, end-exclusive UTF-8 byte range in the original file. A range can cross markup tags. Paragraph and screening group indices in JSON are zero-based. Screening groups identify what triggered review. They do not establish the diagnosis.
 
-This first version performs one sweep and one verification stage. It has no scheduled overnight mode, automatic memory tuning, independent second reader or GUI report. See the [remaining work](../architecture/tasks/proofreading/06_PROOFREAD_CLI.md).
+Overnight mode is CLI-only. Clock-based scheduling and a GUI report viewer remain future work. See the [remaining work](../architecture/tasks/proofreading/06_PROOFREAD_CLI.md).

@@ -8,6 +8,10 @@ mod inference;
 #[cfg(feature = "local-proofreading")]
 mod model;
 #[cfg(feature = "local-proofreading")]
+mod overnight;
+#[cfg(feature = "local-proofreading")]
+use overnight::stop_worker;
+#[cfg(feature = "local-proofreading")]
 mod report;
 mod rules;
 #[cfg(feature = "local-proofreading")]
@@ -28,6 +32,18 @@ pub struct Options {
     #[cfg_attr(not(feature = "local-proofreading"), arg(required = true))]
     #[cfg_attr(feature="local-proofreading",arg(conflicts_with_all=["capabilities","resume","status","server","model","verifier_model","gpu_layers","verifier_gpu_layers","pass"]))]
     deterministic: bool,
+    #[cfg(feature = "local-proofreading")]
+    /// Run a time-limited first sweep, verification and independent second reading.
+    #[arg(long, conflicts_with_all=["status","deterministic","capabilities"])]
+    overnight: bool,
+    #[cfg(feature = "local-proofreading")]
+    /// Time available for this overnight invocation, including verification (default 28800).
+    #[arg(long,requires="overnight",value_parser=clap::value_parser!(u64).range(1..=604800))]
+    budget_seconds: Option<u64>,
+    #[cfg(feature = "local-proofreading")]
+    /// Permit a CPU-only retry after repeated overnight worker failures.
+    #[arg(long, requires = "overnight")]
+    cpu_fallback: bool,
     #[cfg(feature = "local-proofreading")]
     /// Print JSON capabilities without loading a book or worker.
     #[arg(long)]

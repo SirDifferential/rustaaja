@@ -45,7 +45,7 @@ Run cheap exact scans for adjacent repeats and potential name variants. Send onl
 
 ## Proposed CLI workflow
 
-The first step supports one grouped sweep, individual checks, status and resume. The overnight workflow below remains planned.
+The model-enabled CLI supports grouped and focused checks, overnight supervision, status and resume. See the [implemented policy](tasks/proofreading/06_PROOFREAD_CLI.md#overnight-implementation) for limits and remaining acceptance work.
 
 - `rustaaja-cli proofread --pass missing-be` selects one check.
 - `rustaaja-cli proofread --overnight` starts a finite whole-manuscript run immediately. Scheduling by clock time is optional future work.

@@ -11,7 +11,7 @@ use std::{
 
 type Result<T> = std::result::Result<T, &'static str>;
 
-#[derive(serde::Serialize)]
+#[derive(Clone, PartialEq, serde::Serialize)]
 pub struct Worker {
     pub server: PathBuf,
     pub model: PathBuf,
@@ -52,6 +52,7 @@ impl Drop for Socket {
 }
 
 pub struct Server {
+    pub prompt_tokens: u64,
     process: Child,
     socket: Socket,
 }
@@ -149,9 +150,16 @@ impl Server {
             .stderr(Stdio::null())
             .spawn()
             .map_err(|_| "Cannot start llama-server")?;
-        let mut server = Self { process, socket };
+        let mut server = Self {
+            process,
+            socket,
+            prompt_tokens: 0,
+        };
         let start = Instant::now();
         while start.elapsed() < timeout {
+            if super::stop_worker() {
+                return Err("Stopped during startup");
+            }
             server.alive()?;
             if server.socket.0.exists() {
                 match server.request("health", None, 1) {
@@ -189,12 +197,20 @@ impl Server {
         self.alive()?;
         let result = self.request("v1/chat/completions", Some(data), seconds);
         self.alive()?;
+        if let Ok(reply) = &result {
+            self.prompt_tokens = self
+                .prompt_tokens
+                .saturating_add(reply["usage"]["prompt_tokens"].as_u64().unwrap_or(0));
+        }
         result
     }
 
     // curl owns HTTP framing and timeouts. Disable config files, proxies and
     // redirects. Text goes through stdin only, never argv, files or diagnostics.
     pub(super) fn request(&self, route: &str, data: Option<&Value>, seconds: u32) -> Result<Value> {
+        if super::stop_worker() {
+            return Err("Stopped before request");
+        }
         let mut curl = Command::new("/usr/bin/curl");
         curl.env_clear()
             .args([
@@ -237,12 +253,37 @@ impl Server {
                 return Err("Cannot send worker request");
             }
         }
-        let output = child
-            .wait_with_output()
-            .map_err(|_| "Worker transport failed")?;
-        if !output.status.success() || output.stdout.len() > 65536 {
-            return Err("Worker request failed, timed out or exceeded 64 KiB");
+        // Drain concurrently so a full pipe cannot block cancellation. The
+        // supervisor owns curl as well as the model and reaps both on exit.
+        let mut stdout = child.stdout.take().unwrap();
+        let data = thread::scope(|scope| {
+            let (send, recv) = std::sync::mpsc::channel();
+            scope.spawn(move || {
+                let mut bytes = Vec::new();
+                let result = stdout
+                    .by_ref()
+                    .take(65537)
+                    .read_to_end(&mut bytes)
+                    .map(|_| bytes);
+                let _ = send.send(result);
+            });
+            loop {
+                match recv.recv_timeout(Duration::from_millis(50)) {
+                    Ok(Ok(bytes)) if bytes.len() <= 65536 => break Ok(bytes),
+                    Err(std::sync::mpsc::RecvTimeoutError::Timeout) if !super::stop_worker() => {
+                        continue;
+                    }
+                    _ => {
+                        let _ = child.kill();
+                        break Err("Worker request interrupted or exceeded 64 KiB");
+                    }
+                }
+            }
+        });
+        let status = child.wait().map_err(|_| "Worker transport failed")?;
+        if !status.success() {
+            return Err("Worker request failed or timed out");
         }
-        serde_json::from_slice(&output.stdout).map_err(|_| "Malformed worker reply")
+        serde_json::from_slice(&data?).map_err(|_| "Malformed worker reply")
     }
 }

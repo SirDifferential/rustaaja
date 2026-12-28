@@ -40,6 +40,7 @@ impl Layers {
 #[derive(Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Settings {
+    overnight_seconds: Option<u64>,
     server: Option<PathBuf>,
     model: Option<PathBuf>,
     verifier_model: Option<PathBuf>,
@@ -63,7 +64,7 @@ pub(super) fn external(path: &Path, book: &Path) -> Result<()> {
     Ok(())
 }
 
-pub(super) fn workers(opts: &Options, book: &Path) -> Result<(Worker, Worker)> {
+pub(super) fn workers(opts: &Options, book: &Path) -> Result<(Worker, Worker, u64)> {
     let file = home("XDG_CONFIG_HOME", ".config")?.join("proofreading.toml");
     external(&file, book)?;
     let settings: Settings = match fs::read_to_string(&file) {
@@ -111,5 +112,9 @@ pub(super) fn workers(opts: &Options, book: &Path) -> Result<(Worker, Worker)> {
             .or_else(|| settings.verifier_gpu_layers.map(Layers::value))
             .unwrap_or_else(|| layers.clone()),
     )?;
-    Ok((make(model, layers)?, verifier))
+    let seconds = settings.overnight_seconds.unwrap_or(28800);
+    if opts.overnight && !(1..=604800).contains(&seconds) {
+        return Err("overnight_seconds must be between 1 and 604800".into());
+    }
+    Ok((make(model, layers)?, verifier, seconds))
 }

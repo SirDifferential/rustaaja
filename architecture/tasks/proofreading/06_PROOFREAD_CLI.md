@@ -12,7 +12,7 @@ The author approved the [chapter 8 configuration](05_CHAPTER_08.md) as a first s
 
 ## Next steps
 
-Keep the open tasks below for broader acceptance. Prioritize recall on clean-screened windows, finer anchors for independent defects within a paragraph, per-check labelled evaluation, and resource-aware overnight supervision. Measure changes against both edited passages and clean controls. See the [design](../../PROOFREADING.md) for longer-term operating limits.
+Keep the open tasks below for broader acceptance. Prioritize per-check labelled evaluation and sustained unattended runs on representative books. Measure changes against both edited passages and clean controls. See the [design](../../PROOFREADING.md) for longer-term operating limits.
 
 ## PR-06a — Invocation, scope and source locations
 
@@ -48,18 +48,18 @@ Use deterministic scans for adjacent repeats and potential name variants. Resolv
 
 ## PR-06c — Overnight scheduling and verification
 
-- [ ] Implement explicit overnight mode with preflight controls, a throughput estimate, deadline and reserved verification time. Interleave scenes and prioritize mandatory coverage before repeats.
-- [ ] Run scout, independent second reader and verifier sequentially with one resident model and fresh request contexts. Keep the first reader’s findings hidden from the second. Include apparently clean passages in repeat sampling.
-- [ ] Bound retries, subdivisions and optional sweeps. Track new verified findings per repeat and stop low-yield repetition. Run periodic independent clean and known-error controls.
-- [ ] Merge duplicates by revision, scene, location and underlying issue. Keep distinct occurrences and independent defects. Require exact evidence and separate uncertain verdicts. Test duplicate reports across chunks, categories and readers.
+- [x] Implement explicit overnight mode with preflight controls, a throughput estimate, deadline and reserved verification time. Interleave scenes and prioritize mandatory coverage before repeats.
+- [x] Run scout, independent second reader and verifier sequentially with one resident model and fresh request contexts. Keep the first reader’s findings hidden from the second. Include apparently clean passages in repeat sampling.
+- [x] Bound retries, subdivisions and optional sweeps. Track new verified findings per repeat and stop low-yield repetition. Run periodic independent clean and known-error controls.
+- [x] Merge duplicates by revision, scene, location and underlying issue. Keep distinct occurrences and independent defects. Require exact evidence and separate uncertain verdicts. Test duplicate reports across chunks, categories and readers.
 
 ## PR-06d — Recovery and morning report
 
 - [x] Atomically checkpoint completed windows and paragraph reviews outside the book. Lock runs, support resume and independent status inspection, and reject changed source revisions.
-- [ ] Persist attempts, publish a final report on graceful cancellation and bound requeues for changing files.
-- [ ] Supervise the owned process. Detect stalls, crashes, malformed replies and memory exhaustion. Retry within finite per-unit and global budgets. Reduce batch or context, reduce offload or use CPU when allowed. Quarantine isolated failures. Persist completed work and stop with a resumable error if recovery fails.
-- [ ] Produce a human-readable morning report and the approved machine-readable output. Include source anchors, category, evidence, uncertainty, elapsed time, coverage by scene and check, retries, fallback, omissions and remaining work. Distinguish complete, partial and failed runs.
-- [ ] Test forced worker and supervisor termination, restart, timeout, out-of-memory simulation, full disk, deadline expiry and stale source. Verify completed units survive, retries remain bounded and incomplete coverage never reports a clean run.
+- [x] Persist attempts, publish a final report on graceful cancellation and bound requeues for changing files.
+- [x] Supervise the owned process. Detect stalls, crashes, malformed replies and memory exhaustion. Retry within finite per-unit and global budgets. Reduce batch or context, reduce offload or use CPU when allowed. Quarantine isolated failures. Persist completed work and stop with a resumable error if recovery fails.
+- [x] Produce a human-readable morning report and the approved machine-readable output. Include source anchors, category, evidence, uncertainty, elapsed time, coverage by scene and check, retries, fallback, omissions and remaining work. Distinguish complete, partial and failed runs.
+- [x] Test forced worker and supervisor termination, restart, timeout, out-of-memory simulation, full disk, deadline expiry and stale source. Verify completed units survive, retries remain bounded and incomplete coverage never reports a clean run.
 - [ ] Run a representative overnight trial where hardware permits. Record quality, throughput, recovery and resource use. Document unattended invocation, optional user-service supervision, resume and private report cleanup.
 
 ## First-step checks
@@ -69,3 +69,14 @@ Use deterministic scans for adjacent repeats and potential name variants. Resolv
 - Controlled workers exercised a model switch, fresh contexts, retries after an adjacent quote, ambiguous evidence, UTF-8 ranges through inline styles, oversized input splitting, missing and malformed files, stale input, worker crashes and supervisor termination. A second writer could not acquire the run lock. Resuming after forced termination kept completed screening.
 - Replayed the archived chapter 8 experiment's local completions against the packaged CLI. Matched each generated request to the original request including prompts, grammar, seed and output budget. With 31B screening, 13 and 4 paragraphs reached verification in scenes 01 and 02. With 26B screening, 25 and 2 reached verification. Both recovered all five edited lines and retained the scene 02 control flag. The faster combination also retained scene 01 line 13. This replay used the previous experiment's responses and provides a regression check, not independent evidence of model quality.
 - Live Gemma 4 31B IT Q4_K_M trial with llama.cpp `7b923e6`, 16 GPU layers, RTX 3070 and 30 GiB sandbox. The development CLI ran `proofread --chapter manuscript/part-one/chapter-08` on the author's edited example. It completed 42 screening windows and 17 paragraph reviews in 744 seconds while other tests also ran. The verified source ranges and evidence matched the packaged replay. Scene 01 retained exactly lines 51, 75, 77, 87 and 89. Scene 02 retained line 11. The packaged CLI repeated the scene 02 agreement check live in 26 seconds and retained the same line. Count this as a control flag requiring human judgement. Both scene SHA-256 hashes were unchanged. No overnight trial or general quality estimate was attempted.
+
+## Overnight implementation
+
+See [overnight mode](../../../docs/proofreading.md#overnight-mode) for invocation, supervision and recovery. The optional CLI uses the existing llama.cpp transport and requires no new library or service.
+
+- Reserve the last quarter of the eight-hour default budget for verification. Rotate mandatory work across scenes before spending spare time on an independent reverse reading. Use fresh contexts, one resident worker and seeds 42, 43 and 44 for the two readers and verifier respectively. Repeat at most once per window in batches of 12. Stop after a batch yields no new confirmed evidence. Estimate screening time from the first real window. The estimate can be optimistic for short opening scenes.
+- Collect sentence IDs across check groups. Verify each candidate once with adjacent context and retry ambiguous evidence without context. Keep valid siblings when another quote fails. Treat a full eight-item response as potentially truncated. Merge identical spans for the same check and equivalent repeated-word and repeated-article reports. Keep unrelated checks distinct. The verifier can clear a candidate. Silence from a reader cannot establish semantic coverage.
+- Test the worker against a clean and a known-error control at startup and periodically. Bound each unit to three attempts and the run to six worker failures. Reduce batch size and offload on recovery. CPU fallback requires explicit consent. Persist progress before and after work, including exhausted units. Allow a changed scene one fresh inventory and discard obsolete evidence. Keep reports outside the book.
+- Rust 1.85.0 passed offline formatting, Clippy with warnings denied in both feature configurations, and Git whitespace checks. Ran `./test.sh -DRUSTAAJA_LOCAL_PROOFREADING=OFF` and `ON` in separate build directories. Rust passed 106 and 129 tests respectively. Two ignored worker entry points run through their parent tests. All 12 Qt and packaging checks passed in each configuration.
+- Controlled workers exercised a missed first reading, duplicate categories, low repeat yield, partial evidence, a changing source, a crash, failed controls, an expired deadline and SIGTERM with resume. Simulated exit 137 tested GPU reduction and opt-in CPU fallback. A file-size limit simulated a failed checkpoint write and preserved the previous report. These simulations do not measure real device exhaustion or disk capacity.
+- Two live trials used Gemma 4 31B IT Q4_K_M, llama.cpp `7b923e6`, 16 GPU layers on an RTX 3070 and a 30 GiB sandbox. Chapter 4 scene 02 of the public example (241 words) completed in 128 and 163 seconds. Both covered six required and six repeat windows, passed both controls and retained one wrong-word candidate on line 11 without duplication. The latter run reported 18,302,468 KiB peak worker RSS and zero worker failures. The source SHA-256 stayed unchanged. Full-night stability and manuscript-wide precision and recall remain unmeasured.
