@@ -407,6 +407,32 @@ exec "$(dirname "$0")/{}" --ignored --exact enabled::worker
     }
 
     #[test]
+    fn overnight_progress_describes_each_phase() {
+        let f = Fixture::new("night-second");
+        let out = f.command(&["--overnight"]).output().unwrap();
+        let log = String::from_utf8(out.stderr).unwrap();
+        assert!(out.status.success(), "{log}");
+        assert!(log.contains(&format!(
+            "Scan 0.0% (0/6)  |  repeats & conflicting verbs  |  chunk 1/1  |  {SCENE}"
+        )));
+        assert!(
+            log.lines()
+                .any(|line| line.starts_with("Scan 16.6% (1/6)  |  ETA ")
+                    && line.contains("  |  missing words & fragments"))
+        );
+        assert_eq!(log.matches("  |  ETA ").count(), 5);
+        assert!(!log.contains("Estimated scan time"));
+        assert!(log.contains("Scan 100.0% (6/6)  |  complete"));
+        assert!(log.contains("Optional reread  0 done"));
+        assert!(log.contains("Verify 0/1 sentences done"));
+        assert!(!log.contains("first-0"));
+        assert_eq!(
+            serde_json::from_slice::<Value>(&out.stdout).unwrap()["status"],
+            "complete"
+        );
+    }
+
+    #[test]
     fn overnight_second_reader_and_deduplication() {
         for mode in ["night-second", "night-restart"] {
             let f = Fixture::new(mode);

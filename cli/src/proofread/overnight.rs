@@ -89,7 +89,42 @@ pub struct Night {
     prompt_version: String,
     seeds: [u32; 3],
 }
+fn coverage(done: usize, total: usize) -> String {
+    if total == 0 {
+        return "0/0".into();
+    }
+    // Truncate so even a long scan cannot show 100% with work outstanding.
+    let tenths = done as u128 * 1000 / total as u128;
+    format!("{}.{}% ({done}/{total})", tenths / 10, tenths % 10)
+}
+
+fn check_label(checks: &[&str]) -> String {
+    match checks {
+        [one] => one.replace('-', " "),
+        ["repeated-article", ..] => "repeats & conflicting verbs".into(),
+        ["missing-be", ..] => "missing words & fragments".into(),
+        ["redundant-preposition", ..] => "prepositions & word choice".into(),
+        ["agreement", ..] => "agreement & tense".into(),
+        ["missing-possessive-mark", ..] => "possessives".into(),
+        _ => checks.join(", "),
+    }
+}
+
+fn duration(seconds: u64) -> String {
+    match seconds {
+        0..60 => format!("{seconds}s"),
+        60..3600 => format!("{}m {}s", seconds / 60, seconds % 60),
+        _ => format!("{}h {:02}m", seconds / 3600, seconds / 60 % 60),
+    }
+}
+
 impl Night {
+    fn remaining_scan_seconds(&self) -> u64 {
+        let remaining = self.planned.saturating_sub(self.screened);
+        let mean_ms = self.screening_ms as f64 / self.screening_requests.max(1) as f64;
+        (mean_ms * remaining as f64 / 1000.).ceil() as u64
+    }
+
     pub fn new(opts: &Options, default_seconds: u64) -> Self {
         Self {
             budget_seconds: opts.budget_seconds.unwrap_or(default_seconds),
@@ -114,8 +149,11 @@ impl Night {
     }
     pub fn print(&self, scenes: &[Scene], recoveries: &[String], groups: usize) {
         println!(
-            "Overnight  {}/{} required windows, {} second readings, sentences reviewed {}, {} pending",
-            self.screened, self.planned, self.repeated, self.reviewed, self.pending
+            "Scan {}  |  {} sentences reviewed, {} pending  |  {} optional rereads",
+            coverage(self.screened, self.planned),
+            self.reviewed,
+            self.pending,
+            self.repeated
         );
         for message in recoveries {
             println!("Recovery  {message}");
@@ -578,6 +616,13 @@ fn review(pool: &mut Pool, project: &Project, report: &mut Report, worker: &Work
                 continue;
             }
         };
+        let night = report.overnight.as_ref().unwrap();
+        eprintln!(
+            "Verify {}/{} sentences done  |  {}",
+            night.reviewed,
+            night.reviewed + night.pending,
+            scene.path
+        );
         let result = pool.task(report, index, format!("verify-{p}-{j}"), worker, |server| {
             verify(server, &doc, p, j, &checks)
         })?;
@@ -688,13 +733,25 @@ fn read(
             let checks = report.groups[group].clone();
             let windows = doc.windows();
             let units = &windows[window];
+            let night = report.overnight.as_ref().unwrap();
+            let phase = if second {
+                format!("Optional reread  {} done", night.repeated)
+            } else {
+                let mut scan = format!("Scan {}", coverage(night.screened, night.planned));
+                if night.screening_requests > 0 {
+                    scan.push_str(&format!(
+                        "  |  ETA {}",
+                        duration(night.remaining_scan_seconds())
+                    ));
+                }
+                scan
+            };
             eprintln!(
-                "{}  {key}  group {}/{}  window {}/{}",
-                scene.path,
-                group + 1,
-                groups,
+                "{phase}  |  {}  |  chunk {}/{}  |  {}",
+                check_label(&checks),
                 window + 1,
-                windows.len()
+                windows.len(),
+                scene.path
             );
             let flags = pool.task(report, index, key, worker, |server| {
                 server.read_window(&checks, units, second)
@@ -702,15 +759,8 @@ fn read(
             if let Some(flags) = flags {
                 let night = report.overnight.as_mut().unwrap();
                 if !second && night.estimate_seconds.is_none() {
-                    let cost =
-                        night.screening_ms as f64 / 1000. / night.screening_requests.max(1) as f64;
-                    let estimate = (cost.max(0.)
-                        * night.planned.saturating_sub(night.screened) as f64)
-                        .ceil() as u64;
+                    let estimate = night.remaining_scan_seconds();
                     night.estimate_seconds = Some(estimate);
-                    eprintln!(
-                        "Estimated first sweep {estimate}s from measured screening throughput"
-                    );
                     if estimate > night.budget_seconds * 3 / 4 {
                         eprintln!("Warning: first sweep may exceed screening budget");
                     }
@@ -731,6 +781,13 @@ fn read(
                 completed += 1;
             }
             report.save()?;
+            let night = report.overnight.as_ref().unwrap();
+            if !second && night.screened == night.planned {
+                eprintln!(
+                    "Scan {}  |  complete",
+                    coverage(night.screened, night.planned)
+                );
+            }
         }
     }
     Ok(completed)

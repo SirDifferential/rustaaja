@@ -91,12 +91,24 @@ rustaaja-cli --project /path/to/project proofread --overnight --budget-seconds 7
 
 The same `--scene`, `--chapter`, `--active-only`, `--backmatter`, `--dedication`, `--pass` and model options work here. Set `overnight_seconds = 28800` in the machine settings to change the default. The command-line budget takes precedence. The supported range is 1–604800 seconds. The time limit applies to inference and scheduling. Final source checks and writing the report can take additional time.
 
-1. The CLI inventories saved scenes and prints a run ID and report path. A known repetition and a clean control test the worker before use and periodically thereafter. The first completed window gives a rough time estimate. Short opening scenes can skew it.
+1. The CLI inventories saved scenes and prints a run ID and report path. A known repetition and a clean control test the worker before use and periodically thereafter. After the first completed check, the scan ETA updates using the average time per check.
 2. The first reader rotates through scenes and check groups. It can spend up to 75% of the budget on screening. The remaining time is available for verification. A separate verifier reads each flagged sentence with nearby context. It may clear the flag or return several exact quotes. The CLI rejects evidence that cannot be uniquely located in the target sentence.
 3. If mandatory work finishes early, a second reader scans again using a different seed and reverse inspection prompt. It also checks passages cleared by the first reader. It receives no earlier decisions. The CLI spends at most 70% of the remaining time on repeat screening and reviews new candidates in batches of up to 12 windows. It stops after a batch adds no new verified findings, after one repeat per window or when time runs short. A complete report requires the first sweep and verification. The optional reading may be shorter.
 4. The report separates verified candidates and uncertain results. A verified quote establishes a source location. The author decides whether the wording needs attention. Inspect coverage, errors and pending reviews first. Zero findings in an incomplete run never establish a clean manuscript.
 
 Only one model runs at a time. On a worker failure the CLI retries with a smaller batch, then reduces GPU offload. Add `--cpu-fallback` to allow a CPU-only retry instead. Make sure the model fits in system RAM before enabling this. A request gets at most two retries. The supervisor stops after six worker failures across the run. Exhausted requests stay visible as gaps. After correcting a persistent failure, start a new run to reset these limits.
+
+### Reading overnight progress
+
+```text
+Scan 12.5% (150/1200)  |  ETA 4h 48m  |  agreement & tense  |  chunk 2/7  |  manuscript/part-one/chapter-01/scene-02.txt
+Verify 3/10 sentences done  |  manuscript/part-one/chapter-01/scene-02.txt
+Optional reread  4 done  |  punctuation  |  chunk 1/5  |  manuscript/synopsis/to-rob-a-god/recap.txt
+```
+
+**Scan** counts completed checks across the selected files before starting the displayed task. Each check group applied to one chunk counts once. By default six groups check each chunk. With `--pass`, only the named check runs. A chunk is a section of a scene, typically about 500 words. The CLI rotates between scenes, so several consecutive lines can show chunk 1.
+
+**100%** means the required scan finished. The percentage measures coverage, not elapsed time. **Verify** counts reviewed sentences among those flagged so far. **Optional reread** counts completed extra checks. The number of extra checks depends on time and findings. Progress goes to stderr, leaving `--json` output on stdout.
 
 ### Check the morning report
 
