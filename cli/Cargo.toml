@@ -5,7 +5,7 @@ license = "MIT"
 edition = "2024"
 rust-version = "1.85"
 publish = false
-include = ["src/**", "tests/**", "Cargo.toml"]
+include = ["build.rs", "src/**", "tests/**", "Cargo.toml"]
 
 [[bin]]
 name = "rustaaja-cli"

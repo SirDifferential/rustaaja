@@ -5,6 +5,7 @@ option(RUSTAAJA_LOCAL_PROOFREADING "Enable the optional local proofreading CLI a
 include(CTest)
 find_program(CARGO cargo REQUIRED)
 
+find_program(OBJCOPY objcopy REQUIRED)
 if(RUSTAAJA_LOCAL_PROOFREADING)
     set(proofreading_features --features local-proofreading)
     set(proofreading_target --example proofread-probe)
@@ -14,7 +15,8 @@ endif()
 # Cargo tracks the Rust sources and dependencies, including embedded templates.
 set(RUSTAAJA_CLI "${CMAKE_CURRENT_BINARY_DIR}/cargo/release/rustaaja-cli")
 add_custom_target(rustaaja-cli
-    COMMAND "${CARGO}" build --release --locked --bin rustaaja-cli
+    COMMAND "${CMAKE_COMMAND}" -E env "RUSTAAJA_REVISION=$<TARGET_PROPERTY:rustaaja,REVISION>"
+            "${CARGO}" build --release --locked --bin rustaaja-cli
             ${proofreading_features} ${proofreading_target}
             --target-dir "${CMAKE_CURRENT_BINARY_DIR}/cargo"
     BYPRODUCTS "${RUSTAAJA_CLI}" ${proofreading_output}
@@ -29,9 +31,13 @@ set(archive "${CMAKE_CURRENT_BINARY_DIR}/rustaaja-linux-${CMAKE_SYSTEM_PROCESSOR
 add_custom_target(bundle ALL
     COMMAND "${CMAKE_COMMAND}" --install "${CMAKE_CURRENT_BINARY_DIR}"
             --prefix "${CMAKE_CURRENT_BINARY_DIR}/package/rustaaja"
+    COMMAND "${CMAKE_COMMAND}" "-Dprefix=${CMAKE_CURRENT_BINARY_DIR}/package/rustaaja"
+            "-Dgui=$<TARGET_FILE:rustaaja>" "-Dcli=${RUSTAAJA_CLI}"
+            "-Dobjcopy=${OBJCOPY}" -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/DebugSymbols.cmake"
     COMMAND "${CMAKE_COMMAND}" -E chdir package "${CMAKE_COMMAND}" -E tar czf
             "${archive}"
             rustaaja/start rustaaja/RELEASE_NOTES.md rustaaja/bin/rustaaja rustaaja/bin/rustaaja-cli
+            rustaaja/debug/rustaaja.debug rustaaja/debug/rustaaja-cli.debug
             rustaaja/share/licenses/rustaaja/LICENSE
             rustaaja/share/licenses/rustaaja/THIRD_PARTY_NOTICES.txt
             rustaaja/share/applications/rustaaja.desktop

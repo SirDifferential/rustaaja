@@ -1,4 +1,5 @@
 #include "app/window.h"
+#include "app/diagnostics.h"
 #include "app/browser.h"
 #include "app/build.h"
 #include "version.h"
@@ -114,7 +115,9 @@ Window::Window(QString cli) : overrideCli(cli) {
     });
     file->addSeparator();
     file->addAction("&Quit", QKeySequence::Quit, this, &QWidget::close);
-    menuBar()->addMenu("&Help")->addAction(
+    auto help = menuBar()->addMenu("&Help");
+    help->addAction("Crash &diagnostics…", this, [this] { diagnostics(this); });
+    help->addAction(
         "&About Rustaaja", this, [this] { QMessageBox::about(this, "About Rustaaja", about()); });
     split = new QSplitter;
     split->setChildrenCollapsible(false);

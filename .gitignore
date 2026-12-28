@@ -124,3 +124,10 @@ go.run
 # Share only the public example's tree labels from its GUI metadata.
 !/examples/wanderers-journal-2/.rustaaja-gui/
 !/examples/wanderers-journal-2/.rustaaja-gui/names.toml
+
+# Local diagnostics and manual issue template
+!/cli/build.rs
+!/cli/src/crash.c
+!/cli/src/crash.h
+!/.github/ISSUE_TEMPLATE/
+!/.github/ISSUE_TEMPLATE/crash.md

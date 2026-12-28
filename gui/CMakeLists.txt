@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(rustaaja VERSION 0.1.0 LANGUAGES CXX)
+project(rustaaja VERSION 0.1.0 LANGUAGES C CXX)
 if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
     message(FATAL_ERROR "The CLI process controller currently requires Linux")
 endif()
@@ -8,9 +8,6 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_AUTOMOC ON)
-if(PROJECT_IS_TOP_LEVEL)
-    option(RUSTAAJA_LOCAL_PROOFREADING "Enable local proofreading support" OFF)
-endif()
 include(CTest)
 find_package(Qt6 6.4 REQUIRED COMPONENTS Widgets Network Concurrent)
 find_package(PkgConfig REQUIRED)
@@ -65,17 +62,22 @@ add_library(rustaaja_shell STATIC
     src/app/semantic.cpp
     src/project/files.h src/project/files.cpp src/project/catalog.h src/project/catalog.cpp
     src/app/browser.h src/app/browser.cpp src/app/preview.h src/app/preview.cpp
-    src/app/actions.cpp
+    src/app/actions.cpp src/app/diagnostics.cpp src/app/diagnostics.h ../cli/src/crash.c
     src/app/find.h src/app/find.cpp
     src/app/build.cpp src/app/build.h
     src/app/settings.h src/app/settings.cpp src/app/options.cpp
     src/app/session.h src/app/session.cpp src/app/window.h src/app/window.cpp src/app/workspace.cpp)
-if(RUSTAAJA_LOCAL_PROOFREADING)
-    target_compile_definitions(rustaaja_shell PRIVATE RUSTAAJA_LOCAL_PROOFREADING=1)
-endif()
 target_include_directories(rustaaja_shell PUBLIC "${CMAKE_CURRENT_BINARY_DIR}/generated")
 target_link_libraries(rustaaja_shell PUBLIC rustaaja_client Qt6::Widgets Qt6::Network PRIVATE PkgConfig::Hunspell Qt6::Concurrent tomlplusplus::tomlplusplus ${UNISTRING})
 add_executable(rustaaja src/main.cpp)
+set_property(TARGET rustaaja PROPERTY REVISION "${RUSTAAJA_REVISION}")
+target_include_directories(rustaaja PRIVATE ../cli/src)
+foreach(target rustaaja_client rustaaja_shell rustaaja)
+    target_compile_options(${target} PRIVATE "$<$<NOT:$<CONFIG:Debug>>:-g1>"
+        "-ffile-prefix-map=${CMAKE_CURRENT_SOURCE_DIR}=gui")
+endforeach()
+target_link_options(rustaaja PRIVATE -Wl,--build-id=sha1)
+include(../cmake/DiagnosticSources.cmake)
 qt_add_resources(rustaaja branding
     PREFIX "/" BASE "${CMAKE_CURRENT_SOURCE_DIR}/.."
     FILES "${CMAKE_CURRENT_SOURCE_DIR}/../favicon.ico")
@@ -106,6 +108,13 @@ if(BUILD_TESTING)
         set(RUSTAAJA_CLI "${CMAKE_CURRENT_SOURCE_DIR}/../target/debug/rustaaja-cli" CACHE FILEPATH
             "Absolute path to the real compiler for integration tests")
     endif()
+    add_executable(diagnostics-test tests/diagnostics.cpp)
+    target_include_directories(diagnostics-test PRIVATE ../cli/src)
+    target_link_libraries(diagnostics-test PRIVATE rustaaja_shell Qt6::Test)
+    qt_add_resources(diagnostics-test test_sources PREFIX "/diagnostics" BASE "${source_root}"
+        FILES "${source_root}/gui/src/app/diagnostics.cpp")
+    add_test(NAME diagnostics COMMAND diagnostics-test)
+    set_tests_properties(diagnostics PROPERTIES TIMEOUT 20)
     add_executable(dictionary-test tests/dictionary.cpp)
     target_link_libraries(dictionary-test PRIVATE rustaaja_shell Qt6::Test)
     add_test(NAME dictionary COMMAND dictionary-test)

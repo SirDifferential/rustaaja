@@ -136,4 +136,4 @@ A completed sweep exits 0 even with findings. A worker failure before screening 
 
 Reports live under `$XDG_STATE_HOME/rustaaja/proofreading/RUN_ID/report.json` (normally `~/.local/state/rustaaja/proofreading/`). They contain private file paths, short evidence, source revisions, progress and settings. Delete the run directory when no longer needed. Each finding uses a one-based line and Unicode column and a zero-based, end-exclusive UTF-8 byte range in the original file. A range can cross markup tags. Paragraph and screening group indices in JSON are zero-based. Screening groups identify what triggered review. They do not establish the diagnosis.
 
-Overnight mode is CLI-only. Clock-based scheduling and a GUI report viewer remain future work. See the [remaining work](../architecture/tasks/proofreading/06_PROOFREAD_CLI.md).
+Run proofreading and inspect reports manually in the CLI. Live spelling remains available in the GUI. See the [remaining work](../architecture/tasks/proofreading/06_PROOFREAD_CLI.md).

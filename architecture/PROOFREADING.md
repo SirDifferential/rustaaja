@@ -12,7 +12,7 @@ See the [implementation tasks](tasks/proofreading/README.md). The [CLI guide](..
 
 ## Optional advanced proofreading
 
-The default build, tests, installation and package must work without any LLM code, inference dependencies, model files, GPU toolchain or model downloads. The spelling checker remains independent. Gate the advanced CLI and its GUI report behind a single explicit build option, off by default, with a matching non-default Cargo feature for direct CLI builds. Keep optional dependencies out of the default build graph.
+The default build, tests, installation and package must work without any LLM code, inference dependencies, model files, GPU toolchain or model downloads. The spelling checker remains independent. Keep report inspection in the CLI. Gate the advanced CLI behind a single explicit build option, off by default, with a matching non-default Cargo feature for direct CLI builds. Keep optional dependencies out of the default build graph.
 
 Even an enabled binary must start, edit, validate and export without a runtime or model installed. Only an explicit proofreading request may start inference. Use a user-supplied local llama.cpp executable and local GGUF model. Missing or incompatible components produce an actionable error for that request alone. The GUI must handle a CLI built without the feature. Ordinary users never need to set up a model.
 

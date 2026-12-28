@@ -1,4 +1,6 @@
 #include "app/window.h"
+#include "app/diagnostics.h"
+#include "crash.h"
 #include "version.h"
 #include <QApplication>
 #include <QCommandLineParser>
@@ -8,6 +10,7 @@
 using namespace rustaaja;
 
 int main(int argc, char **argv) {
+    crash_install(version, revision, qVersion());
     QApplication app(argc, argv);
     app.setOrganizationName("rustaaja");
     app.setApplicationName("rustaaja");
@@ -38,5 +41,6 @@ int main(int argc, char **argv) {
     if (!args.isEmpty() && !window.openProject(args.first(), parser.isSet("new")))
         return 1;
     window.show();
+    diagnostics(&window, true);
     return app.exec();
 }

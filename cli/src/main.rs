@@ -1,4 +1,5 @@
 mod args;
+mod diagnostics;
 mod output;
 
 use args::{Cli, Command, Format, Target};
@@ -61,6 +62,9 @@ impl Route {
 
 fn run() -> io::Result<Status> {
     let argv: Vec<_> = env::args_os().collect();
+    if argv.len() == 2 && argv[1] == "--test-crash" {
+        panic!("Intentional CLI diagnostics test");
+    }
     let mut route = Route::scan(&argv[1..]);
     let parsed = Cli::try_parse_from(&argv);
     let mut project = String::from(".");
@@ -176,6 +180,10 @@ fn run() -> io::Result<Status> {
 }
 
 fn main() -> ExitCode {
+    diagnostics::supervise(execute)
+}
+
+fn execute() -> ExitCode {
     match run() {
         Ok(status) => ExitCode::from(status as u8),
         Err(err) => {

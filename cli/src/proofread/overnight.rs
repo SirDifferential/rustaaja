@@ -33,11 +33,12 @@ struct Guard(libc::sighandler_t, libc::sighandler_t);
 impl Guard {
     fn install() -> Self {
         CANCEL.store(false, Ordering::Relaxed);
+        let handler = cancel as *const () as libc::sighandler_t;
         // SAFETY: single CLI supervisor. The handler only sets an atomic flag.
         unsafe {
             Self(
-                libc::signal(libc::SIGINT, cancel as libc::sighandler_t),
-                libc::signal(libc::SIGTERM, cancel as libc::sighandler_t),
+                libc::signal(libc::SIGINT, handler),
+                libc::signal(libc::SIGTERM, handler),
             )
         }
     }

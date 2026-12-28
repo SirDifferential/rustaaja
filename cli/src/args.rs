@@ -9,7 +9,7 @@ pub enum Format {
 
 /// Compile a plain-text novel to EPUB, editable ODT or paperback PDF.
 #[derive(Parser)]
-#[command(name = "rustaaja-cli", version, disable_help_subcommand = true, color = clap::ColorChoice::Never)]
+#[command(name = "rustaaja-cli", version, after_help = "Diagnostics: rustaaja-cli --test-crash deliberately panics. Use this flag alone.", disable_help_subcommand = true, color = clap::ColorChoice::Never)]
 pub struct Cli {
     /// Start project discovery here and search upwards for book.toml.
     #[arg(long, default_value = ".", value_name = "PATH")]

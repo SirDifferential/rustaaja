@@ -12,6 +12,10 @@ rustaaja-cli build epub|odt|pdf|all [--export-profile NAME] [--strict]
 rustaaja-cli clean
 ```
 
+## Diagnostics test
+
+`rustaaja-cli --test-crash` deliberately panics before project discovery. It accepts no additional arguments and writes no NDJSON events. The packaged CLI exits with status 101. See [local crash diagnostics](../../docs/crash-diagnostics.md) for reviewing the report.
+
 ## Commands
 
 | Command | Behavior |
