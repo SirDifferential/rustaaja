@@ -9,6 +9,7 @@ The project directory is the source of truth. A CLI invocation reads it into mem
 - [Linux build instructions](../README.md#build-and-run-on-linux) cover packaging and resetting the build. The [root CMake project](../CMakeLists.txt) lets Cargo track the CLI inputs and CMake track the GUI. A separate Cargo target directory keeps the combined build disposable. The archive includes the launch script, binaries, desktop assets, release notes, [dependency notices](../THIRD_PARTY_NOTICES.txt) and [MIT license](../LICENSE). The launcher uses absolute paths derived from its own location and preserves the caller’s working directory.
 - [Export checks](../cmake/Exports.cmake) report build-host tools at configuration time. Keep their version floors aligned with [CLI checks](../cli/src/versions.rs). A deployment host can have different tools. The CLI validates the selected project, profiles and generated files at export time.
 - [Proofreading tasks](tasks/proofreading/README.md) track live spelling and opt-in local inference. The [design](PROOFREADING.md) defines the checks, recovery policy and evaluation criteria.
+- [Crash reporting and recovery](tasks/CRASH_RECOVERY.md) follows completion of the optional llama.cpp work.
 
 ## Release versioning
 

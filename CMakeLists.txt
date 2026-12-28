@@ -1,15 +1,23 @@
 cmake_minimum_required(VERSION 3.22)
 project(rustaaja VERSION 0.1.0 LANGUAGES CXX)
 option(BUILD_TESTING "Build the Qt test suite" OFF)
+option(RUSTAAJA_LOCAL_PROOFREADING "Enable the optional local proofreading CLI and developer probe" OFF)
 include(CTest)
 find_program(CARGO cargo REQUIRED)
+
+if(RUSTAAJA_LOCAL_PROOFREADING)
+    set(proofreading_features --features local-proofreading)
+    set(proofreading_target --example proofread-probe)
+    set(proofreading_output "${CMAKE_CURRENT_BINARY_DIR}/cargo/release/examples/proofread-probe")
+endif()
 
 # Cargo tracks the Rust sources and dependencies, including embedded templates.
 set(RUSTAAJA_CLI "${CMAKE_CURRENT_BINARY_DIR}/cargo/release/rustaaja-cli")
 add_custom_target(rustaaja-cli
     COMMAND "${CARGO}" build --release --locked --bin rustaaja-cli
+            ${proofreading_features} ${proofreading_target}
             --target-dir "${CMAKE_CURRENT_BINARY_DIR}/cargo"
-    BYPRODUCTS "${RUSTAAJA_CLI}"
+    BYPRODUCTS "${RUSTAAJA_CLI}" ${proofreading_output}
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
     VERBATIM)
 add_subdirectory(gui)
@@ -35,6 +43,11 @@ add_custom_target(bundle ALL
     VERBATIM)
 add_dependencies(bundle rustaaja rustaaja-cli)
 if(BUILD_TESTING)
+    add_custom_target(rust-tests
+        COMMAND "${CARGO}" test --workspace --locked --no-fail-fast ${proofreading_features}
+                --target-dir "${CMAKE_CURRENT_BINARY_DIR}/cargo"
+        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+        VERBATIM)
     add_test(NAME bundle COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/cmake/test-bundle.sh" "${archive}" "${PROJECT_VERSION}")
     set_tests_properties(bundle PROPERTIES TIMEOUT 30)
 endif()

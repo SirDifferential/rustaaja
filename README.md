@@ -184,6 +184,8 @@ Compile all three formats of the "I Shouldn't Have Robbed a God" which is includ
 
 This should write `paperback.pdf`, `epub.epub` and `odt.odt` under `examples/wanderers-journal-2/build/`.
 
+For the optional [local proofreading CLI](docs/proofreading.md), build with `./build.sh -DRUSTAAJA_LOCAL_PROOFREADING=ON`. Only an explicit `rustaaja-cli proofread` run needs a local llama.cpp server executable, curl and a GGUF model.
+
 ### Windows
 
 I don't have Windows, so if you need a Windows build, please contribute.
@@ -288,3 +290,22 @@ I run my own agents in a [sandboxed Docker container](https://github.com/sirDiff
 
 The Docker container also comes with couple of [Rustaaja skills](https://github.com/SirDifferential/codex-sandbox/tree/main/skills), including a non-tool based [Scrivener import](https://github.com/SirDifferential/codex-sandbox/blob/main/skills/scrivener-to-rustaaja/SKILL.md). Do note that the Scrivener skill allows the agent to interpret your data to a degree, so if you don't want agents *ever* touching your manuscript for even an import to rid RTF tags, don't use the Scrivener import.
 
+## Local LLM proofreading
+
+* Run [`./download-models.sh`](download-models.sh) to fetch some 100 GB of model data into `models/` directory.
+* Build rustaaja buth local LLM profreading support:
+
+```
+  ./build.sh -DRUSTAAJA_LOCAL_PROOFREADING=ON
+```
+
+* Run a proof read on a specific chapter:
+
+```
+  ./target/build/package/rustaaja/bin/rustaaja-cli \
+    --project examples/wanderers-journal-2 proofread \
+    --chapter manuscript/part-one/chapter-08 \
+    --model "$PWD/models/gemma-4-31B-it-Q4_K_M.gguf"
+```
+
+* TODO: proofread a whole novel overnight

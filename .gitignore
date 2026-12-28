@@ -17,6 +17,8 @@
 !/CMakeLists.txt
 !/build.sh
 !/test.sh
+!/download-models.sh
+/models/
 !/cmake/
 !/cmake/*.cmake
 !/cmake/start

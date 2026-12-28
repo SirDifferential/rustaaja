@@ -90,6 +90,15 @@ fn run() -> io::Result<Status> {
         }
         _ => {}
     }
+    #[cfg(feature = "local-proofreading")]
+    if let Ok(Cli {
+        command: Command::Proofread(options),
+        project,
+        format: Format::Human,
+    }) = &parsed
+    {
+        return Ok(novel::proofread::run(project, options));
+    }
     let mut sink = Sink::start(
         io::stdout().lock(),
         io::stderr().lock(),
@@ -148,6 +157,12 @@ fn run() -> io::Result<Status> {
                 return sink.inspect(&cli.project, false, false, None, false, Some(detail));
             }
             Command::Build(b) => return sink.preflight(&cli.project, b),
+            #[cfg(feature = "local-proofreading")]
+            Command::Proofread(_) => (
+                Status::Arguments,
+                "E0401",
+                "Use proofread --json instead of NDJSON".into(),
+            ),
             Command::Clean => return sink.clean(&cli.project),
         },
     };

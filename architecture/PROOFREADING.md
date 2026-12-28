@@ -1,6 +1,6 @@
 # Proofreading design
 
-See the [implementation tasks](tasks/proofreading/README.md). Command names, configuration and report formats below are provisional. No change to book schema, build validation or NDJSON is implied.
+See the [implementation tasks](tasks/proofreading/README.md). The [CLI guide](../docs/proofreading.md) documents the implemented first step. The remaining design below describes planned enhancements. No change to book schema, build validation or NDJSON is implied.
 
 ## Two independent tools
 
@@ -16,7 +16,7 @@ Even an enabled binary must start, edit, validate and export without a runtime o
 
 ## Check catalogue
 
-Run one check per request. Keep independent pass IDs for related errors so the author can measure which checks earn their runtime. These are abbreviated detection targets from author-reported errors. Keep the full passages and expected source spans in a private evaluation set.
+The first release groups related checks into six screening requests per window and permits individual checks with `--pass`. Evaluate more focused requests as the labelled corpus grows. Keep independent pass IDs for related errors so the author can measure which checks earn their runtime. These are abbreviated detection targets from author-reported errors. Keep the full passages and expected source spans in a private evaluation set.
 
 | Pass | Look for | Guard against false positives |
 | --- | --- | --- |
@@ -30,6 +30,7 @@ Run one check per request. Keep independent pass IDs for related errors so the a
 | `missing-possessive-determiner` | A body-part noun with an apparently omitted possessor after *shrugged* | Bare plurals can be deliberate. Require contextual evidence and default to review |
 | `missing-possessive-mark` | A name ending in *s* used as a possessor without an apostrophe, as in “Aurochs furry head” | Names used attributively and ordinary plurals |
 | `possessive-style` | “Aurochs's” or “Aurochs’s” where the author prefers “Aurochs’” | Both conventions exist. Require a configured house style or flag inconsistency only. Treat straight and curly apostrophes alike |
+| `wrong-word` | Accidental substitution of a valid word that breaks grammar or meaning in context | Require contextual evidence. Allow unusual diction, names and deliberate fragments. Defer to specific checks when applicable. |
 | `missing-word` | Other clear gaps in a clause | Defer to the more specific passes above |
 | `incomplete-sentence` | Unfinished endings such as “she ran to the.” | Interruptions, headings, verse and intentional fragments |
 | `redundant-preposition` | A stray preposition in coordinated complements, as in “considered … and then at the wall” | A second verb or changed construction may license the preposition |
@@ -38,9 +39,11 @@ Run one check per request. Keep independent pass IDs for related errors so the a
 | `tense` | Inconsistent tense within a clause or local narrative sequence | Flashbacks, quoted speech and deliberate shifts |
 | `punctuation` | Missing or misplaced sentence punctuation | Treat multi-paragraph dialogue as a sequence. An open quote continued at the next paragraph is legitimate |
 
-Run cheap exact scans for adjacent repeats and potential name variants. Use the model for ambiguity and context. Keep general checks from submitting the same finding under a second name. Each pass must permit zero findings. Do not prescribe a minimum error count.
+Run cheap exact scans for adjacent repeats and potential name variants. Send only ambiguous candidates for contextual review when exact matching can identify every possible candidate. Keep full coverage for checks that require reading the surrounding prose. Keep general checks from submitting the same finding under a second name. Each pass must permit zero findings. Do not prescribe a minimum error count.
 
 ## Proposed CLI workflow
+
+The first step supports one grouped sweep, individual checks, status and resume. The overnight workflow below remains planned.
 
 - `rustaaja-cli proofread --pass missing-be` selects one check.
 - `rustaaja-cli proofread --overnight` starts a finite whole-manuscript run immediately. Scheduling by clock time is optional future work.
@@ -56,7 +59,7 @@ A deterministic local supervisor owns the queue, timing, recovery and report. Ru
 
 1. **Preflight.** Check model readability, available resources and writable private state. Run a small known-error case and a clean control. Measure memory high water, cold start and throughput with a full-size trial request. Estimate first-sweep time from the actual scene and token inventory. Flag an infeasible overnight budget early. Record model, backend, prompt versions, configuration and seed.
 2. **Plan coverage.** Queue work by scene revision, pass, sweep and target range. Re-read and parse the scene from disk before each pass and repeat. Count tokens with the selected model's tokenizer. Split visible prose into short numbered sentence groups with a little read-only context on either side. Preserve a mapping through hidden markup to original UTF-8 ranges. Split oversized sentences with overlap and assign each target a single owning range. Never silently truncate.
-3. **Scout.** Check one category in every target sentence. Require a structured result for each target ID, including an explicit empty list when clean. Have the supervisor periodically run separate known-error and clean controls to catch a worker that returns the same answer for every request. Allow multiple findings per sentence. Reject missing IDs, truncated output and fabricated quotes. For missing words require an exact source anchor on either side of the gap. A claim of completion from the model cannot advance the queue without validation.
+3. **Scout.** Check one category in every target sentence. Require a structured result for each target ID, including an explicit empty list when clean. Have the supervisor periodically run separate known-error and clean controls to catch a worker that returns the same answer for every request. Allow multiple findings per sentence. Rustaaja supplies sentence IDs and resolves exact quotations within each identified sentence. Never ask a model to count quote occurrences. Reject missing IDs, ambiguous matches, truncated output and fabricated quotes. Preserve independently verified findings and retry only incomplete targets. For missing words require an exact source anchor on either side of the gap. A claim of completion from the model cannot advance the queue without validation.
 4. **Second reader.** Independently scan with different grouping or a different focused prompt. Hide the first reader's answers. Prioritize a complete first sweep of the book before spending the budget on repeats. Interleave scenes so a long scene cannot monopolize the queue. Start with one required sweep per check and at most one independent repeat. Reserve time for verification. A shortlist-only repeat cannot discover omissions in apparently clean text, so sample clean windows as well.
 5. **Verifier.** Give a fresh request the smallest relevant passage and one proposed issue. Ask whether the original wording is valid in context, including dialect and intentional fragments. Require a verdict with brief evidence. Agreement from repeated runs of one model is correlated. Rank by anchored evidence and verification, not vote count alone. Keep uncertain findings in a separate review section.
 6. **Consolidate.** Validate exact source anchors locally. Merge identical findings by revision, scene, location and underlying issue across readers, windows and passes. Prefer a specific category over a generic one. Merge overlapping spans only when they describe the same defect. Retain independent errors in one sentence and identical phrases at different positions. Never merge by wording alone.

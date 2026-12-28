@@ -5,6 +5,8 @@ pub mod markup;
 pub mod odt;
 mod pdf;
 pub mod project;
+#[cfg(feature = "local-proofreading")]
+pub mod proofread;
 pub mod stage;
 mod versions;
 mod xml;
