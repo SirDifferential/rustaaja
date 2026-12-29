@@ -1,6 +1,6 @@
 # GUI-07 semantic editing and word counts
 
-The author accepted GUI-06. [GUI-07](../../tasks/gui/07_SEMANTIC_EDITOR.md) is ready for review against [G06–09 and the editor portions of G16–17](../../../gui/TESTING.md). See the [usage guide](../../../../gui/README.md#edit-and-save).
+The author accepted GUI-06. GUI-07 is ready for review against [G06–09 and the editor portions of G16–17](../../../gui/TESTING.md). See the [usage guide](../../../../gui/README.md#edit-and-save).
 
 ## Editing decisions
 
@@ -50,4 +50,4 @@ All seven CTest targets passed three release repetitions and the sanitizer run. 
 
 Some edits crossing structural boundaries require raw mode. Unsupported display characters such as literal object replacement characters also require raw mode. Exact directive editing is available now. The image wizard and approximate preview belong to GUI-09. Real IME candidate positioning, screen-reader use, external clipboard exchange and mixed physical monitors still need a desktop session. The Rust suite and full publishing checks were outside this GUI milestone. No compiler, schema or public manuscript changes were made.
 
-The author accepted GUI-07 and approved [GUI-08](../../tasks/gui/08_SEARCH.md).
+The author accepted GUI-07 and approved [GUI-08](08-search.md).

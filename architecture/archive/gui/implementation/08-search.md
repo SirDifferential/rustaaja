@@ -1,6 +1,6 @@
 # GUI-08 find and replace
 
-The author accepted GUI-07. [GUI-08](../../tasks/gui/08_SEARCH.md) is ready for review against [G11](../../../gui/TESTING.md). See the [usage guide](../../../../gui/README.md#find-and-replace).
+The author accepted GUI-07. GUI-08 is ready for review against [G11](../../../gui/TESTING.md). See the [usage guide](../../../../gui/README.md#find-and-replace).
 
 ## Search and edit decisions
 
@@ -41,7 +41,7 @@ Coverage includes nested styles, Unicode, escaped brackets, raw mode, optional f
 
 Final disk checks and buffer changes run on the GUI thread. Slow storage can delay confirmation. Mixed physical displays and real desktop focus behavior remain unverified. The Rust suite and full publishing checks were outside this GUI milestone. No compiler, schema or public example changes were made.
 
-The author accepted GUI-08 and its follow-up and approved [GUI-09](../../tasks/gui/09_STYLES_PREVIEW.md).
+The author accepted GUI-08 and its follow-up and approved [GUI-09](09-author-tools.md).
 
 ## Author follow-up on 2026-12-23
 

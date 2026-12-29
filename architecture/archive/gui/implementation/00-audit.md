@@ -12,7 +12,7 @@ The [release review](../../../verification.md) identifies a candidate, with proj
 
 1. Accept this audit and the decisions below. Before a stable release, give Cargo an explicit `rustaaja-cli` binary target at `src/main.rs`, keep the internal Rust library name `novel`, and update clap, executable discovery, integration test binary paths, build instructions, examples and packaging together. Reserve `rustaaja` for the GUI. No second CLI alias or runtime Git calls. Preserve project filenames, profile names and existing `.novel-outputs.json` ownership so prior artifacts can still be cleaned.
 2. Keep schema 1 for the two optional TOML additions and protocol 1 for additive tree fields. Omitted values retain existing behavior. Older strict readers reject new keys, even when explicitly true. A successful v1 handshake alone does not establish support. Pair the GUI with the amended binary and check the new fields on a valid tree before enabling affected operations. On an invalid tree, compatibility remains unconfirmed. Keep repair available. No migrations or version bumps. If the contracts freeze first, stop and revisit compatibility.
-3. Review each [roadmap](../../../gui/ROADMAP.md) milestone separately. Start with [CLI-01](../../tasks/gui/CLI_01_ENABLED.md) after approval, then CLI-02, CLI-03 and CLI-04. Update CLI docs, examples and regression tests in the same change as each accepted amendment. Rerun release verification before freezing either contract. The Qt feasibility gate precedes application implementation.
+3. Review each milestone separately. Start with [CLI-01](cli-01-enabled.md) after approval, then CLI-02, CLI-03 and CLI-04. Update CLI docs, examples and regression tests in the same change as each accepted amendment. Rerun release verification before freezing either contract. The Qt feasibility gate precedes application implementation.
 
 ## Current interface
 
@@ -43,7 +43,7 @@ Open known schema 1 projects in repair mode even on failure. Show a stale last s
 
 ## Amendment decisions requested
 
-The [desired features](../../../gui/CLI_AMENDMENTS.md) are recorded in the supplied specification. The following precise semantics are recommendations awaiting approval.
+The original GUI specification requested the following features. The following precise semantics are recommendations awaiting approval.
 
 ### CLI-01 enabled entries
 
@@ -88,7 +88,7 @@ Recommend **W0202** once at each offending opening tag, based on the original no
 
 ## Evidence
 
-Ubuntu 24.04.5 x86-64, Rust and Cargo 1.85.0, g++ 13.3.0. No `novel` on PATH. The local binary and installed publishing tools passed the backend suite with Typst 0.15.1, qpdf 11.9.0, Poppler 24.02.0, EPUBCheck 5.2.1 and LibreOffice Writer 24.2.7.2. See [tool requirements](../../../../README.md#export-dependencies) and [tested versions](../../../verification.md). No downloads. No CMake, CTest, qmake6 or Qt6Widgets/Qt6Test pkg-config modules detected. Neither Wayland nor X11 session variables were set. Fontconfig substituted DejaVu Sans for Sitka Text. No C++ TOML library was selected. CMake, Qt Test, editor, IME, DPI and Wayland checks belong to later gates and were not run.
+Ubuntu 24.04.5 x86-64, Rust and Cargo 1.85.0, g++ 13.3.0. No `novel` on PATH. The local binary and installed publishing tools passed the backend suite with Typst 0.15.1, qpdf 11.9.0, Poppler 24.02.0, EPUBCheck 5.2.1 and LibreOffice Writer 24.2.7.2. See [tool requirements](../../../../README.md#linux) and [tested versions](../../../verification.md). No downloads. No CMake, CTest, qmake6 or Qt6Widgets/Qt6Test pkg-config modules detected. Neither Wayland nor X11 session variables were set. Fontconfig substituted DejaVu Sans for Sitka Text. No C++ TOML library was selected. CMake, Qt Test, editor, IME, DPI and Wayland checks belong to later gates and were not run.
 
 ```sh
 git rev-parse HEAD

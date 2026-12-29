@@ -1,10 +1,8 @@
 # Semantic editor contract
 
-## Feasibility gate
+## Widget choice
 
-See the [GUI-01 results](../archive/gui/implementation/01-editor.md). The accepted widget is QTextEdit.
-
-GUI-01 evaluates Qt QTextEdit vs QPlainTextEdit with wrapping and optional justification, hidden tag projection, no persisted rich text, visual navigation and UTF-8/UTF-16 mapping. Native text engine must perform input, selection, layout, scrolling, IME, accessibility, clipboard and undo where practical; do not implement a custom engine. Prototype uses small original scenes, native Wayland and performance measurements; choose widget based on evidence. QTextEdit internal formats permitted solely for display, disable rich-text input, auto-format, HTML clipboard insertion and formatting shortcuts that bypass semantic commands. Qt supports UTF-16 QString; source can use std::string/QByteArray UTF-8, strict roundtrip and mapping required. No forced whole-novel parser on keystroke. If hidden-tag editing cannot be made safe/fast, stop for author decision; don't expose tags in normal mode silently.
+The [GUI-01 experiment](../archive/gui/implementation/01-editor.md) compared QTextEdit and QPlainTextEdit with wrapping and justification. Rustaaja uses QTextEdit for layout, input methods, selection, scrolling and accessibility. The displayed document is a projection of the UTF-8 source. Selection and editing map Qt UTF-16 positions back to source bytes. Rich-text input, HTML insertion and shortcuts that bypass semantic editing are disabled. Editing a scene does not require parsing the entire book.
 
 ## Three modes
 

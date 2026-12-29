@@ -25,7 +25,7 @@ rustaaja-cli clean
 | `tree` | Lists registered paths in manifest order and reports exclusions without parsing prose. |
 | `stats` | Counts words before typography changes. Reports dedication and back matter separately. Markup, captions and generated text are excluded. |
 | `build` | Compiles an individual format or all three default profiles. All active scenes are validated before selection. |
-| `clean` | Removes compiler-owned files under `build/`. See [recovery](../../docs/README.md#generated-files-and-recovery) for interrupted builds and unknown entries. |
+| `clean` | Removes compiler-owned files under `build/`. See [recovery](../../docs/using-rustaaja.md#generated-files-and-recovery) for interrupted builds and unknown entries. |
 
 With `--strict`, warnings fail validation and block publication. For example, `[emphasis] [/emphasis]` gives [W0202](MARKUP_LANGUAGE.md) at the opening tag. Ordinary validation accepts it. The empty pair `[emphasis][/emphasis]` fails with E0205 in both modes. Disabled entries and unregistered paths are informational. The tree shows both explicit and inherited disabling. Statistics, chapter numbers, navigation and exports include only active entries. See [enabled settings](PROJECT_FORMAT.md#structuretoml). The CLI writes human-readable errors to stderr and results to stdout.
 

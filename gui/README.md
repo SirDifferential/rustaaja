@@ -152,7 +152,7 @@ The button needs the original undo entries and unchanged files on disk. A struct
 
 ## Validate and build
 
-Open **File → Build** and choose a format and a matching profile from `export-profiles/`. Install the [export dependencies](../README.md#export-dependencies) for that format. **Validate** checks the entire active project against the selected profile. **Validate all profiles** broadens that check. **Strict** makes warnings stop validation or publication.
+Open **File → Build** and choose a format and a matching profile from `export-profiles/`. Install the [export dependencies](../README.md#linux) for that format. **Validate** checks the entire active project against the selected profile. **Validate all profiles** broadens that check. **Strict** makes warnings stop validation or publication.
 
 - Leave every scene checked for a full book with the profile’s front matter and back matter.
 - Uncheck a part, chapter or scene to make a partial copy. Use **Partial even when all scenes are selected** for a narrative-only copy of the whole book. Partial builds keep chapter numbering and omit part headings, front matter, visible contents, back matter and cover. EPUB retains navigation.
@@ -166,7 +166,7 @@ The compiler keeps its own output under `build/`. The GUI copies the verified ar
 
 ## Test
 
-The compiler tests use temporary projects and export ODT and EPUB files. Install the [ODT and EPUB dependencies](../README.md#export-dependencies), including EPUBCheck, and set `ODF_SCHEMA_DIR` before running
+The compiler tests use temporary projects and export ODT and EPUB files. Install the [ODT and EPUB dependencies](../README.md#linux), including EPUBCheck, and set `ODF_SCHEMA_DIR` before running
 
 ```sh
 ctest --test-dir target/gui --output-on-failure
@@ -190,7 +190,7 @@ target/gui/dictionary-test workerCache
 
 To test another compiler, add `-DRUSTAAJA_CLI=/absolute/path/to/rustaaja-cli` when configuring CMake. This changes only the test executable. The [GUI-02 report](../architecture/archive/gui/implementation/02-foundation.md) describes the client contract and checks.
 
-Read the [repository instructions](../AGENTS.md), [GUI instructions](AGENTS.md) and [roadmap](../architecture/gui/ROADMAP.md). Each milestone needs acceptance before the next one starts.
+Read the [repository instructions](../AGENTS.md) and [GUI instructions](AGENTS.md). Each milestone needs acceptance before the next one starts.
 
 ## Contracts
 - [Architecture and UI](../architecture/gui/DESIGN.md)
@@ -198,7 +198,7 @@ Read the [repository instructions](../AGENTS.md), [GUI instructions](AGENTS.md) 
 - [Semantic editor](../architecture/gui/EDITOR.md)
 - [Search, styles, assets and preview](../architecture/gui/AUTHOR_TOOLS.md)
 - [Compiler integration and build](../architecture/gui/CLI_CLIENT.md)
-- [CLI amendments](../architecture/gui/CLI_AMENDMENTS.md)
+- [CLI specification](../architecture/cli/CLI_SPECIFICATION.md)
 - [Statistics and preferences](../architecture/gui/STATISTICS_SETTINGS.md)
 - [Tests and acceptance](../architecture/gui/TESTING.md)
-- [Roadmap](../architecture/gui/ROADMAP.md)
+- [Implementation reports](../architecture/archive/gui/implementation/)

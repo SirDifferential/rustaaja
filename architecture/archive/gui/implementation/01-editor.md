@@ -1,6 +1,6 @@
 # GUI-01 editor feasibility
 
-**Accepted by the author** — use Qt 6 Widgets `QTextEdit` with a disposable display document and source-based undo. The [standalone experiment](../../../../gui/README.md#try-the-editor-experiment) demonstrates hidden markup and native justification. The compiler stays authoritative. This is a feasibility decision. The production editor and application foundation remain separate milestones.
+**Accepted by the author** — use Qt 6 Widgets `QTextEdit` with a disposable display document and source-based undo. The standalone experiment demonstrated hidden markup and native justification. The compiler stays authoritative. The prototype was retired after the [production editor](07-semantic.md) was implemented. The commands below refer to the prototype preserved in Git revision `9bfb016`.
 
 ![The sample in the running editor with nested highlights, verse, an image and a page break](01-editor.png)
 
@@ -8,7 +8,7 @@ The screenshot uses original sample prose and the installed DejaVu Serif fallbac
 
 ## Why QTextEdit
 
-In Qt 6.4.2, both widgets wrapped the same paragraph into 67 lines at 450 logical pixels. The [comparison test](../../../../gui/prototype/test.cpp) measured the horizontal cursor position after the last non-space character of every wrapped line except the final line. It checked the result of laying out text as well as the requested setting.
+In Qt 6.4.2, both widgets wrapped the same paragraph into 67 lines at 450 logical pixels. The comparison test measured the horizontal cursor position after the last non-space character of every wrapped line except the final line. It checked the result of laying out text as well as the requested setting.
 
 | Widget | Left aligned range in logical pixels | Justified range |
 | --- | ---: | ---: |
@@ -19,10 +19,10 @@ QTextEdit also supplies the text layout, native selection, scrolling, input meth
 
 ## Editing evidence
 
-- **G06.** The [projection](../../../../gui/prototype/projection.cpp) keeps source bytes and derives a UTF-16 document. Each visible UTF-16 unit points to its half-open source byte interval. Surrogate halves and protected multi-character escapes share their interval. CRLF occupies one displayed newline. A hidden opening tag maps to the following visible position. Qt grapheme boundaries guard edits and diagnostic jumps. Invalid UTF-8 is refused. Unsupported markup keeps raw editing available. All 60 active, registered [example](../../../../examples/wanderers-journal-2/README.md) scene files, totalling 658,459 bytes, survived formatted → raw → formatted switches without a byte change.
-- **G07.** The [editing experiment](../../../../gui/prototype/editor.cpp) checks mixed selection toggles, removal in the middle, nesting, splitting at paragraphs, whitespace refusal, paragraph expansion, outside and inside insertion, empty span removal and atomic marker deletion. A selection matrix replaces text with a literal bracket at every legal pair of endpoints of a short nested Unicode fixture. It checks the resulting text, offsets and styles against a fresh projection, then undoes the change. A separate edited sample with artwork, nested styles, escaped brackets and a paragraph split passed the real CLI's strict validation in a disposable project.
+- **G06.** The projection keeps source bytes and derives a UTF-16 document. Each visible UTF-16 unit points to its half-open source byte interval. Surrogate halves and protected multi-character escapes share their interval. CRLF occupies one displayed newline. A hidden opening tag maps to the following visible position. Qt grapheme boundaries guard edits and diagnostic jumps. Invalid UTF-8 is refused. Unsupported markup keeps raw editing available. All 60 active, registered [example](../../../../examples/wanderers-journal-2/README.md) scene files, totalling 658,459 bytes, survived formatted → raw → formatted switches without a byte change.
+- **G07.** The editing experiment checks mixed selection toggles, removal in the middle, nesting, splitting at paragraphs, whitespace refusal, paragraph expansion, outside and inside insertion, empty span removal and atomic marker deletion. A selection matrix replaces text with a literal bracket at every legal pair of endpoints of a short nested Unicode fixture. It checks the resulting text, offsets and styles against a fresh projection, then undoes the change. A separate edited sample with artwork, nested styles, escaped brackets and a paragraph split passed the real CLI's strict validation in a disposable project.
 - **G08.** Tests cover wrapped Home/End, Up/Down and preferred horizontal position, PageUp/Down, Ctrl+word movement, Shift selections, Ctrl+Delete, Ctrl+Up/Down by actual newline, resize, one Enter, combining marks, non-BMP characters, dead-key and IME event sequences. Clipboard tests exercise a balanced semantic fragment, literal text with HTML present, invalid custom MIME fallback and cut. A failed clipboard write leaves the selection intact.
-- **G09.** Each [buffer](../../../../gui/prototype/editor.h) keeps UTF-8 source, saved bytes, revision and reversible byte deltas. Navigation ends typing groups. Undo to saved bytes clears dirty state. Switching buffers preserves independent histories. The tests exercise redo, stale revision refusal, coalescing, a configurable step cap and eviction of complete commands by estimated size. No structural edits enter history.
+- **G09.** Each buffer keeps UTF-8 source, saved bytes, revision and reversible byte deltas. Navigation ends typing groups. Undo to saved bytes clears dirty state. Switching buffers preserves independent histories. The tests exercise redo, stale revision refusal, coalescing, a configurable step cap and eviction of complete commands by estimated size. No structural edits enter history.
 
 ## G20 measurements
 
@@ -53,7 +53,7 @@ Qt Test delivered preedit, commit, replacement and dead-key events. The accessib
 
 ## Reproduction
 
-The author accepted [CLI-04](cli-04-protocol.md) and approved this [experiment](../../tasks/gui/01_EDITOR_FEASIBILITY.md). Compiler revision `b5ce871c0ad090225fc677537e27729eec558b0a`, Ubuntu 24.04.5, GCC 13.2, Qt 6.4.2, CMake 3.28.3 and Ninja. From the repository root in the sandbox, build the CLI for the two integration checks, then configure the standalone [CMake project](../../../../gui/prototype/CMakeLists.txt).
+The author accepted [CLI-04](cli-04-protocol.md) and approved this experiment. Compiler revision `b5ce871c0ad090225fc677537e27729eec558b0a`, Ubuntu 24.04.5, GCC 13.2, Qt 6.4.2, CMake 3.28.3 and Ninja. From the repository root in the sandbox, build the CLI for the two integration checks, then configure the standalone CMake project.
 
 ```sh
 cargo build --locked --offline
@@ -76,4 +76,4 @@ cmake --build target/gui01/sanitize -j 2
 QT_QPA_PLATFORM=offscreen UBSAN_OPTIONS=halt_on_error=1 ctest --test-dir target/gui01/sanitize --output-on-failure
 ```
 
-[GUI-02 application foundation and subprocess client](../../tasks/gui/02_FOUNDATION.md) was authorized after acceptance of this experiment.
+[GUI-02 application foundation and subprocess client](02-foundation.md) was authorized after acceptance of this experiment.

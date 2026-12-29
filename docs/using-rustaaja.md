@@ -1,10 +1,10 @@
 # Using rustaaja
 
-[GUI hotkeys](HOTKEYS.md) · [Desktop guide](../gui/README.md) · [Local proofreading](proofreading.md)
+[GUI hotkeys](hotkeys.md) · [Desktop guide](../gui/README.md) · [Local proofreading](proofreading.md)
 
 Write one UTF-8 text file per scene. Arrange scenes in `structure.toml`, define markup tags in `markup.toml` and choose how each format renders them in `export-profiles/`. You can use any text editor.
 
-Start with the [Linux CLI build instructions](../README.md#build-and-run-on-linux) and [export dependencies](../README.md#export-dependencies).
+Start with the [Linux build instructions and export dependencies](../README.md#linux).
 
 ## Your first book
 

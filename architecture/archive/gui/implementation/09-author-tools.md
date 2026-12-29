@@ -1,6 +1,6 @@
 # GUI-09 styles, images and print preview
 
-The author accepted GUI-08 and its follow-up. [GUI-09](../../tasks/gui/09_STYLES_PREVIEW.md) is ready for review against [G12 and G13](../../../gui/TESTING.md). See the [usage guide](../../../../gui/README.md#styles-images-and-print-preview).
+The author accepted GUI-08 and its follow-up. GUI-09 is ready for review against [G12 and G13](../../../gui/TESTING.md). See the [usage guide](../../../../gui/README.md#styles-images-and-print-preview).
 
 ## Editing decisions
 
@@ -45,4 +45,4 @@ Tests exercised the dialogs, clickable disabled references, stale revisions, inj
 
 Real desktop file chooser interaction and mixed physical displays remain unverified. No compiler or export format changed. Rust and full publishing suites were outside this GUI milestone.
 
-The author accepted GUI-09 and the Enter-key fix and approved [GUI-10](../../tasks/gui/10_BUILD.md).
+The author accepted GUI-09 and the Enter-key fix and approved [GUI-10](10-build.md).

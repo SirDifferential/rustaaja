@@ -1,6 +1,6 @@
 # GUI-11 integration and performance
 
-Tested on 2026-12-23 against compiler commit `47fab314ea40` with the GUI changes in this milestone. The [assigned scope](../../tasks/gui/11_INTEGRATION.md) includes the approved [public novel](../../../../examples/wanderers-journal-2). All edits and exports used disposable copies. No private manuscript, generated book or output artifact was added.
+Tested on 2026-12-23 against compiler commit `47fab314ea40` with the GUI changes in this milestone. The assigned scope includes the approved [public novel](../../../../examples/wanderers-journal-2). All edits and exports used disposable copies. No private manuscript, generated book or output artifact was added.
 
 ## Memory and larger books
 
@@ -67,7 +67,7 @@ The [matrix](../../../gui/TESTING.md) is covered by the following automated chec
 
 ## Verification
 
-Ubuntu 24.04 x86-64, GCC 13.3, Qt 6.4.2, toml++ 3.4.0, libunistring 1.1, Ninja 1.11.1, CMake 3.28.3, clang-format 18.1.3, Rust and Cargo 1.85.0, rustaaja-cli 0.1.0, Typst 0.15.1, EPUBCheck 5.2.1, qpdf 11.9.0. From the repository root with the [export dependencies](../../../../README.md#export-dependencies) installed, these checks passed (91 Rust tests, ten CTest targets repeated three times in release and all ten under ASan and UBSan).
+Ubuntu 24.04 x86-64, GCC 13.3, Qt 6.4.2, toml++ 3.4.0, libunistring 1.1, Ninja 1.11.1, CMake 3.28.3, clang-format 18.1.3, Rust and Cargo 1.85.0, rustaaja-cli 0.1.0, Typst 0.15.1, EPUBCheck 5.2.1, qpdf 11.9.0. From the repository root with the [export dependencies](../../../../README.md#linux) installed, these checks passed (91 Rust tests, ten CTest targets repeated three times in release and all ten under ASan and UBSan).
 
 ```bash
 cargo fmt --all -- --check

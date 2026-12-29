@@ -1,6 +1,6 @@
 # CLI-03 whitespace-only inline styles
 
-The author accepted [CLI-02](cli-02-image-overrides.md) and approved [CLI-03](../../tasks/gui/CLI_03_WHITESPACE.md). This completes the compiler changes for [G19](../../../gui/TESTING.md) on top of `667da0cbfedef0c23c4d80b279f3cecc04bd36c9`. The author accepted this milestone.
+The author accepted [CLI-02](cli-02-image-overrides.md) and approved CLI-03. This completes the compiler changes for [G19](../../../gui/TESTING.md) on top of `667da0cbfedef0c23c4d80b279f3cecc04bd36c9`. The author accepted this milestone.
 
 The [markup contract](../../../cli/MARKUP_LANGUAGE.md) now specifies W0202. The diagnostic namespace had W0201 for a collapsed newline and no previous W0202. No schema, protocol or existing diagnostic numbers changed.
 

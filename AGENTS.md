@@ -1,6 +1,6 @@
 # Working on novel
 
-Read the [user documentation](docs/README.md) and [architecture](architecture/README.md) relevant to the change. Keep scope to the assigned work. A separate GUI can use the CLI and NDJSON as its integration boundary.
+Read the [user documentation](docs/using-rustaaja.md) and [architecture](architecture/README.md) relevant to the change. Keep scope to the assigned work. A separate GUI can use the CLI and NDJSON as its integration boundary.
 
 - The author's explicit decisions override examples/references. Never reverse-engineer or reproduce Scrivener's WYSIWYG/RTF, generated CSS, page-style proliferation, or implement an importer. One-time private extraction outside this repo is permitted only with author agreement.
 - Rust CLI and library core; Linux first. No Python application. Prefer justified maintained libraries (TOML, ZIP, XML, Unicode) and existing typesetter/validators; avoid homegrown alternatives. Isolate OS and engine integration. Record versions and rationale in decision records.

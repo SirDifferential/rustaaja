@@ -1,6 +1,6 @@
 # Editable ODT
 
-Install the [ODT tools and schemas](../../README.md#odt-schemas). Run `rustaaja-cli build odt` to create `build/odt.odt`. For a critique copy, use `rustaaja-cli build odt --chapters 1-2`. Save edits separately and merge them into the source files manually. Rebuilding replaces the generated file.
+Install the [ODT tools and schemas](../../README.md#linux). Run `rustaaja-cli build odt` to create `build/odt.odt`. For a critique copy, use `rustaaja-cli build odt --chapters 1-2`. Save edits separately and merge them into the source files manually. Rebuilding replaces the generated file.
 
 ## Page setup
 

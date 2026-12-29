@@ -25,7 +25,6 @@
 !/cmake/test-bundle.sh
 !/cli/
 !/cli/Cargo.toml
-!/todo.txt
 
 # Rust code, starter templates and tests
 !/cli/src/
@@ -54,7 +53,7 @@
 !/architecture/**/*.md
 !/architecture/archive/gui/implementation/01-editor.png
 
-# Desktop application and editor prototype
+# Desktop application
 !/gui/
 !/gui/*.md
 !/gui/CMakeLists.txt
@@ -71,10 +70,6 @@
 
 # Only the two authorized public examples, never arbitrary book directories
 !/examples/
-!/examples/gui/
-!/examples/gui/README.md
-!/examples/gui/theme.toml
-!/examples/gui/stats.toml
 !/examples/example-novel/
 !/examples/example-novel/**/
 !/examples/example-novel/.gitignore

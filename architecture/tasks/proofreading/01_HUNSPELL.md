@@ -1,6 +1,6 @@
 # PR-01 — Hunspell and dictionary discovery
 
-**Requires** none. Read the [live spelling design](../../PROOFREADING.md#two-independent-tools).
+**Requires** none. Read the [live spelling design](../../PROOFREADING.md#proofreading-modes).
 
 - [x] Integrate the Hunspell library into the Qt GUI. Expose a narrow word lookup operation. Never request suggestions or launch a process per word.
 - [x] Supply a usable US English default. Verify redistribution rights, attribution and notices for the library and dictionary. Document the required system dictionary package if bundling is unsuitable.

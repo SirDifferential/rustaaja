@@ -22,7 +22,7 @@ For each task record compiler commit, Qt version, OS/session (Wayland/X11), exac
 | G16 | Local word count excludes tags/attrs, selection count, parent+child dedup, inactive exclusion/unknown counts, dirty revisions, selected build counts, compare Unicode cases with actual CLI. |
 | G17 | Signed session net words +/− including undo/redo/discard, save no double count, structure/disable changes no delta, external reload no authored delta, session reset, **Other files** excluded. |
 | G18 | Project timer idle/minimized counted, monotonic checkpoint and close, reopen accumulation, duplicate process prevented, save failure retry no double-add, corrupt stats not overwritten, crash loss limited to since checkpoint; no manuscript/export effect. |
-| G19 | CLI enabled flags, image overrides and whitespace warning regression per CLI_AMENDMENTS; existing default CLI behaviour unchanged; disabled inactive content not parsed; resolved variant only output, strict CLI warnings. |
+| G19 | [Enabled flags](../archive/gui/implementation/cli-01-enabled.md), [image overrides](../archive/gui/implementation/cli-02-image-overrides.md) and [whitespace warnings](../archive/gui/implementation/cli-03-whitespace.md) preserve CLI defaults. Skip inactive content, export only the resolved image variant and check warnings in strict mode. |
 | G20 | Reasoned 500k manuscript and 1.5m aggregate buffer estimate, active layout only, memory/time measurements on representative scenes/external approved sample, responsive build/save/search, no massive synthetic fixture. |
 
 ## Essential failure cases
@@ -35,4 +35,4 @@ For each task record compiler commit, Qt version, OS/session (Wayland/X11), exac
 - Fake CLI emits fragmented UTF-8, error after artifact, exit 0 without terminal, cancel, source change, bad path artifact outside build. Destination old file untouched on failure.
 - Session stats clock injectable for deterministic checkpoint tests without waiting two minutes; project time local state never compiler data; dimension estimates not guaranteed.
 
-User acceptance: manual keyboard and theme inspection on user's Wayland environment and sample novel, real CLI export and critique selection, no repo manuscript additions. Spellchecker entirely deferred. Document unresolved feasibility and limitations rather than claim validated features. Release review with G01–G20 evidence.
+User acceptance: manual keyboard and theme inspection on user's Wayland environment and sample novel, real CLI export and critique selection, no repo manuscript additions. See the separate [live spelling tests](../tasks/proofreading/04_SPELLING_ACCEPTANCE.md). Document unresolved feasibility and limitations rather than claim validated features. Release review with G01–G20 evidence.

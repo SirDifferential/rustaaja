@@ -1,6 +1,6 @@
 # GUI-10 build and diagnostics
 
-The author accepted GUI-09 and the cursor fix. [GUI-10](../../tasks/gui/10_BUILD.md) is ready for review against [G14–G16](../../../gui/TESTING.md). See the [usage guide](../../../../gui/README.md#validate-and-build).
+The author accepted GUI-09 and the cursor fix. GUI-10 is ready for review against [G14–G16](../../../gui/TESTING.md). See the [usage guide](../../../../gui/README.md#validate-and-build).
 
 ## Compiler workflow
 
@@ -45,4 +45,4 @@ All ten CTest targets passed three release repetitions and one AddressSanitizer 
 
 Native desktop Save As interaction, opening an external editor and physical mixed-display behavior remain unverified. The Rust suite was outside this GUI milestone. Tests used the existing real CLI and its export validators.
 
-The author approved GUI-10 and authorized [GUI-11](../../tasks/gui/11_INTEGRATION.md).
+The author approved GUI-10 and authorized [GUI-11](11-integration.md).

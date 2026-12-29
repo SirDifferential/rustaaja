@@ -10,7 +10,7 @@ The author approved Rustaaja 0.1.0 for Linux x86-64 on 2026-12-23. This complete
 
 The approved archive is `rustaaja-0.1.0-linux-x86_64.tar.gz`. Its verified SHA-256 digest is `374e02cb13057e153b6eee831c8af8dca4ea8823a432ea473cc14ab562c66c42`.
 
-The [release notes](../../RELEASE_NOTES.md) cover installation, dependencies, editing safety and limitations. The [desktop guide](../../gui/README.md) and [hotkeys](../../docs/HOTKEYS.md) describe the editor. The [README](../../README.md#export-dependencies) gives the export tool versions and installation commands.
+The [release notes](../../RELEASE_NOTES.md) cover installation, dependencies, editing safety and limitations. The [desktop guide](../../gui/README.md) and [hotkeys](../../docs/hotkeys.md) describe the editor. The [README](../../README.md#linux) gives the export tool versions and installation commands.
 
 ### Package and compatibility
 
