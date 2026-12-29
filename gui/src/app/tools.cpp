@@ -1,5 +1,8 @@
 #include "app/browser.h"
 #include "app/printview.h"
+#ifdef RUSTAAJA_LOCAL_PROOFREADING
+#include "app/review.h"
+#endif
 #include "app/window.h"
 #include "project/art.h"
 #include "project/styles.h"
@@ -71,6 +74,14 @@ void Window::authorTools() {
         printView->present();
     });
     browser->preview->addPrintPreview(preview);
+#ifdef RUSTAAJA_LOCAL_PROOFREADING
+    projectMenu->addAction("Proofreading…", this, [this] {
+        auto review = findChild<ReviewDialog *>();
+        if (!review)
+            review = new ReviewDialog(*browser, this);
+        review->present(overrideCli.isEmpty() ? settings.cli : overrideCli);
+    });
+#endif
     connect(editor, &RawEdit::imageRequested, this, &Window::insertImage);
 }
 void Window::manageStyles() {

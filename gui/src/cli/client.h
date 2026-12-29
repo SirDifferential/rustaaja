@@ -3,6 +3,7 @@
 #include <QObject>
 
 namespace rustaaja {
+QString locateCli(const QString &configured);
 
 // One client per project session. Arguments start with the subcommand.
 // For init the root names the destination and arguments contains just "init".

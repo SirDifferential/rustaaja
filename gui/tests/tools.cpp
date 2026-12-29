@@ -306,7 +306,12 @@ class ToolTest : public QObject {
         auto menu = qobject_cast<QMenu *>(viewAction->parent());
         QVERIFY(menu);
         QCOMPARE(menu->title(), "&Project");
+#ifdef RUSTAAJA_LOCAL_PROOFREADING
+        QCOMPARE(menu->actions().size(), 4);
+        QCOMPARE(menu->actions().at(2)->text(), "Proofreading…");
+#else
         QCOMPARE(menu->actions().size(), 3);
+#endif
         QCOMPARE(menu->actions().first()->text(), "Manage styles…");
         QCOMPARE(menu->actions().at(1), viewAction);
         QTRY_COMPARE(menu->actions().last()->text(), "Refresh project");

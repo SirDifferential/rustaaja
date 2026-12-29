@@ -156,4 +156,18 @@ A completed sweep exits 0 even with findings. A worker failure before screening 
 
 Reports live under `$XDG_STATE_HOME/rustaaja/proofreading/RUN_ID/report.json` (normally `~/.local/state/rustaaja/proofreading/`). They contain private file paths, short evidence, source revisions, progress and settings. Delete the run directory when no longer needed. Each finding uses a one-based line and Unicode column and a zero-based, end-exclusive UTF-8 byte range in the original file. A range can cross markup tags. Paragraph and screening group indices in JSON are zero-based. Screening groups identify what triggered review. They do not establish the diagnosis.
 
-Run proofreading and inspect reports manually in the CLI. Live spelling remains available in the GUI. See the [remaining work](../architecture/tasks/proofreading/06_PROOFREAD_CLI.md).
+## Review saved runs
+
+Use [Project → Proofreading…](../gui/README.md#review-saved-proofreading-runs) in the desktop app or run the following from the book root with a local-proofreading build. Neither needs a model or server to review results. Deterministic checks do not create saved runs.
+
+```sh
+rustaaja-cli proofread review list
+rustaaja-cli proofread review list --all
+rustaaja-cli proofread review show RUN_ID
+```
+
+These commands print one version 1 JSON object. The list contains summaries without evidence. It includes older, unlinked runs when at least one path and source revision match. Use `--all` for other projects, moved books and unreadable reports. New reports identify the project by a digest of its canonical root path. For a moved book or older run, `proofread review associate RUN_ID TOKEN` replaces its project link. Verify the match count and ID first.
+
+`show` includes the linked run's scenes, coverage, pending work and findings. Each finding has a zero-based `index` and a `resolved` flag. Use `proofread review resolve RUN_ID TOKEN INDEX` or `proofread review reopen RUN_ID TOKEN INDEX`. Use the latest `token` for that run from the list or detail response. Refresh after a change. The CLI rejects stale requests. Active runs are read-only.
+
+The private `review.json` beside `report.json` stores the link and resolved occurrences, including their evidence. Resuming a scan uses the original checkpoint. The CLI's `--status` continues to show the original findings. **Permanent deletion** with `proofread review delete RUN_ID TOKEN` removes the entire linked run directory, including additional files. The CLI does not prompt.

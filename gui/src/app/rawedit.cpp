@@ -210,6 +210,29 @@ void RawEdit::justify(bool enabled) {
     option.setAlignment(enabled ? Qt::AlignJustify : Qt::AlignLeft);
     document()->setDefaultTextOption(option);
 }
+bool RawEdit::selectSourceRange(qint64 start, qint64 end) {
+    auto b = buffer();
+    auto valid = [b](qint64 pos) {
+        return pos >= 0 && pos <= b->bytes.size() &&
+               (pos == b->bytes.size() || (b->bytes[pos] & 0xc0) != 0x80);
+    };
+    if (!b || start > end || !valid(start) || !valid(end))
+        return false;
+    int from = b->position(start), to = b->position(end);
+    if (formatted) {
+        auto first = map.position(start), last = map.position(end);
+        if (first < last && map.cells[first].lo == start && map.cells[last - 1].hi == end) {
+            from = first;
+            to = last;
+        } else if (!revealMode(false)) {
+            return false;
+        }
+    }
+    select(from, to);
+    ensureCursorVisible();
+    setFocus();
+    return true;
+}
 void RawEdit::goTo(int line) {
     if (formatted) {
         auto pos = map.location(buffer()->bytes, line);

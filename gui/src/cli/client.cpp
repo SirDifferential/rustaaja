@@ -12,8 +12,7 @@
 #include <utility>
 
 namespace rustaaja {
-namespace {
-QString locate(const QString &configured) {
+QString locateCli(const QString &configured) {
     if (!configured.isEmpty()) {
         QFileInfo file(configured);
         return file.isAbsolute() && file.isFile() && file.isExecutable() ? file.canonicalFilePath()
@@ -24,6 +23,7 @@ QString locate(const QString &configured) {
         return sibling.canonicalFilePath();
     return QStandardPaths::findExecutable("rustaaja-cli");
 }
+namespace {
 constexpr int graceMs = 400;
 constexpr int logLimit = 64 * 1024;
 } // namespace
@@ -132,7 +132,7 @@ class Job final : public QObject {
             complete();
             return;
         }
-        auto program = locate(client.configured);
+        auto program = locateCli(client.configured);
         auto &request = result.request;
         auto args = request.arguments;
         QString cmd = args.value(0);

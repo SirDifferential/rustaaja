@@ -65,6 +65,14 @@ pub struct Progress {
     changes: u8,
     by_check: BTreeMap<String, usize>,
 }
+impl Progress {
+    pub(super) fn reviews(&self) -> usize {
+        self.reviewed.len()
+    }
+    pub(super) fn gaps(&self) -> &BTreeMap<String, String> {
+        &self.gaps
+    }
+}
 
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default)]

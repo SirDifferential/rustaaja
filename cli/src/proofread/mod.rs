@@ -13,6 +13,8 @@ mod overnight;
 use overnight::stop_worker;
 #[cfg(feature = "local-proofreading")]
 mod report;
+#[cfg(feature = "local-proofreading")]
+mod review;
 mod rules;
 #[cfg(feature = "local-proofreading")]
 mod server;
@@ -28,7 +30,14 @@ use std::path::PathBuf;
 type Result<T> = std::result::Result<T, String>;
 
 #[derive(clap::Args, Default)]
+#[cfg_attr(
+    feature = "local-proofreading",
+    command(args_conflicts_with_subcommands = true)
+)]
 pub struct Options {
+    #[cfg(feature = "local-proofreading")]
+    #[command(subcommand)]
+    review: Option<review::Command>,
     /// Run deterministic checks only. Requires no model or inference software.
     #[arg(long)]
     #[cfg_attr(not(feature = "local-proofreading"), arg(required = true))]
@@ -103,6 +112,19 @@ pub struct Options {
 }
 
 pub fn run(path: &Path, opts: &Options) -> Status {
+    #[cfg(feature = "local-proofreading")]
+    if let Some(cmd) = &opts.review {
+        return match review::run(path, cmd) {
+            Ok(value) => {
+                println!("{value}");
+                Status::Success
+            }
+            Err(error) => {
+                eprintln!("proofread review: {error}");
+                Status::Arguments
+            }
+        };
+    }
     #[cfg(feature = "local-proofreading")]
     if !opts.deterministic {
         return model::run(path, opts);

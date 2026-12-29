@@ -96,6 +96,9 @@ impl Scene {
 pub struct Report<'a> {
     version: u8,
     pub run_id: String,
+    project_id: String,
+    started_at: u64,
+    checkpoint_at: u64,
     fingerprint: String,
     pub recoveries: Vec<String>,
     pub peak_worker_kib: Option<u64>,
@@ -153,9 +156,13 @@ impl<'a> Report<'a> {
         if unsafe { libc::flock(lock.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 {
             return Err("Run is already active or cannot be locked".into());
         }
+        let run_id = dir.file_name().unwrap().to_string_lossy().into_owned();
         let mut report = Self {
             version: 1,
-            run_id: dir.file_name().unwrap().to_string_lossy().into_owned(),
+            started_at: start_time(&run_id).ok_or("Invalid run ID")?,
+            checkpoint_at: 0,
+            project_id: super::review::project_id(&project.root)?,
+            run_id,
             fingerprint,
             vocabulary,
             _lock: lock,
@@ -229,6 +236,10 @@ impl<'a> Report<'a> {
         Ok(report)
     }
     pub fn save(&mut self) -> Result<()> {
+        self.checkpoint_at = SystemTime::now()
+            .duration_since(SystemTime::UNIX_EPOCH)
+            .map_err(|e| e.to_string())?
+            .as_secs();
         if self.overnight.is_some() {
             super::overnight::summarize(self);
         }
@@ -374,7 +385,15 @@ pub fn root() -> Result<PathBuf> {
     Ok(super::config::home("XDG_STATE_HOME", ".local/state")?.join("proofreading"))
 }
 
-fn directory(id: &str) -> Result<PathBuf> {
+pub(super) fn start_time(id: &str) -> Option<u64> {
+    let (nanos, pid) = id.split_once('-')?;
+    pid.parse::<u32>().ok()?;
+    (nanos.parse::<u128>().ok()? / 1_000_000_000)
+        .try_into()
+        .ok()
+}
+
+pub(super) fn directory(id: &str) -> Result<PathBuf> {
     if id.is_empty() || !id.bytes().all(|c| c.is_ascii_digit() || c == b'-') {
         return Err("Invalid run ID".into());
     }
@@ -385,12 +404,26 @@ fn directory(id: &str) -> Result<PathBuf> {
     Ok(path)
 }
 
+pub(super) fn lock(dir: &std::path::Path, write: bool) -> Result<(fs::File, bool)> {
+    let handle = fs::File::options()
+        .read(true)
+        .custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW)
+        .open(dir)
+        .map_err(|e| e.to_string())?;
+    let mode = if write { libc::LOCK_EX } else { libc::LOCK_SH };
+    // SAFETY: nonblocking lock on an open directory, released on drop.
+    let idle = unsafe { libc::flock(handle.as_raw_fd(), mode | libc::LOCK_NB) } == 0;
+    if !idle && (write || std::io::Error::last_os_error().kind() != std::io::ErrorKind::WouldBlock)
+    {
+        return Err("Run is active or cannot be locked".into());
+    }
+    Ok((handle, idle))
+}
+
 pub fn status(id: &str, json: bool) -> Result<crate::Status> {
     let dir = directory(id)?;
     let file = dir.join("report.json");
-    let handle = fs::File::open(dir).map_err(|e| e.to_string())?;
-    // SAFETY: shared nonblocking lock on an open directory, released on drop.
-    let idle = unsafe { libc::flock(handle.as_raw_fd(), libc::LOCK_SH | libc::LOCK_NB) } == 0;
+    let (_handle, idle) = lock(&dir, false)?;
     let mut report: serde_json::Value =
         serde_json::from_slice(&fs::read(&file).map_err(|e| e.to_string())?)
             .map_err(|_| "Invalid report")?;

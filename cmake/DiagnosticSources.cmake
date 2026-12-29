@@ -112,6 +112,9 @@ set(diagnostic_sources
     gui/src/spelling/project.h
     gui/src/spelling/worker.h
 )
+if(RUSTAAJA_LOCAL_PROOFREADING)
+    list(APPEND diagnostic_sources cli/src/proofread/review.rs gui/src/app/review.cpp gui/src/app/review.h)
+endif()
 list(TRANSFORM diagnostic_sources PREPEND "${source_root}/")
 qt_add_resources(rustaaja diagnostic_sources
     PREFIX "/diagnostics" BASE "${source_root}" FILES ${diagnostic_sources})

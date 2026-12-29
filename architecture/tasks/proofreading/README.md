@@ -1,6 +1,6 @@
 # Proofreading roadmap
 
-**PR-01–04** are complete. **PR-05** has a working developer probe, [two CPU trials](05_LOCAL_INFERENCE.md#second-cpu-trial-with-five-larger-models) an [RTX 3070 trial](05_LOCAL_INFERENCE.md#rtx-3070-trial) and [optimization experiments A–G](05_OPTIMIZATION.md). The [first CLI implementation](../../../docs/proofreading.md) uses the [chapter 8 configuration](05_CHAPTER_08.md). The [overnight CLI](../../../docs/proofreading.md#overnight-mode) is available in model-enabled builds. Broader labelled evaluation and extended unattended trials remain open. PR-07 was dropped. Run proofreading and inspect reports manually using the CLI. Follow the [proofreading design](../../PROOFREADING.md) and [repository architecture](../../README.md). The first four tasks deliver usable live spelling independently of advanced proofreading.
+**PR-01–04** are complete. **PR-05** has a working developer probe, [two CPU trials](05_LOCAL_INFERENCE.md#second-cpu-trial-with-five-larger-models) an [RTX 3070 trial](05_LOCAL_INFERENCE.md#rtx-3070-trial) and [optimization experiments A–G](05_OPTIMIZATION.md). The [first CLI implementation](../../../docs/proofreading.md) uses the [chapter 8 configuration](05_CHAPTER_08.md). The [overnight CLI](../../../docs/proofreading.md#overnight-mode) is available in model-enabled builds. Broader labelled evaluation and extended unattended trials remain open. [PR-07](07_REPORT_REVIEW.md) implements GUI review of saved runs and awaits acceptance. Starting scans remains a manual CLI operation. Follow the [proofreading design](../../PROOFREADING.md) and [repository architecture](../../README.md). The first four tasks deliver usable live spelling independently of advanced proofreading.
 
 | Done | Task | Deliverable | Requires |
 | --- | --- | --- | --- |
@@ -10,6 +10,7 @@
 | [x] | [PR-04](04_SPELLING_ACCEPTANCE.md) | Responsiveness, compatibility and packaging tests | PR-03 |
 | [ ] | [PR-05](05_LOCAL_INFERENCE.md) | Optional build boundary and local llama.cpp feasibility | PR-04 |
 | [ ] | [PR-06](06_PROOFREAD_CLI.md) | Explicit CLI checks, overnight supervision and reports | PR-05 |
+| [ ] | [PR-07](07_REPORT_REVIEW.md) | Non-modal review of saved proofreading runs, awaiting acceptance | PR-06 reports |
 
 ## Current priority
 
@@ -22,6 +23,6 @@
 ## Delivery rules
 
 - Keep manuscript data read-only during checks. Never apply corrections, generate replacement prose, transmit text or let findings affect compiler validation or exports.
-- The default GUI and CLI include **no LLM feature**. Advanced work uses only llama.cpp and local GGUF files. Normal builds, packages, tests and user workflows remain independent of inference. Keep PR-01–04 available in both configurations.
+- The GUI and CLI must support builds with local proofreading disabled. Advanced work uses only llama.cpp and local GGUF files. Normal builds, packages, tests and user workflows remain independent of inference. Keep PR-01–04 available in both configurations.
 - Document changes to dependencies and licenses. Confirm new public interfaces before implementation. Follow repository versioning rules.
 - For each task, record the implementation, tests, versions, results and any skipped checks with reasons. Use short original fixtures. Keep private evaluation material, reports and model files outside the repository. Mark a task complete after acceptance.

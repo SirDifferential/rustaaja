@@ -89,6 +89,7 @@ class RawEdit : public QTextEdit {
     void bind(Documents *documents, const QString &name, bool locked);
     void history(bool redo);
     void goTo(int line);
+    bool selectSourceRange(qint64 start, qint64 end);
     void justify(bool enabled);
     QString filename() const { return path; }
   signals:

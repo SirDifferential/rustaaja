@@ -588,30 +588,8 @@ void BuildDialog::navigate(QTreeWidgetItem *item) {
             if (b->saved.stamp != inputs[path].stamp || b->dirty())
                 return invalidate();
             auto start = span["start_byte"].toInteger(), end = span["end_byte"].toInteger();
-            auto valid = [&](qint64 pos) {
-                return pos >= 0 && pos <= b->bytes.size() &&
-                       (pos == b->bytes.size() || (b->bytes[pos] & 0xc0) != 0x80);
-            };
-            if (!valid(start) || !valid(end))
+            if (!editor->selectSourceRange(start, end))
                 return status->setText("Invalid diagnostic byte range.");
-            int from = b->position(start), to = b->position(end);
-            if (editor->isFormatted()) {
-                const auto &view = editor->view();
-                auto first = view.position(start), last = view.position(end);
-                if (first < last && view.cells[first].lo == start &&
-                    view.cells[last - 1].hi == end) {
-                    from = first;
-                    to = last;
-                } else {
-                    // Hidden delimiters have no exact visible range.
-                    editor->revealMode(false);
-                }
-            }
-            auto cursor = editor->textCursor();
-            cursor.setPosition(from);
-            cursor.setPosition(to, QTextCursor::KeepAnchor);
-            editor->setTextCursor(cursor);
-            editor->ensureCursorVisible();
         }
         editor->setFocus();
     }

@@ -12,9 +12,17 @@ See the [implementation tasks](tasks/proofreading/README.md). The [CLI guide](..
 
 ## Optional advanced proofreading
 
-The default build, tests, installation and package must work without any LLM code, inference dependencies, model files, GPU toolchain or model downloads. The spelling checker remains independent. Keep report inspection in the CLI. Gate the advanced CLI behind a single explicit build option, off by default, with a matching non-default Cargo feature for direct CLI builds. Keep optional dependencies out of the default build graph.
+The root CMake option `RUSTAAJA_LOCAL_PROOFREADING` controls both the advanced CLI and the desktop report reader. It currently defaults to ON. Set it to OFF for a build without either feature. Direct Cargo builds opt in with `local-proofreading`. Both configurations support live spelling, deterministic checks, testing and packaging without an inference runtime, models, GPU toolchain or downloads.
 
 Even an enabled binary must start, edit, validate and export without a runtime or model installed. Only an explicit proofreading request may start inference. Use a user-supplied local llama.cpp executable and local GGUF model. Missing or incompatible components produce an actionable error for that request alone. The GUI must handle a CLI built without the feature. Ordinary users never need to set up a model.
+
+## Saved run review
+
+The [desktop reader](../gui/README.md#review-saved-proofreading-runs) calls [`proofread review`](../docs/proofreading.md#review-saved-runs) asynchronously. The CLI owns report access, association, locking and deletion. This separate version 1 JSON interface leaves compiler NDJSON and the scan's resume fingerprint unchanged. Reading an active run returns the latest atomic checkpoint. Mutations require the exclusive run lock and a token covering the project, report, review state and additional directory entry names.
+
+New reports record UTC start and checkpoint times in Unix seconds and a digest of the canonical book root. An explicit link in private `review.json` takes precedence for older reports and moved books. The CLI replaces this sidecar atomically. Resolution keys include the path, revision, check, UTF-8 byte range, evidence and duplicate ordinal within one run. This keeps decisions stable when other findings move in the list. The original report remains available for resume.
+
+The GUI overlays the scan on the current browser inventory and uses open buffers for revision comparisons. Required screening, pending verification and the author's decisions are independent counts. The editor uses the same source range mapping as build diagnostics. After an edit it can relocate a unique exact quote in projected text. The [review task](tasks/proofreading/07_REPORT_REVIEW.md) defines the fallback and coverage rules.
 
 ## Check catalogue
 

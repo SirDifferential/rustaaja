@@ -115,6 +115,22 @@ exec "$(dirname "$0")/{}" --ignored --exact enabled::worker
                 serde_json::from_slice(&out.stdout).unwrap()
             }
         }
+        fn review(&self, args: &[&str], success: bool) -> Value {
+            let out = Command::new(env!("CARGO_BIN_EXE_rustaaja-cli"))
+                .env("XDG_STATE_HOME", &self.0)
+                .arg("--project")
+                .arg(self.0.join("book"))
+                .args(["proofread", "review"])
+                .args(args)
+                .output()
+                .unwrap();
+            assert_eq!(out.status.success(), success, "{out:?}");
+            if success {
+                serde_json::from_slice(&out.stdout).unwrap()
+            } else {
+                Value::Null
+            }
+        }
         fn id(&self) -> String {
             let path = fs::read_dir(self.0.join("rustaaja/proofreading"))
                 .unwrap()
@@ -312,6 +328,112 @@ exec "$(dirname "$0")/{}" --ignored --exact enabled::worker
     }
 
     #[test]
+    fn review_saved_run() {
+        use std::os::fd::AsRawFd;
+        let f = Fixture::new("ok");
+        fs::write(f.0.join("book/manuscript/extra.txt"), SAMPLE).unwrap();
+        let value = f.run(&["--chapter", "manuscript/part-one/chapter-one"], 0);
+        let id = f.id();
+        assert!(value["project_id"].is_string());
+        assert!(value["started_at"].as_u64().unwrap() <= value["checkpoint_at"].as_u64().unwrap());
+        let dir = f.0.join("rustaaja/proofreading").join(&id);
+        let raw = fs::read(dir.join("report.json")).unwrap();
+        fs::remove_file(f.0.join("screen")).unwrap();
+        let list = f.review(&["list"], true);
+        assert_eq!(list["runs"][0]["linked"], true);
+        assert!(list["runs"][0].get("scenes").is_none());
+        let show = f.review(&["show", &id], true);
+        assert_eq!(show["files"], 1);
+        assert_eq!(show["scenes"][0]["path"], SCENE);
+        assert_eq!(show["open"], 1);
+        assert_eq!(show["scenes"][0]["current"], true);
+        assert_eq!(show["scenes"][0]["complete"], true);
+        let token = show["token"].as_str().unwrap();
+        f.review(&["resolve", &id, token, "0"], true);
+        assert_eq!(raw, fs::read(dir.join("report.json")).unwrap());
+        assert_eq!(
+            fs::metadata(dir.join("review.json")).unwrap().mode() & 0o777,
+            0o600
+        );
+        f.review(&["delete", &id, token], false);
+        let resolved = f.review(&["show", &id], true);
+        assert_eq!(resolved["open"], 0);
+        assert_eq!(resolved["scenes"][0]["findings"][0]["resolved"], true);
+        f.review(
+            &["reopen", &id, resolved["token"].as_str().unwrap(), "0"],
+            true,
+        );
+        fs::write(dir.join("extra.txt"), "extra").unwrap();
+        f.review(&["delete", &id, token], false);
+        std::os::unix::fs::symlink(f.0.join("book"), dir.join("link")).unwrap();
+        let lock = fs::File::open(&dir).unwrap();
+        // SAFETY: this live directory descriptor belongs to the test.
+        assert_eq!(unsafe { libc::flock(lock.as_raw_fd(), libc::LOCK_EX) }, 0);
+        let show = f.review(&["show", &id], true);
+        assert_eq!(show["extra_files"], 2);
+        assert_eq!(show["active"], true);
+        let token = show["token"].as_str().unwrap();
+        f.review(&["delete", &id, token], false);
+        drop(lock);
+        f.review(&["delete", &id, token], true);
+        assert!(!dir.exists());
+        assert_eq!(
+            fs::read_to_string(f.0.join("book").join(SCENE)).unwrap(),
+            SAMPLE
+        );
+    }
+
+    #[test]
+    fn review_legacy_and_foreign_runs() {
+        let f = Fixture::new("ok");
+        let mut value = f.run(&[], 0);
+        let id = f.id();
+        let dir = f.0.join("rustaaja/proofreading").join(&id);
+        let file = dir.join("report.json");
+        value["project_id"] = json!("another-book");
+        fs::write(&file, value.to_string()).unwrap();
+        assert_eq!(f.review(&["list"], true)["runs"], json!([]));
+        assert_eq!(
+            f.review(&["list", "--all"], true)["runs"][0]["linked"],
+            false
+        );
+        f.review(&["show", &id], false);
+        value.as_object_mut().unwrap().remove("project_id");
+        value.as_object_mut().unwrap().remove("started_at");
+        value["status"] = json!("running");
+        let duplicate = value["scenes"][0]["findings"][0].clone();
+        value["scenes"][0]["findings"]
+            .as_array_mut()
+            .unwrap()
+            .push(duplicate);
+        fs::write(&file, value.to_string()).unwrap();
+        let list = f.review(&["list"], true);
+        let run = &list["runs"][0];
+        assert_eq!(run["matching"], 1);
+        assert_eq!(run["status"], "interrupted");
+        assert!(run["started_at"].is_number());
+        f.review(&["associate", &id, run["token"].as_str().unwrap()], true);
+        let show = f.review(&["show", &id], true);
+        f.review(
+            &["resolve", &id, show["token"].as_str().unwrap(), "1"],
+            true,
+        );
+        let show = f.review(&["show", &id], true);
+        assert_eq!(show["open"], 1);
+        assert_eq!(show["scenes"][0]["findings"][0]["resolved"], false);
+        assert_eq!(show["scenes"][0]["findings"][1]["resolved"], true);
+        value["scenes"][0]["path"] = json!("manuscript/../book.toml");
+        fs::write(&file, value.to_string()).unwrap();
+        f.review(&["show", &id], false);
+        fs::write(&file, "{").unwrap();
+        assert!(f.review(&["list", "--all"], true)["runs"][0]["unreadable"].is_string());
+        f.review(&["show", "../1-1"], false);
+        fs::remove_file(&file).unwrap();
+        std::os::unix::fs::symlink(f.0.join("book").join(SCENE), file).unwrap();
+        f.review(&["show", &id], false);
+    }
+
+    #[test]
     fn unresolved_and_stale_never_pass() {
         for mode in ["invalid", "stale"] {
             let f = Fixture::new(mode);
@@ -480,6 +602,12 @@ exec "$(dirname "$0")/{}" --ignored --exact enabled::worker
                 usize::from(mode == "night-restart")
             );
             assert_eq!(s["overnight"]["by_check"]["agreement"], 1);
+            let review = f.review(&["show", &f.id()], true);
+            assert_eq!(review["overnight"], true);
+            assert_eq!(review["open"], 1);
+            assert_eq!(review["pending"], 0);
+            assert_eq!(review["scenes"][0]["complete"], true);
+            assert_eq!(review["screened"], review["planned"]);
             let resumed = f.run(&["--overnight", "--resume", &f.id()], 0);
             assert_eq!(resumed["scenes"], v["scenes"]);
         }

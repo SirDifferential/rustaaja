@@ -109,6 +109,22 @@ With a project open, go to **File → Options → Proofreading** to choose an in
 
 You can commit `.rustaaja-gui/dictionary.txt` and `.rustaaja-gui/proofreading.toml` with the book. They store the learned words and the chosen dictionary name. Custom file paths stay in local preferences. On another computer, install a dictionary with the same name or locate the pair again. Use **Project → Refresh project** after editing either project file outside Rustaaja.
 
+## Review saved proofreading runs
+
+With local proofreading enabled, choose **Project → Proofreading…**. This window can stay open beside the editor or on another monitor. Start or resume [model scans in the CLI](../docs/proofreading.md#overnight-mode). Reading results works offline without a model. Live spelling and deterministic checks do not create saved runs.
+
+Choose a run from the list, newest first. **Refresh** reads the latest checkpoint. The list shows local start time and accumulated running time, excluding pauses. Older runs can appear as **Unlinked**. Check how many files match, then choose **Link to project…** once for that run. Use **All projects** to find a moved book or a run with no exact matches. Linking replaces any previous association.
+
+**Screening** counts required checks in the selected files. **Manuscript scanned** counts fully screened, unchanged files across the current manuscript, including disabled and unregistered text files. A chapter scan can finish at 100% screening while covering only a fraction of the book. Known files without prose, the dedication and back matter are separate. Pending verification can remain after screening finishes.
+
+Select a part, chapter or scene to filter the list. Choose **All files** to clear the filter.
+
+- **Yellow** means open findings. Click a finding to select its text in the editor. A question mark flags an uncertain result. After edits, Rustaaja selects a matching quote only if it occurs once. Otherwise it shows the original line and marks the finding stale.
+- **Green** means screening and verification finished and no findings remain open. **Resolve** hides only that occurrence. Use **Show resolved** and **Reopen** to restore it. Review decisions leave the book and scan results unchanged.
+- **Gray** means unscanned, incomplete, changed, missing or without text to check. Hover over the status for details.
+
+Active runs are read-only. **Delete run…** permanently removes the selected run folder, including its report, review decisions and any other files inside. Check the confirmation before deleting.
+
 ## Styles, images and print preview
 
 Use **Project → Manage styles** to create a tag or edit its name, kind and editor highlight. Choose **Block** for whole paragraphs. **Preserve lines** keeps single line breaks in a block such as verse. **Editor highlight** shows the current colour, including the theme default. Click **Choose…** to pick a colour visually or enter a hex value such as `#253044`. Adjust **Opacity** from 0% to 100% and check the preview. The default is 70%. **Default** restores the theme colour and default opacity. Save to apply the change. These settings live in `.rustaaja-gui/colors.toml` and affect only this project's editor.
