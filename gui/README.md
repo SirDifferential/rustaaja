@@ -1,6 +1,6 @@
 # Rustaaja GUI
 
-The Linux desktop executable `rustaaja` opens each book in its own process. You can create a project, organize chapters and scenes, write in formatted or raw mode, edit other files and configuration, view artwork and export EPUB, ODT or PDF. **Changes save automatically**, including when you close the window. Use a copy of the example book if you want to experiment. The [editor experiment](#try-the-editor-experiment) runs separately.
+The Linux desktop executable `rustaaja` opens each book in its own process. You can create a project, organize chapters and scenes, write in formatted or raw mode, edit other files and configuration, view artwork and export EPUB, ODT or PDF. **Changes save automatically**, including when you close the window. Use a copy of the example book if you want to experiment.
 
 ## Build and run
 
@@ -191,20 +191,6 @@ target/gui/dictionary-test workerCache
 To test another compiler, add `-DRUSTAAJA_CLI=/absolute/path/to/rustaaja-cli` when configuring CMake. This changes only the test executable. The [GUI-02 report](../architecture/archive/gui/implementation/02-foundation.md) describes the client contract and checks.
 
 Read the [repository instructions](../AGENTS.md), [GUI instructions](AGENTS.md) and [roadmap](../architecture/gui/ROADMAP.md). Each milestone needs acceptance before the next one starts.
-
-## Try the editor experiment
-
-The [GUI-01 report](../architecture/archive/gui/implementation/01-editor.md) explains the widget choice, measurements and limits. This standalone experiment edits an in-memory sample. Closing it discards all edits. It has no project open or save action.
-
-From the repository root with CMake, Ninja, a C++20 compiler and Qt 6.4 or newer with Widgets and Test installed, run the following commands.
-
-```sh
-cmake -S gui/prototype -B target/editor-probe -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build target/editor-probe -j 2
-./target/editor-probe/editor-probe
-```
-
-Select a range spanning green and highlighted text, choose **Strong** twice and inspect **Raw**. Return to formatted mode and type a literal bracket. Try **Undo**, select a marker and press Delete. Resize the window and toggle **Justify** on a long paragraph. The report includes automated test instructions.
 
 ## Contracts
 - [Architecture and UI](../architecture/gui/DESIGN.md)

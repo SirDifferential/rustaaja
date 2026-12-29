@@ -68,10 +68,6 @@
 !/gui/src/**/*.h
 !/gui/tests/
 !/gui/tests/*.cpp
-!/gui/prototype/
-!/gui/prototype/CMakeLists.txt
-!/gui/prototype/*.cpp
-!/gui/prototype/*.h
 
 # Only the two authorized public examples, never arbitrary book directories
 !/examples/
