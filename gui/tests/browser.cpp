@@ -1,11 +1,14 @@
 #include "app/browser.h"
 #include "app/window.h"
+#include <QFutureWatcher>
 #include <QLabel>
+#include <QScrollBar>
 #include <QSettings>
 #include <QSplitter>
 #include <QStackedWidget>
 #include <QTabWidget>
 #include <QTextEdit>
+#include <QToolButton>
 #include <QtTest>
 #include <fcntl.h>
 #include <sys/stat.h>
@@ -216,6 +219,85 @@ class BrowserTest : public QObject {
             put(d.filePath("structure.toml"), bad);
             Catalog c(files);
             QVERIFY(!c.hasStructure && c.registered.isEmpty());
+        }
+    }
+    void spellingFiles() {
+        QTemporaryDir d;
+        populate(d);
+        const auto first = chapter + "z.txt", second = chapter + "é.txt";
+        const QString last = "backmatter/end/thanks.txt";
+        put(d.filePath("markup.toml"), "[tags.voice]\nkind='inline'");
+        put(d.filePath(first), "zzqxx word qxxzz");
+        put(d.filePath(second), "zzqqyy word zzqxz");
+        put(d.filePath(chapter + "b.txt"), "zzttxx zzttzz");
+        put(d.filePath(chapter + "extra.txt"), "zzxyz");
+        put(d.filePath("manuscript/z/named/intro.txt"), "[voice]zzqqxx");
+        put(d.filePath(last), "😀 [voice]zzq[/voice]yzy word zzyyzz");
+        Preview preview;
+        Browser browser(d.path(), &preview);
+        browser.spelling.ignore("zzttxx");
+        QVERIFY(browser.spelling.learn("zzttzz").isEmpty());
+        preview.resize(850, 360);
+        preview.show();
+        auto e = preview.source;
+        auto prev = preview.findChild<QToolButton *>("previousSpelling");
+        auto next = preview.findChild<QToolButton *>("nextSpelling");
+        QVERIFY(prev && prev->isVisible() && next && next->isVisible());
+        QCOMPARE(e->filename(), first);
+        e->moveCursor(QTextCursor::End);
+        QVERIFY(e->replace(" zzxyzz"));
+        auto jump = [&](QToolButton *button, const QString &path, const QString &word) {
+            QTest::mouseClick(button, Qt::LeftButton, Qt::ControlModifier);
+            QTRY_COMPARE(e->filename(), path);
+            QCOMPARE(browser.selection(), QStringList{path});
+            QCOMPARE(e->textCursor().selectedText(), word);
+        };
+        jump(next, second, "zzqqyy");
+        jump(prev, first, "zzxyzz");
+        QVERIFY(browser.documents.find(first)->dirty());
+        jump(next, second, "zzqqyy");
+        jump(next, last, "zzqyzy");
+        QVERIFY(!browser.documents.find(chapter + "b.txt"));
+        jump(next, first, "zzqxx");
+        jump(prev, last, "zzyyzz");
+        jump(prev, second, "zzqxz");
+        // A later click or edit supersedes the pending cross-file jump.
+        QTest::mouseClick(next, Qt::LeftButton, Qt::ControlModifier);
+        QTest::mouseClick(next, Qt::LeftButton);
+        QTRY_COMPARE(e->textCursor().selectedText(), "zzqqyy");
+        QTRY_VERIFY(!browser.findChild<QFutureWatcherBase *>("spellingScan"));
+        QCOMPARE(e->filename(), second);
+        QTest::mouseClick(prev, Qt::LeftButton, Qt::ControlModifier);
+        QVERIFY(e->replace("word"));
+        QTRY_VERIFY(!browser.findChild<QFutureWatcherBase *>("spellingScan"));
+        QCOMPARE(e->filename(), second);
+    }
+    void spellingFullCircle() {
+        QTemporaryDir d;
+        populate(d);
+        const auto first = chapter + "z.txt";
+        put(d.filePath(first), "zzqxx\n" + QByteArray("word\n").repeated(100) + "zzqqyy");
+        Preview preview;
+        Browser browser(d.path(), &preview);
+        preview.resize(850, 360);
+        preview.show();
+        auto e = preview.source;
+        e->goTo(60);
+        e->moveCursor(QTextCursor::NextWord, QTextCursor::KeepAnchor);
+        auto cursor = e->textCursor();
+        auto scroll = e->verticalScrollBar()->value();
+        QSignalSpy opened(e, &RawEdit::modeChanged);
+        for (auto name : {"nextSpelling", "previousSpelling"}) {
+            auto button = preview.findChild<QToolButton *>(name);
+            QVERIFY(button);
+            QTest::mouseClick(button, Qt::LeftButton, Qt::ControlModifier);
+            QVERIFY(browser.findChild<QFutureWatcherBase *>("spellingScan"));
+            QTRY_VERIFY(!browser.findChild<QFutureWatcherBase *>("spellingScan"));
+            QCOMPARE(opened.count(), 0);
+            QCOMPARE(e->filename(), first);
+            QCOMPARE(e->textCursor().position(), cursor.position());
+            QCOMPARE(e->textCursor().anchor(), cursor.anchor());
+            QCOMPARE(e->verticalScrollBar()->value(), scroll);
         }
     }
     void browsing() {

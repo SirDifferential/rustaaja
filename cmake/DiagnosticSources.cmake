@@ -44,6 +44,7 @@ set(diagnostic_sources
     cli/src/proofread/rules.rs
     cli/src/proofread/server.rs
     cli/src/proofread/source.rs
+    cli/src/proofread/vocabulary.rs
     cli/src/stage.rs
     cli/src/versions.rs
     cli/src/xml.rs

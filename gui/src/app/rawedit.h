@@ -62,6 +62,7 @@ class RawEdit : public QTextEdit {
   public:
     RawEdit();
     void setSpellingProject(ProjectDictionary *project);
+    void stepSpelling(bool forward, bool acrossFiles = false);
     void setDisplayText(const QString &text);
     void setPageColor(QColor color);
     void remember();
@@ -96,6 +97,7 @@ class RawEdit : public QTextEdit {
     void zoomChanged(int pointSize);
     void saveRequested();
     void imageRequested();
+    void spellingNavigationRequested(bool forward, bool acrossFiles);
     void refused(QString reason);
 };
 } // namespace rustaaja

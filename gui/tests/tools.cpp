@@ -7,6 +7,7 @@
 #include <QColorDialog>
 #include <QComboBox>
 #include <QDialogButtonBox>
+#include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMenu>
@@ -15,6 +16,7 @@
 #include <QSpinBox>
 #include <QTextBlock>
 #include <QToolBar>
+#include <QToolButton>
 #include <QtTest>
 using namespace rustaaja;
 namespace {
@@ -312,10 +314,23 @@ class ToolTest : public QObject {
         QVERIFY(QTest::qWaitForWindowExposed(&w));
         auto bar = w.findChild<QToolBar *>("formatBar");
         QVERIFY(bar);
-        QCOMPARE(bar->actions().last(), viewAction);
-        QVERIFY(bar->actions().at(bar->actions().size() - 2)->isSeparator());
-        auto button = bar->widgetForAction(viewAction);
+        auto button = w.findChild<QToolButton *>("previewButton");
         QVERIFY(button && button->isVisible());
+        QCOMPARE(button->defaultAction(), viewAction);
+        auto prev = w.findChild<QToolButton *>("previousSpelling");
+        auto next = w.findChild<QToolButton *>("nextSpelling");
+        auto mode = w.findChild<QPushButton *>("editorMode");
+        QVERIFY(prev && prev->isVisible() && next && next->isVisible() && mode &&
+                mode->isVisible());
+        QCOMPARE(prev->text(), "←");
+        QCOMPARE(next->text(), "→");
+        QVERIFY(!w.findChild<QLabel *>("filePath")->isVisible());
+        auto center = [&w](QWidget *widget) { return widget->mapTo(&w, widget->rect().center()); };
+        QVERIFY(center(button).x() < center(prev).x());
+        QVERIFY(center(prev).x() < center(next).x());
+        QVERIFY(center(next).x() < center(mode).x());
+        for (auto control : QList<QWidget *>{prev, next, mode})
+            QVERIFY(qAbs(center(control).y() - center(button).y()) <= 2);
         QVERIFY(!w.findChild<QDialog *>("printPreview"));
         viewAction->trigger();
         auto print = w.findChild<QDialog *>("printPreview");
@@ -434,7 +449,7 @@ class ToolTest : public QObject {
             QVERIFY(insert->isEnabled());
             insert->click();
         });
-        auto imageAction = bar->actions().at(bar->actions().size() - 3);
+        auto imageAction = bar->actions().last();
         QCOMPARE(imageAction->text(), "Insert image…");
         QTest::mouseClick(bar->widgetForAction(imageAction), Qt::LeftButton);
         QCOMPARE(e->view().assets, QStringList{image});

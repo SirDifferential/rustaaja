@@ -331,6 +331,12 @@ QMimeData *RawEdit::createMimeDataFromSelection() const {
     return data;
 }
 void RawEdit::setSpellingProject(ProjectDictionary *project) { spelling->setProject(project); }
+void RawEdit::stepSpelling(bool forward, bool acrossFiles) {
+    spelling->cancelStep();
+    emit spellingNavigationRequested(forward, acrossFiles);
+    if (!acrossFiles)
+        spelling->step(forward);
+}
 void RawEdit::contextMenuEvent(QContextMenuEvent *e) {
     QMenu menu(this);
     spelling->addActions(menu, e->pos());

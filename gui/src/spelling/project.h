@@ -5,12 +5,16 @@
 #include <QSet>
 
 namespace rustaaja {
+enum class Learn { Word, Name };
+QString learnedForm(QString word, Learn kind);
+
 struct SpellingOptions {
     QString id = "en_US", custom;
     QMap<QString, QString> words;
     bool clearIgnored = false;
     quint64 version = 0;
-    QString add(const QString &word);
+    QString add(const QString &input, Learn kind = Learn::Word);
+    bool accepts(const QString &word, const QSet<QString> &ignored) const;
     DictionaryFiles resolve() const;
 };
 
@@ -28,10 +32,11 @@ class ProjectDictionary : public QObject {
     QString configError, wordsError, lookupError;
     void refresh();
     const SpellingOptions &options() const { return current; }
-    bool accepts(const QString &word) const;
+    bool accepts(const QString &word) const { return current.accepts(word, ignored); }
+    const QSet<QString> &ignoredWords() const { return ignored; }
     bool hasIgnores() const { return !ignored.isEmpty(); }
     void ignore(const QString &word);
-    QString learn(const QString &word);
+    QString learn(const QString &word, Learn kind = Learn::Word);
     QString save(SpellingOptions next);
 
   signals:

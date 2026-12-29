@@ -1,5 +1,7 @@
 #include "app/browser.h"
 #include "app/wordcount.h"
+#include "spelling/live.h"
+#include "spelling/worker.h"
 #include <QApplication>
 #include <QCryptographicHash>
 #include <QDrag>
@@ -120,6 +122,17 @@ Browser::Browser(const QString &root, Preview *viewer, bool created)
     : files(root), preview(viewer), spelling(files), clock(files),
       documents(files, clock.dailyWords()) {
     preview->source->setSpellingProject(&spelling);
+    connect(preview->source, &RawEdit::spellingNavigationRequested, this,
+            [this](bool forward, bool acrossFiles) {
+                cancelSpellingScan();
+                if (acrossFiles)
+                    stepSpellingFile(forward);
+            });
+    connect(preview->source, &RawEdit::modeChanged, this, &Browser::cancelSpellingScan);
+    connect(preview->source, &RawEdit::edited, this, &Browser::cancelSpellingScan);
+    connect(preview->source, &QTextEdit::cursorPositionChanged, this, &Browser::cancelSpellingScan);
+    connect(preview->source, &QTextEdit::selectionChanged, this, &Browser::cancelSpellingScan);
+    connect(&spelling, &ProjectDictionary::changed, this, &Browser::cancelSpellingScan);
     key = "browser/" +
           QString::fromLatin1(
               QCryptographicHash::hash(root.toUtf8(), QCryptographicHash::Sha256).toHex());
@@ -202,6 +215,10 @@ void Browser::populate(const Catalog &book, const QString &parent, QStandardItem
         if (path == ProjectFiles::otherRoot)
             entry.type = Entry::Directory;
         auto reg = book.registered.value(path);
+        // Keep tree order, including disabled scenes and collapsed chapters.
+        if (entry.type == Entry::File && path.endsWith(".txt", Qt::CaseInsensitive) &&
+            (path == "dedication.txt" || (known && reg.scene)))
+            spellingFiles.append(path);
         const auto visual = parent.isEmpty() ? rootLabel(path) : names.label(path);
         QString label = visual;
         QString status;
@@ -283,6 +300,102 @@ void Browser::open(const QModelIndex &index) {
                     path.endsWith(".txt"));
     preview->showFile(files, path, entry, &documents, scene, locked || !allowed);
 }
+namespace {
+struct SpellingMatch {
+    QString path, text;
+    int start, end;
+};
+
+// Keep skipped files out of the editor and its document cache. Only dirty
+// buffers need a snapshot. All other reads use the normal project path checks.
+struct SpellingSearch {
+    QString root;
+    QStringList paths;
+    QMap<QString, QByteArray> dirty;
+    Registry registry;
+    SpellingOptions options;
+    QSet<QString> ignored;
+    bool forward;
+
+    void operator()(QPromise<SpellingMatch> &result) const {
+        ProjectFiles disk(root);
+        SpellingWorker worker;
+        worker.selection = options;
+        for (const auto &path : paths) {
+            if (result.isCanceled())
+                return;
+            QByteArray bytes;
+            if (dirty.contains(path))
+                bytes = dirty.value(path);
+            else {
+                auto source = disk.read(path, 8 * 1024 * 1024);
+                if (source.missing || !source.error.isEmpty())
+                    continue;
+                bytes = source.bytes;
+            }
+            Projection map;
+            if (bytes.isEmpty() || !editableText(bytes) || !map.parse(bytes, registry))
+                continue;
+            const auto errors = worker.check({{map.text, 0}});
+            if (!worker.error.isEmpty())
+                return;
+            for (qsizetype i = 0; i < errors.size(); ++i) {
+                const auto [start, end] = errors.at(forward ? i : errors.size() - i - 1);
+                if (!options.accepts(map.text.mid(start, end - start), ignored)) {
+                    result.addResult(SpellingMatch{path, map.text, start, end});
+                    return;
+                }
+            }
+        }
+    }
+};
+} // namespace
+
+void Browser::cancelSpellingScan() {
+    if (spellingScan) {
+        spellingScan->cancel();
+        spellingScan = nullptr;
+    }
+}
+
+void Browser::stepSpellingFile(bool forward) {
+    const auto at = spellingFiles.indexOf(preview->source->filename());
+    const auto count = spellingFiles.size();
+    if (at < 0 || count < 2)
+        return;
+    SpellingSearch search{
+        files.path(), {}, {}, documents.registry, spelling.options(), spelling.ignoredWords(),
+        forward};
+    for (qsizetype i = 1; i < count; ++i) {
+        const auto &path = spellingFiles.at((at + (forward ? i : count - i)) % count);
+        search.paths.append(path);
+        if (auto b = documents.find(path); b && b->dirty())
+            search.dirty.insert(path, b->bytes);
+    }
+    auto task = new QFutureWatcher<SpellingMatch>(this);
+    task->setObjectName("spellingScan");
+    spellingScan = task;
+    connect(this, &QObject::destroyed, task, &QFutureWatcherBase::cancel);
+    connect(task, &QFutureWatcherBase::finished, this, [this, task] {
+        task->deleteLater();
+        if (spellingScan != task)
+            return;
+        spellingScan = nullptr;
+        if (!task->future().resultCount())
+            return;
+        const auto match = task->result();
+        auto editor = preview->source;
+        if (!reveal(match.path) || !editor->isFormatted() || editor->view().text != match.text)
+            return;
+        auto cursor = editor->textCursor();
+        cursor.setPosition(match.start);
+        cursor.setPosition(match.end, QTextCursor::KeepAnchor);
+        editor->setTextCursor(cursor);
+        editor->ensureCursorVisible();
+        editor->setFocus();
+    });
+    task->setFuture(QtConcurrent::run(&LiveSpelling::pool(), std::move(search)));
+}
 void Browser::save() const {
     QSettings store;
     store.beginGroup(key);
@@ -340,6 +453,7 @@ void Browser::reload(bool restoreView) {
     warning->setText(issues.value(0));
     warning->setToolTip(issues.join("\n").toHtmlEscaped());
     items.clear();
+    spellingFiles.clear();
     model.clear();
     // Group loose root entries only in the view. Keep their real paths for I/O.
     auto &roots = book.disk.children[""];
@@ -639,7 +753,9 @@ bool Browser::reveal(const QString &path) {
     auto index = item->index();
     for (auto p = index.parent(); p.isValid(); p = p.parent())
         tree->expand(p);
-    tree->setCurrentIndex(index);
+    // A programmatic jump selects one file even when Ctrl is held.
+    tree->selectionModel()->setCurrentIndex(index, QItemSelectionModel::ClearAndSelect |
+                                                       QItemSelectionModel::Rows);
     tree->scrollTo(index);
     open(index);
     return preview->source->filename() == path;

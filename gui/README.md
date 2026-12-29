@@ -93,9 +93,19 @@ See the [GUI-05 report](../architecture/archive/gui/implementation/05-editing.md
 
 In formatted `.txt` files, a red wavy underline marks words the selected dictionary doesn't recognize. The default is US English. Rustaaja checks nearby text as you scroll and waits until you finish typing a word or move the cursor. **Show source** hides the marks. Spelling checks leave the text and exports unchanged.
 
-Right-click an underlined word to **Ignore word** until this project window closes or **Add to dictionary** to remember it in this project. Both actions cover all occurrences, including different capitalization, straight or curly apostrophes and the possessive of a learned base word. Learning a possessive by itself only adds that form. Hyphenated words are checked one component at a time.
+Click **Spelling ←** or **→** to select the previous or next misspelling from the cursor. The arrows wrap within the open file and leave the cursor in place if nothing is flagged.
 
-With a project open, go to **File → Options → Proofreading** to choose an installed dictionary or use **Browse** to select either file from a matching UTF-8 Hunspell `.aff` and `.dic` pair. You can search the learned words, add a word, remove selected entries or clear temporary ignores. Click **OK** to apply the changes. If a dictionary goes missing, select another one here or restore the files and use **Project → Refresh project**.
+Hold **Ctrl** and click **→** to find the next file with a spelling error and select its first finding. **Ctrl**-click **←** to search backward and select the last finding in the previous file with an error. The search skips clean files and wraps once in tree order through the dedication, registered scenes (including disabled scenes) and back matter. If no other file has an error, the editor stays where you were.
+
+Right-click an underlined word to choose how to handle it. The menu shows the spelling each action will learn. For example, right-clicking `Nerguiin's` offers **Learn word Nerguiin's** and **Learn name Nerguiin**.
+
+- **Ignore word** hides the word and its possessive until this project window closes.
+- **Learn word** saves just the selected form in the project dictionary.
+- **Learn name** accepts a base name or its English possessive. Choosing it on `Sul`, `Sul's` or `Sul’s` teaches both forms. It removes one trailing apostrophe or apostrophe plus *s* to find the base, keeping internal apostrophes. Names ending in *s* take a trailing apostrophe, which the checker already treats as a word boundary. Learning `Aurochs’` therefore adds only `Aurochs`.
+
+Matching ignores capitalization and treats straight and curly apostrophes alike. Generated possessives use a straight apostrophe. The dictionary keeps the first spelling saved for each form, so both apostrophe styles can appear in the file. Hyphenated words are checked one component at a time. Each saved form is a separate entry you can remove independently.
+
+With a project open, go to **File → Options → Proofreading** to choose an installed dictionary or use **Browse** to select either file from a matching UTF-8 Hunspell `.aff` and `.dic` pair. You can search the learned words, add words or names, remove selected entries or clear temporary ignores. To add the possessive of a previously learned word, enter its base form and click **Learn name**. Click **OK** to apply the changes. If a dictionary goes missing, select another one here or restore the files and use **Project → Refresh project**.
 
 You can commit `.rustaaja-gui/dictionary.txt` and `.rustaaja-gui/proofreading.toml` with the book. They store the learned words and the chosen dictionary name. Custom file paths stay in local preferences. On another computer, install a dictionary with the same name or locate the pair again. Use **Project → Refresh project** after editing either project file outside Rustaaja.
 

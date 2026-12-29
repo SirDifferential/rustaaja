@@ -56,6 +56,14 @@ For a combined GUI and CLI package, use `./build.sh -DRUSTAAJA_LOCAL_PROOFREADIN
 
 Screening uses balanced windows of roughly 500 words. The CLI rereads each scene for every group, hides formatting tags and skips image directives. A fresh request reviews each flagged paragraph with nearby context. It can return **one** short quote per paragraph or clear the flag. A quote must match exactly once within the flagged sentences of the target paragraph. Quotes from unflagged sentences or across sentence boundaries are rejected. If the quote fails this check, the verifier gets one more attempt without neighboring text. Oversized screening windows are split. A flagged paragraph that cannot fit verification or still lacks unique evidence remains unresolved.
 
+### Dialogue and project vocabulary
+
+Run `rustaaja-cli proofread --deterministic` for quotation balance. It follows dialogue across sentences and paragraphs within a scene. The model is instructed to leave quotation balance to this separate check. Its punctuation pass still looks for missing commas, sentence stops and clause separators.
+
+Use [**Learn word** or **Learn name**](../gui/README.md#spelling) in the editor to teach Rustaaja a project spelling. Both model modes read the saved one-word-per-line list from `.rustaaja-gui/dictionary.txt` at startup. Temporary ignores and system dictionaries are excluded. The initial scan sees the original passage. When reviewing a flagged sentence or paragraph, the verifier receives up to eight matching spellings from that passage as hints, subject to a 128-byte word budget and the model context limit. It can still flag repeated words, incorrect possessives and other issues involving a learned name. A spelling alone cannot establish whether a place name takes an article.
+
+The list is optional. If it is unavailable the CLI can still check the text. If hints would displace context, the CLI retries the fit check without them. The dictionary itself is never written to the report. An evidence quote can still contain a learned word.
+
 ## Save model settings on this machine
 
 Use `$XDG_CONFIG_HOME/rustaaja/proofreading.toml` (normally `~/.config/rustaaja/proofreading.toml`). Use absolute paths outside the book. Command-line options override the corresponding settings. With only one model configured, the same loaded model handles screening and verification with fresh contexts.
@@ -77,7 +85,7 @@ verifier_gpu_layers = 16
 
 ## Overnight mode
 
-Use the model-enabled CLI with the settings above. The command starts immediately. The default budget is eight hours. Save your changes first. From the book directory, run
+Use the model-enabled CLI with the settings above. The command starts immediately. The default budget is 12 hours. Save your changes first. From the book directory, run
 
 ```sh
 rustaaja-cli proofread --overnight
@@ -89,7 +97,7 @@ To select another project and limit the run to two hours, use
 rustaaja-cli --project /path/to/project proofread --overnight --budget-seconds 7200
 ```
 
-The same `--scene`, `--chapter`, `--active-only`, `--backmatter`, `--dedication`, `--pass` and model options work here. Set `overnight_seconds = 28800` in the machine settings to change the default. The command-line budget takes precedence. The supported range is 1–604800 seconds. The time limit applies to inference and scheduling. Final source checks and writing the report can take additional time.
+The same `--scene`, `--chapter`, `--active-only`, `--backmatter`, `--dedication`, `--pass` and model options work here. Set `overnight_seconds = 28800` in the machine settings for an eight-hour run instead of the default 43,200 seconds. The command-line budget takes precedence. The supported range is 1–604800 seconds. The time limit applies to inference and scheduling. Final source checks and writing the report can take additional time.
 
 1. The CLI inventories saved scenes and prints a run ID and report path. A known repetition and a clean control test the worker before use and periodically thereafter. After the first completed check, the scan ETA updates using the average time per check.
 2. The first reader rotates through scenes and check groups. It can spend up to 75% of the budget on screening. The remaining time is available for verification. A separate verifier reads each flagged sentence with nearby context. It may clear the flag or return several exact quotes. The CLI rejects evidence that cannot be uniquely located in the target sentence.
@@ -118,7 +126,7 @@ rustaaja-cli proofread --status RUN_ID --json
 rustaaja-cli proofread --overnight --resume RUN_ID
 ```
 
-Replace `RUN_ID` with the printed ID. Repeat the same selection, model and check options on resume, including `--overnight`. Each invocation gets a fresh time budget. A changed scene loses its old findings and can be requeued once. A continually changing scene is marked unstable. A changed selection, markup configuration or model installation requires a fresh run.
+Replace `RUN_ID` with the printed ID. Repeat the same selection, model and check options on resume, including `--overnight`. Each invocation gets a fresh time budget. A changed scene loses its old findings and can be requeued once. A continually changing scene is marked unstable. A changed selection, markup configuration, learned vocabulary or model installation requires a fresh run.
 
 Ctrl+C or SIGTERM stops the owned worker, saves progress and exits 130. After a forced stop, resume from the last saved checkpoint. Only one writer can hold the run lock. The report records completed windows per check, sentence reviews, repeat yield, retries, memory observations and unresolved requests. The stored reason describes the check. It contains no suggested rewrite.
 
@@ -142,7 +150,7 @@ rustaaja-cli proofread --status RUN_ID --json
 rustaaja-cli proofread --active-only --resume RUN_ID
 ```
 
-Replace `RUN_ID` with the printed ID. To resume, repeat the original selection, check and model options. In ordinary single-sweep mode the CLI checkpoints after each screening window and verified or unresolved paragraph. It retries one failed worker request in a fresh process per invocation. An interrupted request may be repeated. A changed selection, source revision, markup configuration or model installation requires a fresh run. Earlier checkpoints without sentence IDs cannot resume under the stricter evidence check. The status command reads the last checkpoint without running inference.
+Replace `RUN_ID` with the printed ID. To resume, repeat the original selection, check and model options. In ordinary single-sweep mode the CLI checkpoints after each screening window and verified or unresolved paragraph. It retries one failed worker request in a fresh process per invocation. An interrupted request may be repeated. A changed selection, source revision, markup configuration or model installation requires a fresh run. After a change to the model prompts or learned vocabulary, start a new run to avoid mixing verdicts. You can still read earlier reports with `--status`. The status command reads the last checkpoint without running inference.
 
 A completed sweep exits 0 even with findings. A worker failure before screening exits 1. Invalid arguments or setup errors exit 2. A partial run exits 3. Inspect the report for remaining work. An empty list of quotes in a partial run says nothing about unexamined text. A successful status lookup only means the report was readable.
 

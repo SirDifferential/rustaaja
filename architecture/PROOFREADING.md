@@ -4,7 +4,7 @@ See the [implementation tasks](tasks/proofreading/README.md). The [CLI guide](..
 
 ## Proofreading modes
 
-**Live spelling** uses Hunspell in a GUI worker. Start with US English and support alternative dictionaries, project words and temporary ignores. Check visible prose only in the open formatted `.txt` editor. Underline misspellings, offer **Ignore word** and **Add to dictionary**, and let the author remove learned words in Options. Never generate suggestions. Cache results, check changed paragraphs first and discard stale revisions. No model runs while typing.
+**Live spelling** uses Hunspell in a GUI worker. Start with US English and support alternative dictionaries, project words and temporary ignores. Check visible prose in the open formatted `.txt` editor. Previous and next spelling navigation request a whole-file scan on demand. Underline misspellings, offer **Ignore word**, **Learn word** and **Learn name**, and let the author remove learned forms in Options. Never generate suggestions. Cache results, check changed paragraphs first and discard stale revisions. No model runs while typing.
 
 **Deterministic proofreading** runs explicitly with `rustaaja-cli proofread --deterministic` in both builds. Its [rule and evidence contract](tasks/proofreading/08_DETERMINISTIC_CHECKS.md) covers adjacent repetitions, apostrophe-only possessive style, repeated punctuation and quotation balance. It shares saved-text selection, parsing and byte positions with model checks, and reads no model configuration.
 
@@ -39,7 +39,7 @@ The first release groups related checks into six screening requests per window a
 | `preposition-choice` | A preposition inconsistent with the verb and intended location, such as “punched … at his face” or “set the plate to the floor” | Distinguish aiming from contact. Accept “lowered the plate onto the floor” |
 | `agreement` | Subject–verb and number disagreement | Intervening nouns and dialogue voice |
 | `tense` | Inconsistent tense within a clause or local narrative sequence | Flashbacks, quoted speech and deliberate shifts |
-| `punctuation` | Missing or misplaced sentence punctuation | Treat multi-paragraph dialogue as a sequence. An open quote continued at the next paragraph is legitimate |
+| `punctuation` | Missing or misplaced sentence punctuation | Delegate quotation balance to the separate deterministic scan. Keep comma, clause and sentence punctuation checks in the model |
 
 Run cheap exact scans for adjacent repeats and potential name variants. Send only ambiguous candidates for contextual review when exact matching can identify every possible candidate. Keep full coverage for checks that require reading the surrounding prose. Keep general checks from submitting the same finding under a second name. Each pass must permit zero findings. Do not prescribe a minimum error count.
 
@@ -48,7 +48,7 @@ Run cheap exact scans for adjacent repeats and potential name variants. Send onl
 The model-enabled CLI supports grouped and focused checks, overnight supervision, status and resume. See the [implemented policy](tasks/proofreading/06_PROOFREAD_CLI.md#overnight-implementation) for limits and remaining acceptance work.
 
 - `rustaaja-cli proofread --pass missing-be` selects one check.
-- `rustaaja-cli proofread --overnight` starts a finite whole-manuscript run immediately. Scheduling by clock time is optional future work.
+- `rustaaja-cli proofread --overnight` starts a whole-manuscript run immediately with a default time limit of 12 hours. Scheduling by clock time is optional future work.
 - `rustaaja-cli proofread --resume RUN_ID` continues an interrupted run. A status view should expose progress and the partial report without requiring the inference process.
 
 Match the editor’s Manuscript total by default. Include every regular `.txt` file under `manuscript/`. Process registered scenes in manifest order, including disabled scenes, and list unregistered files separately in stable path order. Allow active-only, selected chapters or scenes, back matter and dedication as explicit scope choices. Show the inventory before inference. Read saved files only. Report malformed scenes individually and continue with readable scenes.

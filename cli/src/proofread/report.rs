@@ -3,6 +3,7 @@ use super::{
     overnight::{Night, Progress},
     server::Worker,
     source::{Document, Input},
+    vocabulary::Vocabulary,
 };
 use serde::{Deserialize, Serialize};
 use std::os::fd::AsRawFd;
@@ -106,6 +107,8 @@ pub struct Report<'a> {
     prior_seconds: u64,
     pub status: &'static str,
     pub scenes: Vec<Scene>,
+    #[serde(skip)]
+    pub vocabulary: Vocabulary,
     pub groups: Vec<Vec<&'a str>>,
     pub error: Option<String>,
     screen: &'a Worker,
@@ -127,7 +130,8 @@ impl<'a> Report<'a> {
         resume: Option<&str>,
         night: Option<Night>,
     ) -> Result<Self> {
-        let fingerprint = fingerprint(project, &scenes, &groups, screen, verify)?;
+        let vocabulary = Vocabulary::load(project);
+        let fingerprint = fingerprint(project, &scenes, &groups, screen, verify, &vocabulary)?;
         let dir = if let Some(id) = resume {
             directory(id)?
         } else {
@@ -153,6 +157,7 @@ impl<'a> Report<'a> {
             version: 1,
             run_id: dir.file_name().unwrap().to_string_lossy().into_owned(),
             fingerprint,
+            vocabulary,
             _lock: lock,
             prior_seconds: 0,
             recoveries: vec![],
@@ -318,6 +323,7 @@ fn fingerprint(
     groups: &[Vec<&str>],
     screen: &Worker,
     verify: &Worker,
+    vocabulary: &Vocabulary,
 ) -> Result<String> {
     use std::os::unix::fs::MetadataExt;
     let mut stamps = vec![];
@@ -338,7 +344,8 @@ fn fingerprint(
             .map(|s| (&s.path, s.registered))
             .collect::<Vec<_>>();
         return crate::stage::digest(&(
-            "overnight-v1",
+            super::overnight::PROMPT_VERSION,
+            vocabulary,
             book,
             markup,
             paths,
@@ -350,7 +357,8 @@ fn fingerprint(
         .map_err(|e| e.message);
     }
     crate::stage::digest(&(
-        "sentence-targets-v1",
+        "sentence-targets-v2",
+        vocabulary,
         book,
         markup,
         scenes,

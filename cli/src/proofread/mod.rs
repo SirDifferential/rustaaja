@@ -17,6 +17,8 @@ mod rules;
 #[cfg(feature = "local-proofreading")]
 mod server;
 mod source;
+#[cfg(feature = "local-proofreading")]
+mod vocabulary;
 
 use crate::{Status, project::Project};
 use std::path::Path;
@@ -37,7 +39,7 @@ pub struct Options {
     #[arg(long, conflicts_with_all=["status","deterministic","capabilities"])]
     overnight: bool,
     #[cfg(feature = "local-proofreading")]
-    /// Time available for this overnight invocation, including verification (default 28800).
+    /// Time available for this overnight invocation, including verification (default 43200, 12 hours).
     #[arg(long,requires="overnight",value_parser=clap::value_parser!(u64).range(1..=604800))]
     budget_seconds: Option<u64>,
     #[cfg(feature = "local-proofreading")]

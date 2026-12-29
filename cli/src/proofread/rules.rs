@@ -58,7 +58,7 @@ fn apostrophe(c: char) -> bool {
 
 // Include internal apostrophes and hyphens in words, but leave terminal
 // apostrophes for the possessive and quotation checks.
-fn words(s: &str) -> impl Iterator<Item = Range<usize>> + '_ {
+pub(super) fn words(s: &str) -> impl Iterator<Item = Range<usize>> + '_ {
     let mut chars = s.char_indices().peekable();
     std::iter::from_fn(move || {
         let (start, _) = chars.find(|(_, c)| c.is_alphabetic())?;

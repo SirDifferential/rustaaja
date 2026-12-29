@@ -103,29 +103,33 @@ class ProofreadingPage final : public QWidget {
         auto buttons = new QHBoxLayout;
         input->setObjectName("newWord");
         input->setPlaceholderText("One word");
-        auto add = new QPushButton("Add");
-        auto remove = new QPushButton("Remove selected");
         buttons->addWidget(input, 1);
-        buttons->addWidget(add);
-        buttons->addWidget(remove);
-        layout->addLayout(buttons);
         const bool editable = !project.locked && project.wordsError.isEmpty();
         input->setEnabled(editable);
-        add->setEnabled(false);
+        for (auto kind : {Learn::Word, Learn::Name}) {
+            auto add = new QPushButton(kind == Learn::Name ? "Learn name" : "Learn word");
+            if (kind == Learn::Name)
+                add->setToolTip("Enter a name or its English possessive to learn both forms.");
+            buttons->addWidget(add);
+            add->setEnabled(false);
+            connect(input, &QLineEdit::textChanged, this, [add, editable](const QString &text) {
+                add->setEnabled(editable && !text.trimmed().isEmpty());
+            });
+            connect(add, &QPushButton::clicked, this, [this, kind] {
+                auto error = draft.add(input->text().trimmed(), kind);
+                if (!error.isEmpty()) {
+                    QMessageBox::warning(this, "Project dictionary", error);
+                    return;
+                }
+                input->clear();
+                search->clear();
+                showWords();
+            });
+        }
+        auto remove = new QPushButton("Remove selected");
+        buttons->addWidget(remove);
+        layout->addLayout(buttons);
         remove->setEnabled(false);
-        connect(input, &QLineEdit::textChanged, this, [=](const QString &text) {
-            add->setEnabled(editable && !text.trimmed().isEmpty());
-        });
-        connect(add, &QPushButton::clicked, this, [this] {
-            auto error = draft.add(input->text().trimmed());
-            if (!error.isEmpty()) {
-                QMessageBox::warning(this, "Project dictionary", error);
-                return;
-            }
-            input->clear();
-            search->clear();
-            showWords();
-        });
         connect(list, &QListWidget::itemSelectionChanged, this, [this, remove, editable] {
             remove->setEnabled(editable && !list->selectedItems().isEmpty());
         });

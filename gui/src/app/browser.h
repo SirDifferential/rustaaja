@@ -6,6 +6,7 @@
 #include "project/structure.h"
 #include <QStandardItemModel>
 #include <QTreeView>
+class QFutureWatcherBase;
 namespace rustaaja {
 class Browser : public QWidget {
     ProjectFiles files;
@@ -14,6 +15,8 @@ class Browser : public QWidget {
     QTreeView *tree;
     QStandardItemModel model;
     QMap<QString, QStandardItem *> items;
+    QStringList spellingFiles;
+    QFutureWatcherBase *spellingScan = nullptr;
     QString current;
     Inventory inventory;
     TreeNames names;
@@ -27,6 +30,8 @@ class Browser : public QWidget {
     void colorRow(QStandardItem *row) const;
     void populate(const Catalog &book, const QString &parent, QStandardItem *item);
     void open(const QModelIndex &index);
+    void stepSpellingFile(bool forward);
+    void cancelSpellingScan();
 
   public:
     enum Role {

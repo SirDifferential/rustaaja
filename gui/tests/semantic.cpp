@@ -16,6 +16,7 @@
 #include <QTabWidget>
 #include <QTextBlock>
 #include <QToolBar>
+#include <QToolButton>
 #include <QtTest>
 #include <sys/resource.h>
 using namespace rustaaja;
@@ -70,7 +71,7 @@ class SemanticTest : public QObject {
         e.show();
         QTRY_COMPARE(e.extraSelections().size(), 3);
         e.range(0, 5);
-        auto invoke = [&](int pos, int action) {
+        auto invoke = [&](int pos, int action, QString word, QString name) {
             QTextCursor cursor(e.document());
             cursor.setPosition(pos);
             const auto point = e.cursorRect(cursor).center();
@@ -80,20 +81,22 @@ class SemanticTest : public QObject {
                 const auto actions = popup->actions();
                 popup->close();
                 QCOMPARE(actions[0]->text(), "Ignore word");
-                QCOMPARE(actions[1]->text(), "Add to dictionary");
-                QVERIFY(actions[2]->isSeparator());
-                QCOMPARE(actions[3]->text(), "Undo");
+                QCOMPARE(actions[1]->text(), "Learn word " + word);
+                QCOMPARE(actions[2]->text(), "Learn name " + name);
+                QVERIFY(actions[3]->isSeparator());
+                QCOMPARE(actions[4]->text(), "Undo");
                 actions[action]->trigger();
             });
             QContextMenuEvent event(QContextMenuEvent::Mouse, point,
                                     e.viewport()->mapToGlobal(point));
             QApplication::sendEvent(e.viewport(), &event);
         };
-        invoke(8, 1);
+        invoke(8, 1, "qxxzz", "qxxzz");
         QTRY_COMPARE(e.extraSelections().size(), 2);
         QVERIFY(project.accepts("qxxzz"));
+        QVERIFY(!project.accepts("qxxzz's"));
         QCOMPARE(e.textCursor().selectedText(), "zzqxx");
-        invoke(2, 0);
+        invoke(2, 0, "zzqxx", "zzqxx");
         QVERIFY(project.accepts("ZZQXX’s"));
         QTest::qWait(250);
         QVERIFY(e.extraSelections().isEmpty());
@@ -102,6 +105,12 @@ class SemanticTest : public QObject {
         e.setSpellingProject(&reopened);
         QTRY_COMPARE(e.extraSelections().size(), 2);
         QCOMPARE(e.extraSelections().first().cursor.selectedText(), "zzqxx");
+        invoke(14, 2, "ZZQXX’s", "ZZQXX");
+        QTRY_VERIFY(e.extraSelections().isEmpty());
+        QVERIFY(reopened.accepts("zzqxx"));
+        QVERIFY(reopened.accepts("ZZQXX's"));
+        QVERIFY(!f.b->dirty());
+        QVERIFY(f.b->undo.isEmpty());
         auto draft = reopened.options();
         draft.words.clear();
         QVERIFY(reopened.save(draft).isEmpty());
@@ -138,8 +147,11 @@ class SemanticTest : public QObject {
                 list->item(0)->setSelected(true);
                 click("Remove selected");
                 dialog->findChild<QLineEdit *>("newWord")->setText("Xqzz");
-                click("Add");
+                click("Learn word");
                 QCOMPARE(list->count(), 2);
+                dialog->findChild<QLineEdit *>("newWord")->setText("Xqzz’s");
+                click("Learn name");
+                QCOMPARE(list->count(), 3);
                 click("Clear temporary ignores");
                 buttons->button(accept ? QDialogButtonBox::Ok : QDialogButtonBox::Cancel)->click();
             });
@@ -147,6 +159,7 @@ class SemanticTest : public QObject {
             QCOMPARE(project.accepts("zzqx"), !accept);
             QCOMPARE(project.accepts("Zzqw"), !accept);
             QCOMPARE(project.accepts("Xqzz"), accept);
+            QCOMPARE(project.accepts("Xqzz’s"), accept);
             QVERIFY(project.accepts("Wqqz"));
         }
     }
@@ -238,10 +251,11 @@ class SemanticTest : public QObject {
     }
 
     void liveSpelling() {
-        const QByteArray text = "😀 can’t don't dog's books’ 123 3rd well-known "
-                                "diction[voice][emphasis]narr[/emphasis][/voice]y "
-                                "zzq\xcc\x81x-hello\n\n"
-                                "[image src=\"assets/images/x.png\" alt=\"zzqxx\" width=\"42.5%\" /]";
+        const QByteArray text =
+            "😀 can’t don't dog's books’ 123 3rd well-known "
+            "diction[voice][emphasis]narr[/emphasis][/voice]y "
+            "zzq\xcc\x81x-hello\n\n"
+            "[image src=\"assets/images/x.png\" alt=\"zzqxx\" width=\"42.5%\" /]";
         Fixture f(text);
         auto &e = f.e;
         QVERIFY(e.isFormatted());
@@ -331,6 +345,73 @@ class SemanticTest : public QObject {
         QCOMPARE(f.b->bytes, "[voice]zzqxxx zzqxx[/voice]");
     }
 
+    void spellingNavigation() {
+        Fixture f("zzqxx\n" + QByteArray("word\n").repeated(120) +
+                  "😀 [voice]zzq[/voice]qyy word qxxzz");
+        ProjectDictionary project(f.files);
+        Preview preview;
+        auto e = preview.source;
+        e->setSpellingProject(&project);
+        preview.resize(780, 300);
+        preview.showFile(f.files, scene, f.files.scan().entries.value(scene), &f.docs, true, false);
+        preview.show();
+        auto prev = preview.findChild<QToolButton *>("previousSpelling");
+        auto next = preview.findChild<QToolButton *>("nextSpelling");
+        QVERIFY(prev && prev->isVisible() && next && next->isVisible());
+        QTRY_COMPARE(e->extraSelections().size(), 1);
+        auto jump = [&](QToolButton *button, QString word) {
+            QTest::mouseClick(button, Qt::LeftButton);
+            QTRY_COMPARE(e->textCursor().selectedText(), word);
+            QVERIFY(e->viewport()->rect().intersects(e->cursorRect()));
+            QCOMPARE(preview.focusWidget(), e);
+        };
+        jump(next, "zzqxx");
+        jump(next, "zzqqyy");
+        jump(prev, "zzqxx");
+        jump(prev, "qxxzz");
+        jump(next, "zzqxx");
+        e->goTo(60);
+        jump(next, "zzqqyy");
+        e->goTo(60);
+        jump(prev, "zzqxx");
+        project.ignore("zzqqyy");
+        jump(next, "qxxzz");
+        QVERIFY(project.learn("qxxzz").isEmpty());
+        jump(prev, "zzqxx");
+        project.ignore("zzqxx");
+        e->goTo(60);
+        const auto position = e->textCursor().position();
+        const auto scroll = e->verticalScrollBar()->value();
+        next->click();
+        prev->click();
+        QTest::qWait(250);
+        QCOMPARE(e->textCursor().position(), position);
+        QVERIFY(!e->textCursor().hasSelection());
+        QCOMPARE(e->verticalScrollBar()->value(), scroll);
+        QVERIFY(!f.b->dirty());
+        QVERIFY(f.b->undo.isEmpty());
+        QVERIFY(e->mode(false));
+        QVERIFY(!prev->isVisible() && !next->isVisible());
+    }
+
+    void spellingNavigationAfterEdit() {
+        Fixture f("word zzqxx");
+        auto &e = f.e;
+        e.show();
+        e.stepSpelling(true);
+        QTRY_COMPARE(e.textCursor().selectedText(), "zzqxx");
+        e.range(0, 0);
+        QTest::keyClicks(&e, "word ");
+        e.stepSpelling(true);
+        QTRY_COMPARE(e.textCursor().selectionStart(), 10);
+        QCOMPARE(e.textCursor().selectedText(), "zzqxx");
+        QVERIFY(e.replace("word"));
+        e.range(1, 3);
+        e.stepSpelling(false);
+        QTest::qWait(250);
+        QCOMPARE(e.textCursor().selectedText(), "or");
+    }
+
     void spellingScroll() {
         Fixture f("zzqxx\n" + QByteArray("word\n").repeated(120) + "zzqqyy");
         auto &e = f.e;
@@ -370,6 +451,7 @@ class SemanticTest : public QObject {
         Fixture f("zzqxx");
         auto &e = f.e;
         e.show();
+        e.stepSpelling(true);
         QTest::qWait(250);
         QTest::keyClicks(&e, "a");
         put(f.d.filePath(other), "correct zzqqyy");
@@ -381,6 +463,8 @@ class SemanticTest : public QObject {
         QCOMPARE(f.b->bytes, "azzqxx");
         QTRY_COMPARE(e.extraSelections().size(), 1);
         QCOMPARE(e.extraSelections().first().cursor.selectedText(), "zzqqyy");
+        QVERIFY(!e.textCursor().hasSelection());
+        QCOMPARE(e.textCursor().position(), 0);
     }
 
     void scrollableDocumentMargins() {
@@ -455,8 +539,21 @@ class SemanticTest : public QObject {
             editor->history(false);
             QCOMPARE(docs.find(scene)->bytes, "Text");
         }
+        QAction print("Approximate print preview…", &preview);
+        preview.addPrintPreview(&print);
+        preview.resize(600, 400);
+        auto printButton = preview.findChild<QToolButton *>("previewButton");
+        auto next = preview.findChild<QToolButton *>("nextSpelling");
+        auto mode = preview.findChild<QPushButton *>("editorMode");
+        QVERIFY(printButton && next && mode);
+        QTRY_VERIFY(printButton->isVisible());
+        QCOMPARE(preview.width(), 600);
+        QVERIFY(next->isVisible() && mode->isVisible());
+        QVERIFY(printButton->mapTo(&preview, QPoint()).x() < next->mapTo(&preview, QPoint()).x());
+        QVERIFY(mode->geometry().right() >= preview.width() - 15);
         QVERIFY(editor->mode(false));
         QVERIFY(!bar->isVisible());
+        QVERIFY(!printButton->isVisible() && !next->isVisible() && mode->isVisible());
         QVERIFY(editor->mode(true));
         show(true);
         QVERIFY(!bar->isVisible());

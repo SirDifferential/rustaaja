@@ -4,7 +4,7 @@
 #include "project/files.h"
 #include <QWidget>
 class QLabel;
-class QToolBar;
+class QHBoxLayout;
 
 class QStackedWidget;
 namespace rustaaja {
@@ -13,7 +13,7 @@ class Preview : public QWidget {
     QLabel *pathLabel, *sizeLabel, *message;
 
     QStackedWidget *view;
-    QToolBar *formats;
+    QHBoxLayout *formatRow;
     Picture *picture;
     void explain(const QString &reason);
 

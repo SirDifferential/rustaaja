@@ -112,7 +112,7 @@ pub(super) fn workers(opts: &Options, book: &Path) -> Result<(Worker, Worker, u6
             .or_else(|| settings.verifier_gpu_layers.map(Layers::value))
             .unwrap_or_else(|| layers.clone()),
     )?;
-    let seconds = settings.overnight_seconds.unwrap_or(28800);
+    let seconds = settings.overnight_seconds.unwrap_or(12 * 60 * 60);
     if opts.overnight && !(1..=604800).contains(&seconds) {
         return Err("overnight_seconds must be between 1 and 604800".into());
     }

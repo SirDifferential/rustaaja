@@ -19,13 +19,26 @@ bool validId(const QString &id) {
 }
 } // namespace
 
-QString SpellingOptions::add(const QString &word) {
+QString learnedForm(QString word, Learn kind) {
+    if (kind == Learn::Name) {
+        static const QRegularExpression possessive(R"(['’][sS]?\z)");
+        word.remove(possessive);
+    }
+    return word;
+}
+
+QString SpellingOptions::add(const QString &input, Learn kind) {
+    const auto word = learnedForm(input, kind);
     static const QRegularExpression single(R"(\A\p{L}[\p{L}\p{M}]*(?:['’]\p{L}[\p{L}\p{M}]*)*\z)");
     if (word.size() > 100 || !single.match(word).hasMatch())
         return "Enter one word, using letters and internal apostrophes.";
     const auto normalized = key(word);
     if (!words.contains(normalized))
         words.insert(normalized, word);
+    // Trailing apostrophes (names ending in s) are already token boundaries.
+    // Tokens longer than 100 UTF-16 units are skipped by the checker.
+    if (kind == Learn::Name && !normalized.endsWith('s') && word.size() <= 98)
+        return add(word + "'s");
     return {};
 }
 
@@ -87,18 +100,18 @@ void ProjectDictionary::refresh() {
     emit changed(true);
 }
 
-bool ProjectDictionary::accepts(const QString &word) const {
-    auto known = [&](const QString &s) { return current.words.contains(s) || ignored.contains(s); };
+bool SpellingOptions::accepts(const QString &word, const QSet<QString> &ignored) const {
     const auto normalized = key(word);
-    return known(normalized) || (normalized.endsWith("'s") && known(normalized.chopped(2)));
+    return words.contains(normalized) || ignored.contains(normalized) ||
+           (normalized.endsWith("'s") && ignored.contains(normalized.chopped(2)));
 }
 void ProjectDictionary::ignore(const QString &word) {
     ignored.insert(key(word));
     emit changed(false);
 }
-QString ProjectDictionary::learn(const QString &word) {
+QString ProjectDictionary::learn(const QString &word, Learn kind) {
     auto next = current;
-    auto problem = next.add(word);
+    auto problem = next.add(word, kind);
     return problem.isEmpty() ? save(next) : problem;
 }
 

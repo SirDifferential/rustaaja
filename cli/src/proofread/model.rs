@@ -115,7 +115,10 @@ fn sweep(project: &Project, report: &mut Report, screen: &Worker, verify: &Worke
             }
             eprintln!("{}  verifying paragraph {}", scene.path, id + 1);
             let targets = scene.targets[&id].clone();
-            let verdict = worker.request(verify, report, |w| w.verify(&doc, id, &targets, pass))?;
+            let hints = report.vocabulary.hints(&doc.paragraphs[id].text);
+            let verdict = worker.request(verify, report, |w| {
+                w.verify(&doc, id, &targets, pass, &hints)
+            })?;
             let scene = &mut report.scenes[index];
             match verdict {
                 inference::Verdict::Reviewed { quote, retry } => {

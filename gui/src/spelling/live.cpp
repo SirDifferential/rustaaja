@@ -6,6 +6,7 @@
 #include <QScrollBar>
 #include <QTextBlock>
 #include <QtConcurrentRun>
+#include <algorithm>
 
 namespace rustaaja {
 LiveSpelling::LiveSpelling(RawEdit &edit)
@@ -13,19 +14,23 @@ LiveSpelling::LiveSpelling(RawEdit &edit)
     debounce.setSingleShot(true);
     debounce.setInterval(150);
     connect(&debounce, &QTimer::timeout, this, &LiveSpelling::submit);
-    connect(&editor, &RawEdit::edited, this, &LiveSpelling::schedule);
+    connect(&editor, &RawEdit::edited, this, [this] {
+        ++fileRevision;
+        requested = Step::None;
+        schedule();
+    });
     connect(&editor, &RawEdit::zoomChanged, this, &LiveSpelling::schedule);
     for (auto bar : {editor.verticalScrollBar(), editor.horizontalScrollBar()}) {
         connect(bar, &QScrollBar::valueChanged, this, &LiveSpelling::schedule);
         connect(bar, &QScrollBar::rangeChanged, this, &LiveSpelling::schedule);
     }
     connect(&watcher, &QFutureWatcher<Ranges>::finished, this, [this] {
-        busy = false;
         if (submitted == revision && enabled())
             apply();
-        if (pending)
-            submit();
+        continueWork();
     });
+    connect(&fileWatcher, &QFutureWatcher<Ranges>::finished, this, &LiveSpelling::continueWork);
+    connect(&editor, &QTextEdit::selectionChanged, this, [this] { requested = Step::None; });
 }
 
 bool LiveSpelling::enabled() const {
@@ -41,6 +46,8 @@ void LiveSpelling::schedule() {
 }
 
 void LiveSpelling::reset() {
+    ++fileRevision;
+    requested = Step::None;
     composing = false;
     typingAt = -1;
     editor.setExtraSelections({});
@@ -94,14 +101,18 @@ void LiveSpelling::addActions(QMenu &menu, QPoint point) {
             if (project)
                 project->ignore(word);
         });
-        auto add = menu.addAction("Add to dictionary", this, [this, word] {
-            if (project) {
-                const auto error = project->learn(word);
+        for (auto kind : {Learn::Word, Learn::Name}) {
+            const auto label =
+                (kind == Learn::Name ? "Learn name " : "Learn word ") + learnedForm(word, kind);
+            auto add = menu.addAction(label, this, [this, word, kind] {
+                if (!project)
+                    return;
+                const auto error = project->learn(word, kind);
                 if (!error.isEmpty())
                     QMessageBox::warning(&editor, "Project dictionary", error);
-            }
-        });
-        add->setEnabled(!editor.isReadOnly() && !project->locked);
+            });
+            add->setEnabled(!editor.isReadOnly() && !project->locked);
+        }
         menu.addSeparator();
         return;
     }
@@ -122,6 +133,7 @@ void LiveSpelling::typed() {
 }
 
 void LiveSpelling::cursorMoved() {
+    requested = Step::None;
     if (typingAt >= 0) {
         typingAt = -1;
         schedule();
@@ -129,6 +141,7 @@ void LiveSpelling::cursorMoved() {
 }
 
 void LiveSpelling::composition(bool active) {
+    requested = Step::None;
     composing = active;
     typingAt = -1;
     if (active)
@@ -140,6 +153,62 @@ void LiveSpelling::composition(bool active) {
 QThreadPool &LiveSpelling::pool() {
     static QThreadPool threads;
     return threads;
+}
+
+// Serialize viewport and file checks so the same Hunspell instance and cache
+// serve both. Scrolling invalidates viewport work but keeps the file index.
+void LiveSpelling::continueWork() {
+    busy = false;
+    if (requested != Step::None)
+        navigate();
+    if (pending && !busy)
+        submit();
+}
+
+void LiveSpelling::step(bool forward) {
+    if (!enabled() || composing || editor.view().text.isEmpty())
+        return;
+    requested = forward ? Step::Next : Step::Previous;
+    if (!busy)
+        navigate();
+}
+
+void LiveSpelling::navigate() {
+    if (scanned != fileRevision) {
+        scanned = fileRevision;
+        busy = true;
+        fileWatcher.setFuture(
+            QtConcurrent::run(&pool(), [state = worker, text = editor.view().text] {
+                return state->check({{text, 0}});
+            }));
+        return;
+    }
+
+    const bool forward = requested == Step::Next;
+    requested = Step::None;
+    const auto errors = fileWatcher.result();
+    auto cursor = editor.textCursor();
+    const auto first = errors.cbegin(), last = errors.cend();
+    auto it = std::partition_point(first, last, [&](auto range) {
+        return forward ? range.first < cursor.selectionEnd()
+                       : range.second <= cursor.selectionStart();
+    });
+    for (qsizetype remaining = errors.size(); remaining > 0; --remaining) {
+        if (forward && it == last)
+            it = first;
+        if (!forward && it == first)
+            it = last;
+        const auto [start, end] = forward ? *it++ : *--it;
+        if (project && project->accepts(editor.view().text.mid(start, end - start)))
+            continue;
+        cursorMoved();
+        cursor.setPosition(start);
+        cursor.setPosition(end, QTextCursor::KeepAnchor);
+        editor.setTextCursor(cursor);
+        editor.ensureCursorVisible();
+        editor.setFocus();
+        return;
+    }
 }
 
 void LiveSpelling::submit() {

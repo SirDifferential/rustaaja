@@ -162,7 +162,14 @@ exec "$(dirname "$0")/{}" --ignored --exact enabled::worker
             } else if route.starts_with("POST /apply-template ") {
                 json!({"prompt":String::from_utf8(data).unwrap()})
             } else if route.starts_with("POST /tokenize ") {
-                json!({"tokens":[1,2]})
+                if mode == "night-full-context"
+                    && String::from_utf8_lossy(&data).contains("Accepted spellings")
+                {
+                    fs::write(root.join("hints-overflow"), "").unwrap();
+                    json!({"tokens":vec![1;2048]})
+                } else {
+                    json!({"tokens":[1,2]})
+                }
             } else {
                 assert!(route.starts_with("POST /v1/chat/completions "));
                 let req: Value = serde_json::from_slice(&data).unwrap();
@@ -170,6 +177,24 @@ exec "$(dirname "$0")/{}" --ignored --exact enabled::worker
                 assert_eq!(req["messages"].as_array().unwrap().len(), 2);
                 let user = req["messages"][1]["content"].as_str().unwrap();
                 assert!(!user.contains("[emphasis]"));
+                let system = req["messages"][0]["content"].as_str().unwrap();
+                if req.get("grammar").is_none() || system.contains("clause separators") {
+                    assert!(system.contains("Never check quotation mark balance"));
+                }
+                if mode == "night-full-context" {
+                    assert!(!user.contains("Accepted spellings"));
+                    if req.get("response_format").is_some() {
+                        assert!(user.starts_with("Before:"));
+                    }
+                }
+                if mode.ends_with("hints") {
+                    assert!(!user.contains("UnusedEntry"));
+                    if req.get("grammar").is_none() {
+                        assert!(user.starts_with("Accepted spellings only (still check grammar and possessives): é, the\n"));
+                    } else {
+                        assert!(!user.contains("Accepted spellings"));
+                    }
+                }
                 let response = if mode.starts_with("night") {
                     if user == "1: the the" {
                         if mode == "night-blind" { "0" } else { "1" }
@@ -440,6 +465,7 @@ exec "$(dirname "$0")/{}" --ignored --exact enabled::worker
             let s = &v["scenes"][0];
             assert_eq!(v["status"], "complete");
             assert_eq!(v["overnight"]["screened"], 6);
+            assert_eq!(v["overnight"]["budget_seconds"], 43200);
             assert_eq!(v["overnight"]["repeated"], 6);
             assert_eq!(v["overnight"]["reviewed"], 1);
             assert_eq!(s["findings"].as_array().unwrap().len(), 1);
@@ -460,10 +486,47 @@ exec "$(dirname "$0")/{}" --ignored --exact enabled::worker
     }
 
     #[test]
+    fn learned_spellings_are_hints_not_exclusions() {
+        for mode in ["hints", "night-hints"] {
+            let f = Fixture::new(mode);
+            let directory = f.0.join("book/.rustaaja-gui");
+            fs::create_dir_all(&directory).unwrap();
+            let file = directory.join("dictionary.txt");
+            let entries = "É\r\nTHE\nUnusedEntry\n";
+            fs::write(&file, entries).unwrap();
+            let mut args = vec![];
+            if mode.starts_with("night") {
+                args.push("--overnight");
+            }
+            let v = f.run(&args, 0);
+            assert_eq!(v["scenes"][0]["findings"][0]["quote"], "the the");
+            assert!(!v.to_string().contains("UnusedEntry"));
+            assert_eq!(fs::read_to_string(&file).unwrap(), entries);
+            fs::write(file, "UnusedEntry\n").unwrap();
+            let id = f.id();
+            args.extend(["--resume", &id]);
+            f.run(&args, 2);
+            assert_eq!(f.run(&["--status", &id], 0), v);
+        }
+    }
+
+    #[test]
+    fn vocabulary_never_displaces_context() {
+        let f = Fixture::new("night-full-context");
+        let directory = f.0.join("book/.rustaaja-gui");
+        fs::create_dir_all(&directory).unwrap();
+        fs::write(directory.join("dictionary.txt"), "the\n").unwrap();
+        let value = f.run(&["--overnight"], 0);
+        assert!(f.0.join("hints-overflow").exists());
+        assert_eq!(value["scenes"][0]["findings"][0]["quote"], "the the");
+    }
+
+    #[test]
     fn overnight_deadline_and_controls() {
         let f = Fixture::new("night-stall");
         let start = std::time::Instant::now();
         let v = f.run(&["--overnight", "--budget-seconds", "1"], 3);
+        assert_eq!(v["overnight"]["budget_seconds"], 1);
         assert!(start.elapsed().as_secs() < 5);
         assert_eq!(v["status"], "partial");
         assert_eq!(v["overnight"]["screened"], 0);

@@ -30,7 +30,9 @@ pub fn instruction(pass: &str) -> Result<&'static str, &'static str> {
         "preposition-choice" => "A wrong preposition for the intended action or location.",
         "agreement" => "Subject-verb or number disagreement.",
         "tense" => "Unintended tense changes. Allow deliberate shifts and quotations.",
-        "punctuation" => "Sentence punctuation errors. Allow continued multi-paragraph dialogue.",
+        "punctuation" => {
+            "Missing or misplaced commas, sentence stops or clause separators. Never check quotation mark balance. Adjacent sentences may share dialogue."
+        }
         "wrong-word" => {
             "An accidental real-word typo that breaks the local meaning or grammar. Exclude unusual style, names, and intentional fragments."
         }

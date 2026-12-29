@@ -17,6 +17,7 @@
 | Previous / next paragraph | `Ctrl+↑` / `Ctrl+↓` (hold `Shift` to select) |
 | Zoom in / out | `Ctrl++` or `Ctrl+=` / `Ctrl+-` |
 | Zoom with the mouse | `Ctrl` + wheel up / down |
+| Previous / next file with spelling errors, skipping clean files | `Ctrl+click` on Spelling ← / → |
 
 | Find and replace | Shortcut |
 | --- | --- |

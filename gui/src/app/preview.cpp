@@ -1,4 +1,5 @@
 #include "app/preview.h"
+#include <QApplication>
 #include <QBuffer>
 #include <QImageReader>
 #include <QLabel>
@@ -8,6 +9,7 @@
 
 #include <QStackedWidget>
 #include <QToolBar>
+#include <QToolButton>
 #include <QVBoxLayout>
 
 namespace rustaaja {
@@ -25,6 +27,12 @@ class Picture : public QWidget {
     }
 };
 namespace {
+QFrame *divider() {
+    auto line = new QFrame;
+    line->setFixedSize(1, 22);
+    line->setStyleSheet("background: #527060;");
+    return line;
+}
 QLabel *label() {
     auto l = new QLabel;
     l->setTextFormat(Qt::PlainText);
@@ -40,15 +48,14 @@ Preview::Preview() {
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(0);
     auto bar = new QHBoxLayout;
-    bar->setContentsMargins(14, 12, 14, 12);
+    bar->setContentsMargins(10, 8, 10, 8);
+    bar->setSpacing(6);
     pathLabel = label();
     pathLabel->setObjectName("filePath");
     pathLabel->setMinimumWidth(1);
     pathLabel->setWordWrap(true);
     sizeLabel = label();
     sizeLabel->setObjectName("muted");
-    bar->addWidget(pathLabel, 1);
-    bar->addWidget(sizeLabel);
     layout->addLayout(bar);
     view = new QStackedWidget;
     view->setObjectName("page");
@@ -60,7 +67,44 @@ Preview::Preview() {
     message->setMargin(18);
     view->addWidget(message);
     source = new RawEdit;
-    bar->setSpacing(8);
+    // At narrow widths only the style shortcuts go into toolbar overflow.
+    auto editing = new QWidget;
+    formatRow = new QHBoxLayout(editing);
+    formatRow->setContentsMargins(0, 0, 0, 0);
+    formatRow->setSpacing(6);
+    auto formats = new QToolBar;
+    formats->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+    formatRow->addWidget(formats);
+    bar->addWidget(editing);
+    auto separator = divider();
+    separator->hide();
+    bar->addWidget(separator);
+    auto spelling = new QWidget;
+    auto controls = new QHBoxLayout(spelling);
+    controls->setContentsMargins(0, 0, 0, 0);
+    controls->setSpacing(4);
+    controls->addWidget(new QLabel("Spelling"));
+    for (bool forward : {false, true}) {
+        auto button = new QToolButton;
+        button->setObjectName(forward ? "nextSpelling" : "previousSpelling");
+        button->setText(forward ? "→" : "←");
+        button->setStyleSheet("font-size: 18px; min-width: 28px; min-height: 26px;");
+        button->setAccessibleName(forward ? "Next spelling error" : "Previous spelling error");
+        button->setToolTip(button->accessibleName() +
+                           (forward ? "\nCtrl+click for the next file with spelling errors"
+                                    : "\nCtrl+click for the previous file with spelling errors"));
+        button->setFocusPolicy(Qt::TabFocus);
+        connect(button, &QToolButton::clicked, this, [this, forward] {
+            source->stepSpelling(forward,
+                                 QApplication::keyboardModifiers().testFlag(Qt::ControlModifier));
+        });
+        controls->addWidget(button);
+    }
+    spelling->hide();
+    bar->addWidget(spelling);
+    bar->addWidget(pathLabel, 1);
+    bar->addStretch();
+    bar->addWidget(sizeLabel);
     auto style = new QPushButton;
     style->setText("Style");
     auto menu = new QMenu(style);
@@ -68,17 +112,14 @@ Preview::Preview() {
     auto mode = new QPushButton;
     mode->setObjectName("editorMode");
     bar->addWidget(mode);
-    formats = new QToolBar;
     formats->setObjectName("formatBar");
     formats->setWindowTitle("Formatting");
     formats->setStyleSheet(R"(
-        QToolBar { border: none; padding: 0 10px 8px; spacing: 2px; }
-        QToolBar::separator { background: #527060; width: 1px; margin: 5px 4px; }
+        QToolBar { border: none; padding: 0; spacing: 2px; }
         QToolButton { border: 1px solid transparent; border-radius: 4px; padding: 6px 4px; min-width: 14px; }
     )");
     formats->setToolButtonStyle(Qt::ToolButtonTextOnly);
     formats->addWidget(style);
-    layout->insertWidget(1, formats);
 
     auto apply = [this](const QString &name) {
         if (!source->isFormatted() || source->isReadOnly())
@@ -86,7 +127,7 @@ Preview::Preview() {
         source->toggle(name);
         source->setFocus();
     };
-    auto shortcut = [this, apply](QString name, QString text, bool block = false) {
+    auto shortcut = [formats, apply](QString name, QString text, bool block = false) {
         auto action = formats->addAction(name, [apply, name] { apply(name); });
         action->setIconText(text);
         action->setToolTip(name);
@@ -123,13 +164,19 @@ Preview::Preview() {
     error->setStyleSheet("padding:4px 14px");
     layout->insertWidget(1, error);
     error->hide();
-    formats->hide();
+    editing->hide();
     mode->hide();
     connect(mode, &QPushButton::clicked, this, [this] { source->mode(!source->isFormatted()); });
     connect(source, &RawEdit::modeChanged, this, [=, this](const QString &reason) {
+        pathLabel->setVisible(!source->isProse());
+        sizeLabel->setVisible(!source->isProse());
         mode->setVisible(source->isProse());
+        const bool canCheck =
+            source->isFormatted() && source->filename().endsWith(".txt", Qt::CaseInsensitive);
+        spelling->setVisible(canCheck);
+        separator->setVisible(canCheck && !source->isReadOnly());
         mode->setText(source->isFormatted() ? "Show source" : "Show formatted");
-        formats->setVisible(source->isFormatted() && !source->isReadOnly());
+        editing->setVisible(source->isFormatted() && !source->isReadOnly());
         const auto tags = source->registry();
         for (auto [action, block] : shortcuts)
             action->setVisible((block ? tags.blocks : tags.inlines).contains(action->text()));
@@ -165,9 +212,13 @@ Preview::Preview() {
 void Preview::addPrintPreview(QAction *action) {
     action->setIconText("Preview");
     action->setToolTip("Approximate print preview");
-    formats->addSeparator();
-    formats->addAction(action);
-    formats->widgetForAction(action)->setAccessibleName(action->toolTip());
+    auto button = new QToolButton;
+    button->setObjectName("previewButton");
+    button->setDefaultAction(action);
+    button->setAutoRaise(true);
+    button->setAccessibleName(action->toolTip());
+    formatRow->addWidget(divider());
+    formatRow->addWidget(button);
 }
 void Preview::updateSize(qint64 bytes) { sizeLabel->setText(sizeText(bytes)); }
 void Preview::apply(const Settings &s) {

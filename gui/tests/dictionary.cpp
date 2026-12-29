@@ -66,7 +66,7 @@ class DictionaryTest : public QObject {
         QVERIFY(files.read(".rustaaja-gui/proofreading.toml", 1024).missing);
         ProjectDictionary reopened(files);
         QVERIFY(!reopened.accepts("xzzqw"));
-        QVERIFY(reopened.accepts("zzqw's"));
+        QVERIFY(!reopened.accepts("zzqw's"));
         QVERIFY(reopened.accepts("a'b"));
         auto next = reopened.options();
         next.words.clear();
@@ -84,6 +84,46 @@ class DictionaryTest : public QObject {
         clear.clearIgnored = true;
         QVERIFY(project.save(clear).isEmpty());
         QVERIFY(!project.hasIgnores());
+    }
+
+    void learnName() {
+        QTemporaryDir root;
+        ProjectFiles files(root.path());
+        ProjectDictionary project(files);
+        QVERIFY(project.learn("Nerguiin", Learn::Name).isEmpty());
+        QVERIFY(project.learn("nerguiin", Learn::Name).isEmpty());
+        QVERIFY(project.learn("Aurochs’", Learn::Name).isEmpty());
+        QVERIFY(project.learn("Aurochs's", Learn::Name).isEmpty());
+        QVERIFY(project.learn("Sul’s", Learn::Name).isEmpty());
+        QVERIFY(project.learn("Suhr's", Learn::Name).isEmpty());
+        QVERIFY(project.learn("Ti’Amtum’S", Learn::Name).isEmpty());
+        QVERIFY(project.learn("Zagros'", Learn::Name).isEmpty());
+        QVERIFY(!project.learn("'s", Learn::Name).isEmpty());
+        QCOMPARE(files.read(".rustaaja-gui/dictionary.txt", 1024).bytes,
+                 QByteArray("Aurochs\nNerguiin\nNerguiin's\nSuhr\nSuhr's\nSul\nSul's\n"
+                            "Ti’Amtum\nTi’Amtum's\nZagros\n"));
+        ProjectDictionary reopened(files);
+        QVERIFY(reopened.accepts("Nerguiin"));
+        QVERIFY(reopened.accepts("NERGUIIN’S"));
+        QVERIFY(!reopened.accepts("Nerguiins"));
+        QVERIFY(reopened.accepts("Aurochs"));
+        QVERIFY(!reopened.accepts("Aurochs's"));
+        QVERIFY(reopened.accepts("Sul's"));
+        QVERIFY(reopened.accepts("Sul"));
+        QVERIFY(reopened.accepts("Ti'Amtum’s"));
+        auto next = reopened.options();
+        next.words.remove("nerguiin's");
+        QVERIFY(reopened.save(next).isEmpty());
+        QVERIFY(!reopened.accepts("Nerguiin’s"));
+        QVERIFY(reopened.accepts("Nerguiin"));
+    }
+
+    void learnWordThenName() {
+        SpellingOptions draft;
+        QVERIFY(draft.add("Sul’s", Learn::Word).isEmpty());
+        QCOMPARE(draft.words.values(), QStringList{"Sul’s"});
+        QVERIFY(draft.add("Sul's", Learn::Name).isEmpty());
+        QCOMPARE(draft.words.values(), QStringList({"Sul", "Sul’s"}));
     }
 
     void readOnlyDictionary() {
