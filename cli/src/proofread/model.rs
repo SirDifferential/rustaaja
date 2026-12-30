@@ -241,9 +241,13 @@ pub fn run(path: &Path, opts: &Options) -> Status {
         );
         return Status::Success;
     }
-    let result = match &opts.status {
-        Some(id) => report::status(id, opts.json),
-        None => execute(path, opts),
+    let result = if let Some(run) = &opts.reverify {
+        super::reverify::run(path, opts, run)
+    } else {
+        match &opts.status {
+            Some(id) => report::status(id, opts.json),
+            None => execute(path, opts),
+        }
     };
     result.unwrap_or_else(|error| {
         eprintln!("proofread: {error}");

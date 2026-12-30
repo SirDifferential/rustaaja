@@ -211,7 +211,32 @@ exec "$(dirname "$0")/{}" --ignored --exact enabled::worker
                         assert!(!user.contains("Accepted spellings"));
                     }
                 }
-                let response = if mode.starts_with("night") {
+                let response = if root.join("audit-only").exists() {
+                    assert!(model.ends_with("verify"));
+                    assert_eq!(req["response_format"]["json_schema"]["name"], "audit");
+                    let payload: Value = serde_json::from_str(user).unwrap();
+                    assert_eq!(payload["target"], "é the the.");
+                    assert_eq!(payload["flagged"], "the the");
+                    assert!(!user.contains("decision") && !user.contains("addressed"));
+                    fs::OpenOptions::new()
+                        .create(true)
+                        .append(true)
+                        .open(root.join("calls"))
+                        .unwrap()
+                        .write_all(b"x")
+                        .unwrap();
+                    if mode == "night-audit-invalid" {
+                        r#"{"evidence":"absent","reason":"test","verdict":"VALID_AS_WRITTEN"}"#
+                    } else if system.contains("Adjacent duplicate articles") {
+                        if mode == "night-audit-cancel" && !root.join("ok").exists() {
+                            fs::write(root.join("waiting"), "").unwrap();
+                            std::thread::sleep(std::time::Duration::from_secs(8));
+                        }
+                        r#"{"evidence":"the the","reason":"adjacent articles","verdict":"POSSIBLE_ERROR"}"#
+                    } else {
+                        r#"{"evidence":"the the","reason":"possible repetition","verdict":"VALID_AS_WRITTEN"}"#
+                    }
+                } else if mode.starts_with("night") {
                     if user == "1: the the" {
                         if mode == "night-blind" { "0" } else { "1" }
                     } else if user == "1: the" {
@@ -328,6 +353,173 @@ exec "$(dirname "$0")/{}" --ignored --exact enabled::worker
     }
 
     #[test]
+    fn reverify_uses_saved_occurrences_and_never_rescreens() {
+        let f = Fixture::new("night-replay");
+        let mut report = f.run(&["--overnight"], 0);
+        let id = f.id();
+        let dir = f.0.join("rustaaja/proofreading").join(&id);
+        let mut hit = report["scenes"][0]["findings"][0].clone();
+        hit["uncertain"] = json!(true);
+        let mut mismatch = hit.clone();
+        mismatch["start_byte"] = json!(1);
+        report["scenes"][0]["findings"] = json!([hit, hit, hit, hit, mismatch]);
+        let raw = report.to_string();
+        fs::write(dir.join("report.json"), &raw).unwrap();
+        for (index, decision) in ["correct", "false-positive", "intentional"]
+            .iter()
+            .enumerate()
+        {
+            let show = f.review(&["show", &id], true);
+            f.review(
+                &[
+                    "classify",
+                    &id,
+                    show["token"].as_str().unwrap(),
+                    &index.to_string(),
+                    decision,
+                ],
+                true,
+            );
+        }
+        let show = f.review(&["show", &id], true);
+        f.review(
+            &["resolve", &id, show["token"].as_str().unwrap(), "0"],
+            true,
+        );
+        let state = fs::read(dir.join("review.json")).unwrap();
+        fs::write(f.0.join("audit-only"), "").unwrap();
+        fs::remove_file(f.0.join("screen")).unwrap();
+        {
+            use std::os::fd::AsRawFd;
+            let lock = fs::File::open(&dir).unwrap();
+            // SAFETY: the test owns this directory handle for the duration of the request.
+            assert_eq!(unsafe { libc::flock(lock.as_raw_fd(), libc::LOCK_EX) }, 0);
+            f.run(&["--reverify", &id], 2);
+        }
+        f.run(&["--reverify", &id, "--overnight"], 2);
+        let value = f.run(&["--reverify", &id], 0);
+        assert_eq!(value["total"], 10);
+        let experiment = value["id"].as_str().unwrap();
+        let output =
+            f.0.join("rustaaja/reverification")
+                .join(experiment)
+                .join("experiment.json");
+        assert_eq!(fs::metadata(&output).unwrap().mode() & 0o777, 0o600);
+        assert_eq!(
+            value["comparison"]["baseline"]["overall"]["correct"]["retained"],
+            1
+        );
+        assert_eq!(
+            value["comparison"]["generic"]["overall"]["correct"]["dismissed"],
+            1
+        );
+        assert_eq!(
+            value["comparison"]["generic"]["lost"][0]["occurrence"]["duplicate"],
+            0
+        );
+        let check = &value["comparison"]["specific"]["checks"]["repeated-article"];
+        assert_eq!(check["correct"]["retained"], 1);
+        assert_eq!(check["false_positive"]["dismissed"], 0);
+        assert_eq!(check["intentional"]["retained"], 1);
+        assert_eq!(check["undecided"]["retained"], 1);
+        assert_eq!(check["undecided"]["skipped"], 1);
+        assert_eq!(
+            value["comparison"]["specific"]["paired"]["undecided"]["total"],
+            1
+        );
+        assert_eq!(value["results"][8]["attempts"], 0);
+        assert_eq!(
+            f.review(&["list"], true)["runs"].as_array().unwrap().len(),
+            1
+        );
+        f.run(
+            &[
+                "--reverify",
+                &id,
+                "--resume",
+                experiment,
+                "--verifier-gpu-layers",
+                "0",
+            ],
+            2,
+        );
+        let again = f.run(&["--reverify", &id, "--resume", experiment], 0);
+        assert_eq!(again["results"], value["results"]);
+        assert_eq!(fs::read_to_string(f.0.join("calls")).unwrap(), "xxxxxxxx");
+        assert_eq!(fs::read(dir.join("review.json")).unwrap(), state);
+        assert_eq!(fs::read_to_string(dir.join("report.json")).unwrap(), raw);
+        assert_eq!(
+            fs::read_to_string(f.0.join("book").join(SCENE)).unwrap(),
+            SAMPLE
+        );
+        let loose = f.0.join("report.json");
+        fs::copy(dir.join("report.json"), &loose).unwrap();
+        let unlinked = f.run(&["--reverify", loose.to_str().unwrap()], 0);
+        assert!(unlinked["comparison"]["generic"]["overall"]["retention_percent"].is_null());
+        fs::write(f.0.join("book").join(SCENE), "Ω").unwrap();
+        f.run(&["--reverify", &id, "--resume", experiment], 2);
+        let stale = f.run(&["--reverify", &id], 0);
+        assert_eq!(
+            stale["comparison"]["generic"]["overall"]["correct"]["skipped"],
+            1
+        );
+        assert!(stale["comparison"]["generic"]["overall"]["retention_percent"].is_null());
+    }
+
+    #[test]
+    fn reverify_interrupts_between_verdicts() {
+        let f = Fixture::new("night-audit-cancel");
+        f.run(&["--overnight"], 0);
+        let id = f.id();
+        fs::write(f.0.join("audit-only"), "").unwrap();
+        let child = f
+            .command(&["--reverify", &id])
+            .stdout(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+        for _ in 0..400 {
+            if f.0.join("waiting").exists() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        // SAFETY: send a cancellation request to the owned child.
+        unsafe {
+            libc::kill(child.id() as i32, libc::SIGINT);
+        }
+        let out = child.wait_with_output().unwrap();
+        assert_eq!(out.status.code(), Some(130));
+        let partial: Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(partial["results"].as_array().unwrap().len(), 1);
+        assert!(partial["comparison"].is_null());
+        fs::write(f.0.join("ok"), "").unwrap();
+        let resumed = f.run(
+            &[
+                "--reverify",
+                &id,
+                "--resume",
+                partial["id"].as_str().unwrap(),
+            ],
+            0,
+        );
+        assert_eq!(resumed["results"][0], partial["results"][0]);
+        assert_eq!(resumed["status"], "complete");
+        assert_eq!(fs::read_to_string(f.0.join("calls")).unwrap(), "xxx");
+    }
+
+    #[test]
+    fn reverify_rejects_invented_evidence() {
+        let f = Fixture::new("night-audit-invalid");
+        f.run(&["--overnight"], 0);
+        fs::write(f.0.join("audit-only"), "").unwrap();
+        let value = f.run(&["--reverify", &f.id()], 0);
+        let score = &value["comparison"]["specific"]["overall"]["undecided"];
+        assert_eq!(score["failed"], 1);
+        assert_eq!(score["judged"], 0);
+        assert_eq!(score["dismissed"], 0);
+    }
+
+    #[test]
     fn review_saved_run() {
         use std::os::fd::AsRawFd;
         let f = Fixture::new("ok");
@@ -363,10 +555,26 @@ exec "$(dirname "$0")/{}" --ignored --exact enabled::worker
         assert_eq!(resolved["total"], 1);
         assert_eq!(resolved["scenes"][0]["findings"][0]["decision"], "correct");
         assert_eq!(resolved["scenes"][0]["findings"][0]["resolved"], true);
+        assert_eq!(resolved["scenes"][0]["findings"][0]["addressed"], false);
+        f.review(&["resolve", &id, token, "0"], false);
         f.review(
-            &["reopen", &id, resolved["token"].as_str().unwrap(), "0"],
+            &["resolve", &id, resolved["token"].as_str().unwrap(), "0"],
             true,
         );
+        let done = f.review(&["show", &id], true);
+        assert_eq!(done["scenes"][0]["findings"][0]["decision"], "correct");
+        assert_eq!(done["scenes"][0]["findings"][0]["addressed"], true);
+        assert_eq!(done["open"], 0);
+        f.review(&["reopen", &id, done["token"].as_str().unwrap(), "0"], true);
+        let pending = f.review(&["show", &id], true);
+        assert_eq!(pending["scenes"][0]["findings"][0]["addressed"], false);
+        assert_eq!(pending["scenes"][0]["findings"][0]["decision"], "correct");
+        f.review(
+            &["reopen", &id, pending["token"].as_str().unwrap(), "0"],
+            true,
+        );
+        assert_eq!(f.review(&["show", &id], true)["open"], 1);
+        assert_eq!(raw, fs::read(dir.join("report.json")).unwrap());
         fs::write(dir.join("extra.txt"), "extra").unwrap();
         f.review(&["delete", &id, token], false);
         std::os::unix::fs::symlink(f.0.join("book"), dir.join("link")).unwrap();
@@ -491,6 +699,10 @@ exec "$(dirname "$0")/{}" --ignored --exact enabled::worker
         assert_eq!(show["scenes"][0]["findings"][0]["resolved"], false);
         assert_eq!(show["scenes"][0]["findings"][1]["resolved"], true);
         assert_eq!(show["scenes"][0]["findings"][1]["decision"], "intentional");
+        f.review(
+            &["resolve", &id, show["token"].as_str().unwrap(), "1"],
+            false,
+        );
         let sidecar = dir.join("review.json");
         let mut state: Value = serde_json::from_slice(&fs::read(&sidecar).unwrap()).unwrap();
         assert_eq!(state["version"], 2);

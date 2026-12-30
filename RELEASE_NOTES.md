@@ -1,19 +1,44 @@
-# Rustaaja 0.1.0
+# Rustaaja 1.0.0
 
-First Linux release of the Rustaaja desktop editor and companion CLI.
+Rustaaja’s first stable Linux release adds live spelling, optional local proofreading and offline crash diagnostics. Existing 0.1.0 books open without migration. Project schema 1 and NDJSON protocol 1 are unchanged.
 
-## Getting started
+## Changes since 0.1.0
 
-Extract the archive into a fresh directory. From that directory run `./rustaaja/start` to create or open a project. To open an existing book, pass the folder containing `book.toml` as the first argument. For terminal use, run `./rustaaja/bin/rustaaja-cli --help`.
+### Writing and navigation
 
-Keep the extracted directory together. The launcher selects the included compiler. The x86-64 build was tested on Ubuntu 24.04 with Qt 6.4.2, toml++ 3.4 and GNU libunistring 5. Install compatible shared libraries, the Qt Wayland or X11 plugin and Qt image plugins on the destination machine.
+- **Other files** now lists files and folders at the project root. Existing `other-files/` folders stay in place. Build output, Git metadata and private GUI settings stay hidden.
+- The editor remembers zoom across restarts and keeps your choice of formatted or source view when switching scenes. Extra space above and below the text makes it easier to scroll near the document edges.
+- Formatted mode turns typed straight quotes into English curly quotes and apostrophes. You can type a pair of quotes first and fill in the dialogue later.
+- Paragraphs have a visual first-line indent. **Project → Manage styles** lets you control indentation for block styles and pick highlight colours and opacity. These settings leave manuscript text and exports unchanged.
+- The **Image** toolbar button inserts an illustration at a paragraph boundary. It defaults to a full-page image.
+- The status bar shows manuscript words, document or selection words, today's net change, cursor position and project open time. The daily count resets at local midnight. The manuscript total includes disabled and unregistered scenes.
+- New projects ignore `.rustaaja-gui/stats.toml` in Git. Existing projects keep their current ignore rules.
 
-## Writing and publishing
+### Spelling and proofreading
 
-- Organize plain UTF-8 scenes into parts and chapters. Keep drafts in Other files. Edit formatted prose or the underlying markup.
-- Search across the project, preview replacements and undo the batch before another edit. Track word counts and writing time.
-- Define styles, insert illustrations and preview the current scene. Full-page artwork can fill the printed sheet or fit inside the margins.
-- Export a whole book or a selection. The CLI validates output before publication. The approximate desktop preview cannot predict pagination, print quality or EPUB reader behavior.
+- Hunspell underlines unfamiliar words in formatted text. Learn a word or a name with its possessive, or ignore it until the window closes. Manage the dictionary under **File → Options → Proofreading**. Ctrl-click a spelling arrow to search across manuscript files.
+- Run `rustaaja-cli proofread --deterministic` for repeated words, articles and punctuation, possessive style and quotation balance. This works in every build without a model.
+- Optional local model checks support selected scenes, chapters and resumable overnight scans. The default overnight budget is 12 hours. Start scans explicitly from the CLI.
+- **Project → Proofreading** opens saved model reports beside the editor. Select a finding to jump to the passage. Classify it as correct, false positive or intentional. Use **Correct findings only** for a correction pass, then resolve addressed findings without losing their classification.
+- The experimental `proofread --reverify` command compares two reviewers against saved classifications. Automatic filtering stays off. Proofreading never edits the book or changes validation or exports.
+
+### Crash diagnostics
+
+Rustaaja opens pending reports at the next GUI startup. **Help → Crash diagnostics** shows local reports and source excerpts when available. You can copy a Markdown-formatted report and submit it manually. Rustaaja does not collect memory dumps or transmit reports.
+
+### Building from source
+
+Run `./test.sh` to build and test the CLI, desktop and Linux package together. Use `-DRUSTAAJA_LOCAL_PROOFREADING=OFF` with `build.sh` or `test.sh` to omit model checks and the saved-run browser. Live spelling and deterministic checks remain available.
+
+## Install or upgrade
+
+Extract the Linux x86-64 archive into a fresh directory. Keep the matching GUI, CLI and `debug/` directory together. Run `./rustaaja/start` to open the desktop or `./rustaaja/start /path/to/book` to open a project. Run `./rustaaja/bin/rustaaja-cli --help` for CLI options.
+
+- The desktop uses system Qt 6 libraries, platform and image plugins, GNU libunistring and Hunspell. On Debian, install `libhunspell-1.7-0` and `hunspell-en-us` for the default US English dictionary. Install `binutils` for offline source lookup.
+- Local model scans require a separately installed llama.cpp `llama-server`, a compatible GGUF model and `/usr/bin/curl` with Unix socket support. Writing, spelling and exporting need none of these.
+- If you used development builds, older review decisions remain readable. The first classification writes private review format 2 and the first resolution writes format 3. Older clients reject unsupported review formats. The original scan stays intact.
+
+## Export dependencies
 
 Writing works without publishing tools. Install GNU sha256sum for all exports and put the following tools on PATH.
 
@@ -25,16 +50,8 @@ Writing works without publishing tools. Install GNU sha256sum for all exports an
 
 For ODT, set `ODF_SCHEMA_DIR` to the directory containing `document.rng` and `manifest.rng`. The default is `/opt/odf-1.3`. The source repository README gives installation instructions.
 
-## Compatibility and limitations
+## Limitations
 
-- Use the matching 0.1.0 GUI and CLI. Project schema 1 and NDJSON protocol 1 remain independent. Future 0.x releases may change interfaces. There is no automatic project migration.
-- Keep backups. The editor saves automatically. Renames, moves and deletion have no structural undo. A crash during a multi-file edit can require manual recovery. Avoid concurrent writers and simultaneous sync operations.
-- The default green-on-black theme and writing font affect only the editor. If Sitka Text is unavailable, the editor tries DejaVu Serif, Liberation Serif and the system fixed-width font. No fonts or books are included.
-- Wayland window activation, taskbar icons, input methods and fractional scaling depend on the desktop and installed plugins.
-- Git and backups are managed externally. This release has no Scrivener or RTF importer, spellchecker or conditional prose.
+Keep backups. The editor saves automatically, and structural changes have no undo. Crash diagnostics cannot recover unsaved edits. Desktop behaviour such as window activation and fractional scaling depends on the compositor and Qt plugins. Model checks can miss errors or flag valid writing. Review each finding in context.
 
-Rustaaja is distributed under the MIT license. The extracted package contains LICENSE and THIRD_PARTY_NOTICES.txt under `share/licenses/rustaaja/`.
-
-## Unreleased changes to proofreading review
-
-The CLI command `proofread review classify RUN_ID TOKEN INDEX DECISION` replaces `proofread review resolve RUN_ID TOKEN INDEX`. Choose `correct`, `false-positive` or `intentional`. Rebuild the desktop and CLI together. Older decisions remain readable. After the first classification, older clients cannot open that run's version 2 review state. The original scan report, book schema and compiler protocol are unchanged.
+Rustaaja is distributed under the MIT license. The package includes LICENSE and THIRD_PARTY_NOTICES.txt under `share/licenses/rustaaja/`.

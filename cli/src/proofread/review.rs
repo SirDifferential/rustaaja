@@ -21,7 +21,7 @@ use std::{
 pub(super) enum Command {
     /// Manage local saved reports. Returns review JSON v1. Never starts inference.
     Review {
-        /// Open a specific report.json for show, classify or reopen.
+        /// Open a specific report.json for show, classify, resolve or reopen.
         #[arg(long)]
         report: Option<PathBuf>,
         #[command(subcommand)]
@@ -48,7 +48,13 @@ pub(super) enum Action {
         index: usize,
         decision: Decision,
     },
-    /// Restore one resolved finding from this snapshot.
+    /// Mark a correct finding addressed without changing its classification.
+    Resolve {
+        id: String,
+        token: String,
+        index: usize,
+    },
+    /// Undo resolution, or clear a review decision if it is not addressed.
     Reopen {
         id: String,
         token: String,
@@ -76,10 +82,10 @@ struct Snapshot {
 // Indexes are only valid for a particular snapshot. Persist the actual occurrence
 // so resuming a run or inserting another finding cannot move a user's decision.
 #[derive(Clone, Deserialize, Serialize, PartialEq, Eq, PartialOrd, Ord)]
-struct Occurrence {
+pub(super) struct Occurrence {
     path: String,
     revision: String,
-    check: Option<String>,
+    pub(super) check: Option<String>,
     start: usize,
     end: usize,
     quote: String,
@@ -101,6 +107,8 @@ struct Reviewed {
     // Older reviews only recorded that the author had dealt with this occurrence.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     decision: Option<Decision>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    addressed: bool,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -118,7 +126,7 @@ pub(super) fn project_id(root: &Dir) -> Result<String> {
     crate::stage::digest(&root.anchor().canonicalize().map_err(io)?).map_err(|e| e.message)
 }
 
-fn read(file: &Path) -> Result<Option<Vec<u8>>> {
+pub(super) fn read(file: &Path) -> Result<Option<Vec<u8>>> {
     const LIMIT: u64 = 64 * 1024 * 1024;
     let input = match fs::File::options()
         .read(true)
@@ -142,7 +150,16 @@ fn read(file: &Path) -> Result<Option<Vec<u8>>> {
 }
 
 fn save(dir: &Path, lock: &fs::File, state: &State) -> Result<()> {
-    let tmp = dir.join(format!("review.{}.tmp", std::process::id()));
+    atomic_json(dir, lock, "review.json", state)
+}
+
+pub(super) fn atomic_json(
+    dir: &Path,
+    lock: &fs::File,
+    name: &str,
+    state: &impl Serialize,
+) -> Result<()> {
+    let tmp = dir.join(format!("{name}.{}.tmp", std::process::id()));
     let mut file = fs::File::options()
         .write(true)
         .create_new(true)
@@ -152,7 +169,7 @@ fn save(dir: &Path, lock: &fs::File, state: &State) -> Result<()> {
     let result = (|| {
         serde_json::to_writer(&mut file, state).map_err(|e| e.to_string())?;
         file.flush().and_then(|_| file.sync_all()).map_err(io)?;
-        fs::rename(&tmp, dir.join("review.json")).map_err(io)?;
+        fs::rename(&tmp, dir.join(name)).map_err(io)?;
         lock.sync_all().map_err(io)
     })();
     if result.is_err() {
@@ -194,7 +211,7 @@ impl Snapshot {
     }
 }
 
-fn occurrences(scene: &Scene) -> impl Iterator<Item = Occurrence> + '_ {
+pub(super) fn occurrences(scene: &Scene) -> impl Iterator<Item = Occurrence> + '_ {
     let mut duplicates = BTreeMap::new();
     scene.findings.iter().map(move |f| {
         let count = duplicates
@@ -244,40 +261,15 @@ impl Book {
         };
         let (lock, idle) = report::lock(&path, !listing && !matches!(action, Action::Show { .. }))?;
         let dir = PathBuf::from(format!("/proc/self/fd/{}", lock.as_raw_fd()));
-        let raw = read(&dir.join("report.json"))?.ok_or("Missing report.json")?;
-        let snapshot: Snapshot = serde_json::from_slice(&raw).map_err(|_| "Invalid report.json")?;
         let explicit = self.selected.is_some();
-        let id = if explicit && id.is_empty() {
-            &snapshot.run_id
-        } else {
-            id
-        };
-        if report::start_time(id).is_none() {
-            return Err("Invalid run ID".into());
-        }
-        snapshot.validate(id)?;
-        // A standalone copy may share a folder with unrelated files. Only a
-        // run directory named after its checkpoint can own a review sidecar.
-        let standalone = explicit && path.file_name().and_then(|n| n.to_str()) != Some(id);
-        if standalone && !matches!(action, Action::Show { .. }) {
-            return Err("Standalone reports are read-only".into());
-        }
-        let sidecar = if standalone {
-            None
-        } else {
-            read(&dir.join("review.json"))?
-        };
-        let mut state: State = match &sidecar {
-            Some(data) => serde_json::from_slice(data).map_err(|_| "Invalid review.json")?,
-            None => State {
-                version: 1,
-                project_id: snapshot.project_id.clone().unwrap_or_default(),
-                resolved: Vec::new(),
-            },
-        };
-        if !matches!(state.version, 1 | 2) {
-            return Err("Unsupported review state".into());
-        }
+        let (raw, snapshot, mut state, standalone) = load_snapshot(
+            &dir,
+            &path,
+            id,
+            explicit,
+            matches!(action, Action::Show { .. }),
+        )?;
+        let id = snapshot.run_id.as_str();
         let linked = state.project_id == self.id;
         let legacy = state.project_id.is_empty();
         if !explicit && !linked && !listing && !matches!(action, Action::Associate { .. }) {
@@ -309,6 +301,7 @@ impl Book {
             Action::Associate { token, .. }
             | Action::Delete { token, .. }
             | Action::Classify { token, .. }
+            | Action::Resolve { token, .. }
             | Action::Reopen { token, .. } => Some(token),
         };
         if expected.is_some_and(|t| t != &token) {
@@ -328,21 +321,41 @@ impl Book {
             save(&dir, &lock, &state)?;
             return Ok(Some(json!({"version":1,"associated":id})));
         }
-        if let Action::Classify { index, .. } | Action::Reopen { index, .. } = action {
+        if let Action::Classify { index, .. }
+        | Action::Resolve { index, .. }
+        | Action::Reopen { index, .. } = action
+        {
             let key = snapshot
                 .scenes
                 .iter()
                 .flat_map(occurrences)
                 .nth(*index)
                 .ok_or("Unknown finding")?;
-            state.resolved.retain(|entry| entry.occurrence != key);
-            if let Action::Classify { decision, .. } = action {
+            let previous = state
+                .resolved
+                .iter_mut()
+                .find(|entry| entry.occurrence == key);
+            if matches!(action, Action::Resolve { .. }) {
+                let Some(entry) =
+                    previous.filter(|entry| matches!(entry.decision, Some(Decision::Correct)))
+                else {
+                    return Err("Only correct findings can be marked resolved".into());
+                };
+                entry.addressed = true;
+                state.version = 3;
+            } else if let Action::Classify { decision, .. } = action {
+                state.resolved.retain(|entry| entry.occurrence != key);
                 // Older clients must not silently discard labels on their next write.
-                state.version = 2;
+                state.version = state.version.max(2);
                 state.resolved.push(Reviewed {
                     occurrence: key,
                     decision: Some(*decision),
+                    addressed: false,
                 });
+            } else if let Some(entry) = previous.filter(|entry| entry.addressed) {
+                entry.addressed = false;
+            } else {
+                state.resolved.retain(|entry| entry.occurrence != key);
             }
             save(&dir, &lock, &state)?;
             return Ok(Some(json!({"version":1,"updated":id})));
@@ -350,7 +363,7 @@ impl Book {
         let decisions: BTreeMap<_, _> = state
             .resolved
             .iter()
-            .map(|entry| (&entry.occurrence, entry.decision))
+            .map(|entry| (&entry.occurrence, entry))
             .collect();
         let mut total = 0;
         let mut matches = 0;
@@ -395,14 +408,15 @@ impl Book {
             pending += remaining;
             let mut findings = vec![];
             for (f, key) in scene.findings.iter().zip(occurrences(scene)) {
-                let decision = decisions.get(&key);
-                let resolved = decision.is_some();
+                let review = decisions.get(&key);
+                let resolved = review.is_some();
                 total += 1;
                 open += usize::from(!resolved);
                 if !listing {
                     let mut item = json!(f);
                     item["resolved"] = json!(resolved);
-                    item["decision"] = json!(decision);
+                    item["decision"] = json!(review.and_then(|entry| entry.decision));
+                    item["addressed"] = json!(review.is_some_and(|entry| entry.addressed));
                     item["index"] = json!(index);
                     findings.push(item);
                     index += 1;
@@ -462,19 +476,16 @@ pub(super) fn run(
     if let Some(file) = selected {
         let id = match action {
             Action::Show { id } => id.as_deref().unwrap_or_default(),
-            Action::Classify { id, .. } | Action::Reopen { id, .. } => id,
-            _ => return Err("Selected reports support only show, classify and reopen".into()),
+            Action::Classify { id, .. }
+            | Action::Resolve { id, .. }
+            | Action::Reopen { id, .. } => id,
+            _ => {
+                return Err(
+                    "Selected reports support only show, classify, resolve and reopen".into(),
+                );
+            }
         };
-        if file.file_name().is_none_or(|name| name != "report.json") {
-            return Err("Select a report.json file".into());
-        }
-        let path = std::path::absolute(file).map_err(io)?;
-        let dir = path.parent().ok_or("Missing report directory")?;
-        if !fs::symlink_metadata(dir).map_err(io)?.is_dir() {
-            return Err("Invalid report directory".into());
-        }
-        let dir = dir.canonicalize().map_err(io)?;
-        config::external(&dir, &book_path)?;
+        let dir = selected_dir(file, &book_path)?;
         book.selected = Some(dir);
         return book.inspect(id, action)?.ok_or("Unknown report".into());
     }
@@ -515,6 +526,7 @@ pub(super) fn run(
         Action::Show { id: None } => return Err("Supply a run ID or --report PATH".into()),
         Action::Show { id: Some(id) }
         | Action::Classify { id, .. }
+        | Action::Resolve { id, .. }
         | Action::Reopen { id, .. }
         | Action::Associate { id, .. }
         | Action::Delete { id, .. } => id,
@@ -524,4 +536,107 @@ pub(super) fn run(
         return Err("Invalid run ID".into());
     }
     book.inspect(id, action)?.ok_or("Unknown run".into())
+}
+
+fn selected_dir(file: &Path, book_path: &Path) -> Result<PathBuf> {
+    if file.file_name().is_none_or(|name| name != "report.json") {
+        return Err("Select a report.json file".into());
+    }
+    let path = std::path::absolute(file).map_err(io)?;
+    let dir = path.parent().ok_or("Missing report directory")?;
+    if !fs::symlink_metadata(dir).map_err(io)?.is_dir() {
+        return Err("Invalid report directory".into());
+    }
+    let dir = dir.canonicalize().map_err(io)?;
+    config::external(&dir, book_path)?;
+
+    Ok(dir)
+}
+
+fn load_snapshot(
+    dir: &Path,
+    path: &Path,
+    id: &str,
+    explicit: bool,
+    allow_standalone: bool,
+) -> Result<(Vec<u8>, Snapshot, State, bool)> {
+    let raw = read(&dir.join("report.json"))?.ok_or("Missing report.json")?;
+    let snapshot: Snapshot = serde_json::from_slice(&raw).map_err(|_| "Invalid report.json")?;
+
+    let id = if explicit && id.is_empty() {
+        &snapshot.run_id
+    } else {
+        id
+    };
+    if report::start_time(id).is_none() {
+        return Err("Invalid run ID".into());
+    }
+    snapshot.validate(id)?;
+    // A standalone copy may share a folder with unrelated files. Only a
+    // run directory named after its checkpoint can own a review sidecar.
+    let standalone = explicit && path.file_name().and_then(|n| n.to_str()) != Some(id);
+    if standalone && !allow_standalone {
+        return Err("Standalone reports are read-only".into());
+    }
+    let sidecar = if standalone {
+        None
+    } else {
+        read(&dir.join("review.json"))?
+    };
+    let state: State = match &sidecar {
+        Some(data) => serde_json::from_slice(data).map_err(|_| "Invalid review.json")?,
+        None => State {
+            version: 1,
+            project_id: snapshot.project_id.clone().unwrap_or_default(),
+            resolved: Vec::new(),
+        },
+    };
+    if !matches!(state.version, 1..=3) {
+        return Err("Unsupported review state".into());
+    }
+
+    Ok((raw, snapshot, state, standalone))
+}
+
+pub(super) struct Frozen {
+    pub id: String,
+    pub digest: String,
+    pub scenes: Vec<Scene>,
+    pub labels: BTreeMap<Occurrence, Decision>,
+}
+
+pub(super) fn freeze(root: &Dir, book: &Path, run: &str) -> Result<Frozen> {
+    let explicit = Path::new(run)
+        .file_name()
+        .is_some_and(|s| s == "report.json");
+    let path = if explicit {
+        selected_dir(Path::new(run), book)?
+    } else {
+        config::external(&report::root()?, book)?;
+        report::directory(run)?
+    };
+    let (lock, idle) = report::lock(&path, false)?;
+    if !idle {
+        return Err("Cannot replay an active scan".into());
+    }
+    let dir = PathBuf::from(format!("/proc/self/fd/{}", lock.as_raw_fd()));
+    let (raw, snapshot, state, _) =
+        load_snapshot(&dir, &path, if explicit { "" } else { run }, explicit, true)?;
+    if !explicit && state.project_id != project_id(root)? {
+        return Err("Link this report to the project before opening it".into());
+    }
+    let digest =
+        crate::stage::digest(&std::str::from_utf8(&raw).map_err(|_| "Invalid report encoding")?)
+            .map_err(|e| e.message)?;
+    let labels = state
+        .resolved
+        .into_iter()
+        .filter_map(|r| Some((r.occurrence, r.decision?)))
+        .collect();
+    Ok(Frozen {
+        id: snapshot.run_id,
+        digest,
+        scenes: snapshot.scenes,
+        labels,
+    })
 }

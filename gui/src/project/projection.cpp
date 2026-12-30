@@ -150,6 +150,7 @@ bool Projection::parse(const QByteArray &s, const Registry &registry, QList<TagT
                                              [](char c) { return c == ' ' || c == '\t'; }))
                 return fail("Inline style crosses a blank line");
             add(u"\n", i + (ch == '\n' ? 1 : 2));
+            sourceNewlines.append(i - 1);
             lineStart = text.size();
             sourceLine = i;
             continue;
@@ -229,8 +230,10 @@ bool Projection::parse(const QByteArray &s, const Registry &registry, QList<TagT
                     blockContent << meaningful;
                 }
                 i = next;
-                if (i < s.size())
+                if (i < s.size()) {
                     i += s[i] == '\r' ? 2 : 1;
+                    sourceNewlines.append(i - 1);
+                }
                 sourceLine = i;
                 continue;
             }

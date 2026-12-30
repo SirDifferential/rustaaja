@@ -28,6 +28,7 @@ struct Projection {
     QMap<int, QMap<QString, QString>> images;
     QString text;
     QList<Cell> cells;
+    QList<int> sourceNewlines; // Byte offsets, including hidden block delimiters.
     QString error;
     QList<BlockSpan> spans;
     QStringList assets;

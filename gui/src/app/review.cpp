@@ -50,10 +50,13 @@ QString screening(const QJsonObject &r) {
         return QString("%1 checks, total unknown").arg(r["screened"].toInteger());
     return proportion(r["screened"].toInteger(), r["planned"].toInteger());
 }
+bool needsCorrection(const QJsonObject &finding) {
+    return finding["decision"].toString() == "correct" && !finding["addressed"].toBool();
+}
 QString title(const QJsonObject &r) {
     if (r.contains("unreadable"))
         return r["id"].toString() + "  ·  Unreadable";
-    return QString("%1  ·  %2  ·  %3  ·  %4  ·  %5 open  ·  %6 screened%7")
+    return QString("%1  ·  %2  ·  %3  ·  %4  ·  %5 unreviewed  ·  %6 screened%7")
         .arg(date(r["started_at"]), r["overnight"].toBool() ? "Overnight" : "Single sweep",
              r["status"].toString(), duration(r),
              QString("%1/%2").arg(r["open"].toInteger()).arg(r["total"].toInteger()),
@@ -127,7 +130,18 @@ ReviewDialog::ReviewDialog(Browser &book, QWidget *parent) : QDialog(parent), br
     summary = label("reviewSummary");
     coverage = label("reviewCoverage");
     layout->addWidget(summary);
-    layout->addWidget(coverage);
+    auto filters = new QHBoxLayout;
+    filters->addWidget(coverage, 1);
+    correctOnly = new QCheckBox("Correct findings only");
+    correctOnly->setObjectName("correctOnly");
+    correctOnly->setToolTip("Show correct findings that still need attention.");
+    filters->addWidget(correctOnly);
+    layout->addLayout(filters);
+    connect(correctOnly, &QCheckBox::toggled, this, [this] {
+        notice->clear();
+        populateTree();
+        populateResults();
+    });
     auto split = new QSplitter;
     tree = new QTreeWidget;
     tree->setObjectName("reviewTree");
@@ -166,16 +180,21 @@ ReviewDialog::ReviewDialog(Browser &book, QWidget *parent) : QDialog(parent), br
         button->setToolTip(explanation);
         decisions.insert(id, button);
         footer->addWidget(button);
-        connect(button, &QPushButton::clicked, this, [this, id] { mark(id); });
+        connect(button, &QPushButton::clicked, this, [this, id] { mark("classify", id); });
     };
     addDecision("correct", "Correct finding",
                 "The issue is real. This records your decision without editing the text.");
     addDecision("false-positive", "False positive", "The reported issue is absent.");
     addDecision("intentional", "Intentional", "The irregularity is intentional.");
+    resolve = new QPushButton("Resolve");
+    resolve->setObjectName("resolveFinding");
+    resolve->setToolTip("Mark this issue handled and keep its Correct finding label.");
+    footer->addWidget(resolve);
+    connect(resolve, &QPushButton::clicked, this, [this] { mark("resolve"); });
     reopen = new QPushButton("Reopen");
     reopen->setObjectName("reopenFinding");
     footer->addWidget(reopen);
-    connect(reopen, &QPushButton::clicked, this, [this] { mark({}); });
+    connect(reopen, &QPushButton::clicked, this, [this] { mark("reopen"); });
     layout->addLayout(footer);
     for (auto button : findChildren<QPushButton *>())
         button->setAutoDefault(false);
@@ -275,6 +294,10 @@ void ReviewDialog::controls() {
         ready && idle && item && !run["standalone"].toBool() && run.contains("total");
     for (auto it = decisions.cbegin(); it != decisions.cend(); ++it)
         it.value()->setEnabled(editable && finding["decision"].toString() != it.key());
+    correctOnly->setEnabled(ready && run.contains("scenes"));
+    resolve->setEnabled(editable && needsCorrection(finding) && finding.contains("addressed"));
+    reopen->setToolTip(finding["addressed"].toBool() ? "Return this issue to the correction list."
+                                                     : "Clear this decision.");
     reopen->setEnabled(editable && finding["resolved"].toBool());
 }
 void ReviewDialog::request(QStringList args, std::function<void(QJsonObject)> done, QString file) {
@@ -475,7 +498,8 @@ void ReviewDialog::populateTree() {
         const auto findings = s["findings"].toArray();
         int open = 0;
         for (auto f : findings)
-            if (!f.toObject()["resolved"].toBool())
+            if (correctOnly->isChecked() ? needsCorrection(f.toObject())
+                                         : !f.toObject()["resolved"].toBool())
                 ++open;
         const bool clean = complete && issues.isEmpty() && !noText;
         QString status;
@@ -494,7 +518,9 @@ void ReviewDialog::populateTree() {
         else if (!issues.isEmpty())
             status = "Incomplete";
         else if (!open)
-            status = findings.isEmpty() ? "Clean" : "Resolved";
+            status = findings.isEmpty()         ? "Clean"
+                     : correctOnly->isChecked() ? "None pending"
+                                                : "Reviewed";
         const auto gaps = s["gaps"].toObject();
         for (auto it = gaps.begin(); it != gaps.end(); ++it)
             if (it.key().startsWith("repeat-"))
@@ -582,6 +608,8 @@ void ReviewDialog::populateResults() {
         const auto entries = scenes.value(file)["findings"].toArray();
         for (const auto entry : entries) {
             const auto f = entry.toObject();
+            if (correctOnly->isChecked() && !needsCorrection(f))
+                continue;
             auto check = f["check"].toString("Review");
             if (f["uncertain"].toBool())
                 check += " (?)";
@@ -589,6 +617,8 @@ void ReviewDialog::populateResults() {
             QString decision = button                   ? button->text()
                                : f["resolved"].toBool() ? "Previously reviewed"
                                                         : "Open";
+            if (f["addressed"].toBool())
+                decision = "Correct · resolved";
             auto row = new QTreeWidgetItem(
                 results, {names.value(file),
                           QString("%1:%2").arg(f["line"].toInt()).arg(f["column"].toInt()), check,
@@ -649,21 +679,30 @@ void ReviewDialog::navigate(QTreeWidgetItem *item) {
     editor->goTo(qBound(1, finding["line"].toInt(), qMax(1, editor->lineCount())));
     notice->setText("Stale finding. Original line only, no unique match.");
 }
-void ReviewDialog::mark(const QString &decision) {
+void ReviewDialog::mark(const QString &action, const QString &decision) {
     auto item = results->currentItem();
     if (!item || process)
         return;
     const auto finding = item->data(0, FindingRole).toJsonObject();
     const auto id = run["id"].toString();
     const auto index = finding["index"].toInt(-1);
-    QStringList args{decision.isEmpty() ? "reopen" : "classify", id, run["token"].toString(),
-                     QString::number(index)};
+    QStringList args{action, id, run["token"].toString(), QString::number(index)};
     if (!decision.isEmpty())
         args << decision;
-    request(args, [this, id, index, advance = !decision.isEmpty()](QJsonObject) {
+    request(args, [this, id, index, advance = action == "classify"](QJsonObject) {
         request({"show", id}, [this, index, advance](QJsonObject data) {
+            auto before = results->currentItem();
+            const bool follow =
+                before && before->data(0, FindingRole).toJsonObject()["index"].toInt() == index;
             display(data, true);
             auto current = results->currentItem();
+            if (correctOnly->isChecked() && follow) {
+                if (current) {
+                    results->scrollToItem(current);
+                    navigate(current);
+                }
+                return;
+            }
             if (!advance || !current ||
                 current->data(0, FindingRole).toJsonObject()["index"].toInt() != index)
                 return;

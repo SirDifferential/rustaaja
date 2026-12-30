@@ -167,7 +167,7 @@ rustaaja-cli proofread review show RUN_ID
 rustaaja-cli proofread review --report /path/to/RUN_ID/report.json show
 ```
 
-Automatic discovery uses the current user's state directory and the book's canonical path. The directory you started the CLI in does not determine where it saves reports. Use `--report` before `show` to open a specific file outside the book, including a report from a container. This leaves the original association intact. In a run folder named after the report's ID, the same option works with `classify` and `reopen`. A loose copy of `report.json` opens read-only. Deletion and reassociation require local discovery.
+Automatic discovery uses the current user's state directory and the book's canonical path. The directory you started the CLI in does not determine where it saves reports. Use `--report` before `show` to open a specific file outside the book, including a report from a container. This leaves the original association intact. In a run folder named after the report's ID, the same option works with `classify`, `resolve` and `reopen`. A loose copy of `report.json` opens read-only. Deletion and reassociation require local discovery.
 
 These commands print one version 1 JSON object. The list contains summaries without evidence. It includes older, unlinked runs when at least one path and source revision match. Use `--all` for other projects, moved books and unreadable reports. New reports identify the project by a digest of its canonical root path. For a moved book or older run, `proofread review associate RUN_ID TOKEN` replaces its project link. Verify the match count and ID first.
 
@@ -175,9 +175,45 @@ These commands print one version 1 JSON object. The list contains summaries with
 
 ```sh
 rustaaja-cli proofread review classify RUN_ID TOKEN INDEX DECISION
+rustaaja-cli proofread review resolve RUN_ID TOKEN INDEX
 rustaaja-cli proofread review reopen RUN_ID TOKEN INDEX
 ```
 
-Choose `correct` for a real error, `false-positive` for an incorrect diagnosis or `intentional` for a deliberate irregularity. Classifying again replaces that occurrence's decision. Reopening clears it. Use the latest `token` for that run from the list or detail response. Refresh after a change. The CLI rejects stale requests. Active runs are read-only.
+Choose `correct` for a real error, `false-positive` for an incorrect diagnosis or `intentional` for a deliberate irregularity. Classifying again replaces that occurrence's decision. The `open` count tracks unreviewed findings. The existing `resolved` flag records whether a decision has been made.
+
+Use `resolve` after handling a confirmed issue. It requires `decision: "correct"` and sets `addressed: true` without changing the decision. The correction list includes only `correct` findings with `addressed: false`. Use `reopen` to restore an addressed issue to that list. Reopening an issue that is already pending clears its decision. Reclassifying also resets `addressed`.
+
+Use the latest `token` for that run from the list or detail response. Refresh after a change. The CLI rejects stale requests. Active runs are read-only.
 
 The private `review.json` beside `report.json` stores the link and resolved occurrences, including their evidence. Resuming a scan uses the original checkpoint. The CLI's `--status` continues to show the original findings. **Permanent deletion** with `proofread review delete RUN_ID TOKEN` removes the entire linked run directory, including additional files. The CLI does not prompt.
+
+## Compare verifiers on saved findings
+
+In a build with local proofreading, use this experiment to measure what a second reviewer would discard. Classify the original findings first. Use a copy of the book from the time of the scan if you have already made corrections. The experiment reads saved files only and never screens the manuscript again.
+
+```sh
+rustaaja-cli proofread --reverify RUN_ID
+rustaaja-cli --project /path/to/original-book proofread --reverify /path/to/RUN_ID/report.json
+rustaaja-cli proofread --reverify RUN_ID --resume EXPERIMENT_ID
+```
+
+Use a linked run ID or explicitly select an idle report outside the project. The explicit path also works for a book copy. Keep the report and its `review.json` together in the original run ID directory to include your decisions. A loose report has no labels. The verifier uses the configured verifier model and GPU settings, falling back to the main model settings. Override them with `--verifier-model /absolute/path/to/model.gguf` and `--verifier-gpu-layers 0` for CPU inference.
+
+The CLI tests a generic prompt and a check-specific prompt on each finding, including uncertain and addressed ones. Each request gets the same flagged passage and nearby context, without review decisions. The baseline keeps everything. The experiment neither hides findings nor changes the book, scan or review state. It cannot measure errors missed by screening.
+
+The CLI prints a separate experiment ID and saves private results in `$XDG_STATE_HOME/rustaaja/reverification/EXPERIMENT_ID/experiment.json` (normally under `~/.local/state`). This file contains excerpts. Each new invocation creates a separate experiment unless you give its ID to `--resume`. Repeat the original model and report options. Ctrl+C saves progress. Resume requires the same source inputs, checkpoint and worker settings. Resuming a completed experiment recalculates the comparison using the current labels without calling the model again.
+
+Use `--json` for the full result. Under `comparison`, each of `baseline`, `generic` and `specific` has the following fields.
+
+- `overall` and `checks` give counts for correct, false-positive, intentional and undecided findings. The retention percentage is unknown when no genuine findings were judged.
+- `paired` limits the comparison to findings both prompts judged successfully.
+- `lost` lists each genuine finding the reviewer would dismiss, with location, evidence and reason. Check these before considering any reduction in false positives.
+
+Changed, missing or ambiguous evidence and oversized requests are skipped. Invalid answers count as failures. Neither counts as a successful decision. The baseline includes every finding. Experiment files are independent of saved runs and remain on disk when you delete a scan.
+
+For example, list the genuine findings the check-specific reviewer would have lost. Substitute the printed experiment path.
+
+```sh
+jq -r '.comparison.specific.lost[] |
+  "\(.occurrence.path):\(.line):\(.column)  \(.occurrence.check)  \(.reason)"' experiment.json
+```

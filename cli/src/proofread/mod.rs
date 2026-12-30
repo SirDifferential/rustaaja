@@ -14,6 +14,8 @@ use overnight::stop_worker;
 #[cfg(feature = "local-proofreading")]
 mod report;
 #[cfg(feature = "local-proofreading")]
+mod reverify;
+#[cfg(feature = "local-proofreading")]
 mod review;
 mod rules;
 #[cfg(feature = "local-proofreading")]
@@ -60,7 +62,11 @@ pub struct Options {
     #[arg(long)]
     capabilities: bool,
     #[cfg(feature = "local-proofreading")]
-    /// Resume with identical scope, settings and source revisions.
+    /// Compare two verifiers on saved findings only. Supply a run ID or path to report.json.
+    #[arg(long, value_name="RUN_OR_REPORT", conflicts_with_all=["status","deterministic","capabilities","overnight","pass","scene","chapter","active_only","backmatter","dedication"])]
+    reverify: Option<String>,
+    #[cfg(feature = "local-proofreading")]
+    /// Resume a scan or, with --reverify, a compatible experiment.
     #[arg(long, value_name = "RUN_ID")]
     resume: Option<String>,
     #[cfg(feature = "local-proofreading")]

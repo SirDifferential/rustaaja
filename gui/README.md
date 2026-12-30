@@ -83,7 +83,9 @@ The status bar shows three sets of project statistics.
 
 - **Left** shows the manuscript total, including unsaved edits and every `.txt` file under `manuscript/`, even disabled or unregistered scenes. Dedication, back matter and Other files are outside this total. Tree selections and the Build dialog still use active scenes.
 - **Center** shows the current document or selection and today's net word change in this project. The daily count resets at local midnight and resumes when you reopen the project on the same day. Writing in registered scenes (including disabled scenes and back matter) and the dedication counts. Undo, redo and deleting a registered scene affect the total. Formatting, moving files, external reloads and edits in Other files do not. Invalid markup can leave counts incomplete or approximate.
-- **Right** shows total project open time, including idle and minimized time.
+- **Right** shows the cursor position followed by total project open time, including idle and minimized time.
+  In `14,11 [327] 4%`, the cursor is on source line 14, column 11 of the current view,
+  4% through a 327-line file. Wrapping does not change the line or column.
 
 Rustaaja saves open time and the daily change for saved edits in `.rustaaja-gui/stats.toml` every two minutes and on normal close. Keep this file local using `/.rustaaja-gui/stats.toml` in the project's `.gitignore`.
 
@@ -129,7 +131,11 @@ Select a part, chapter or scene to filter the list. Choose **All files** to clea
 
 Click a finding and record your decision. **Correct finding** means the reported error is real. **False positive** means the reported error is absent. **Intentional** means you chose the wording deliberately despite the irregularity. None of these buttons edits the book.
 
-Every row stays visible. The window selects the next open finding in the current branch, wrapping once. The run selector shows open and total counts. Click a reviewed row to change its decision or choose **Reopen** to clear it. Older unlabelled decisions appear as **Previously reviewed** until you classify or reopen them.
+By default every row stays visible. The window selects the next unreviewed finding in the current branch, wrapping once. The run selector shows unreviewed and total counts. Older unlabelled decisions appear as **Previously reviewed**.
+
+When you’re ready to make corrections, choose **All files** and check **Correct findings only**. The list and tree counts immediately show only confirmed issues that still need attention. You can narrow the list to a chapter or scene. **Refresh** rereads the report and keeps the filter on.
+
+After editing an issue yourself, click **Resolve**. It leaves the **Correct finding** label intact, removes the row from the filtered list and selects another pending issue. It never edits the manuscript. Clear the filter to see every finding again. **Reopen** on a resolved issue returns it to the correction list. On any other reviewed issue, **Reopen** clears its classification. You can also change the classification directly.
 
 Active runs are read-only. **Delete run…** permanently removes the selected run folder, including its report, review decisions and any other files inside. Check the confirmation before deleting.
 

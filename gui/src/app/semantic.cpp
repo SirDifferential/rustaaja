@@ -15,6 +15,7 @@
 #include <QScopedValueRollback>
 #include <QScrollBar>
 #include <QTextBlock>
+#include <algorithm>
 
 namespace rustaaja {
 static constexpr int objectType = QTextFormat::UserObject + 1;
@@ -214,11 +215,14 @@ void RawEdit::showProjection(int anchor, int pos) {
     spelling->reset();
 }
 int RawEdit::lineCount() const {
-    return formatted ? buffer()->bytes.count('\n') + 1 : document()->blockCount();
+    return formatted ? map.sourceNewlines.size() + 1 : document()->blockCount();
 }
 int RawEdit::sourceLine() const {
-    return formatted ? buffer()->bytes.left(map.offset(textCursor().position())).count('\n') + 1
-                     : textCursor().blockNumber() + 1;
+    if (!formatted)
+        return textCursor().blockNumber() + 1;
+    const auto &lines = map.sourceNewlines;
+    const int offset = map.offset(textCursor().position());
+    return 1 + (std::lower_bound(lines.begin(), lines.end(), offset) - lines.begin());
 }
 int RawEdit::selectedWords() const {
     auto c = textCursor();

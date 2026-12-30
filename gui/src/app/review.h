@@ -22,8 +22,8 @@ class ReviewDialog final : public QDialog {
     QString cli, selectedReport;
     QProcess *process = nullptr;
     QComboBox *runs;
-    QCheckBox *allRuns;
-    QPushButton *open, *local, *refresh, *link, *remove, *reopen;
+    QCheckBox *allRuns, *correctOnly;
+    QPushButton *open, *local, *refresh, *link, *remove, *reopen, *resolve;
     QMap<QString, QPushButton *> decisions;
     QLabel *summary, *coverage, *notice, *detail;
     QTreeWidget *tree, *results;
@@ -42,7 +42,7 @@ class ReviewDialog final : public QDialog {
     void populateResults();
     void describe();
     void navigate(QTreeWidgetItem *item);
-    void mark(const QString &decision);
+    void mark(const QString &action, const QString &decision = {});
     void confirm(bool deleting);
 
   public:

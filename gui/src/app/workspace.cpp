@@ -4,6 +4,7 @@
 #include "app/window.h"
 #include "app/wordcount.h"
 #include <QApplication>
+#include <QHBoxLayout>
 #include <QInputDialog>
 #include <QInputMethod>
 #include <QLabel>
@@ -13,6 +14,7 @@
 #include <QScopedValueRollback>
 #include <QStatusBar>
 #include <QTextBlock>
+#include <algorithm>
 
 namespace rustaaja {
 namespace {
@@ -45,11 +47,21 @@ void Window::setupEditor(QMenu *file) {
     counts->setAlignment(Qt::AlignCenter);
     counts->setToolTip("Today's net change since local midnight includes disabled scenes, back "
                        "matter and dedication. Invalid markup keeps the last known change.");
+    auto right = new QWidget;
+    auto layout = new QHBoxLayout(right);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(14);
+    layout->addStretch();
+    positionLabel = new QLabel;
+    positionLabel->setObjectName("cursorPosition");
+    positionLabel->setToolTip("Source line, editor column [total source lines] · progress by line");
+    layout->addWidget(positionLabel);
     timeLabel = new QLabel;
+    layout->addWidget(timeLabel);
     timeLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
     statusBar()->addWidget(manuscript, 1);
     statusBar()->addWidget(counts);
-    statusBar()->addPermanentWidget(timeLabel, 1);
+    statusBar()->addPermanentWidget(right, 1);
     saveAction = file->addAction("&Save all", QKeySequence::Save, this, [this] { sync(true); });
     saveAction->setEnabled(false);
     editMenu = menuBar()->addMenu("&Edit");
@@ -100,6 +112,26 @@ void Window::startEditor() {
     editMenu->addAction("&Find…", QKeySequence::Find, this, [find] { find->present(false); });
     editMenu->addAction("&Replace…", QKeySequence("Ctrl+H"), this, [find] { find->present(true); });
     auto editor = browser->preview->source;
+    auto updatePosition = [this, editor] {
+        if (editor->filename().isEmpty()) {
+            positionLabel->clear();
+            return;
+        }
+        const auto cursor = editor->textCursor();
+        const auto text = cursor.block().text();
+        const auto prefix = QStringView(text).left(cursor.positionInBlock());
+        const auto column =
+            1 + prefix.size() -
+            std::count_if(prefix.begin(), prefix.end(), [](QChar c) { return c.isLowSurrogate(); });
+        const int line = editor->sourceLine();
+        const int total = editor->lineCount();
+        positionLabel->setText(
+            QString("%1,%2 [%3] %4%").arg(line).arg(column).arg(total).arg(100LL * line / total));
+    };
+    connect(editor, &QTextEdit::cursorPositionChanged, this, updatePosition);
+    connect(editor, &QTextEdit::textChanged, this, updatePosition);
+    connect(editor, &RawEdit::modeChanged, this, updatePosition);
+    updatePosition();
     editMenu->setEnabled(true);
     browser->onManuscriptCount = [this](QString text) { manuscript->setText(text); };
     debounce.setSingleShot(true);

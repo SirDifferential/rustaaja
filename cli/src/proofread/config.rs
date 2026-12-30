@@ -77,11 +77,7 @@ pub(super) fn workers(opts: &Options, book: &Path) -> Result<(Worker, Worker, u6
         .clone()
         .or(settings.server)
         .unwrap_or_else(|| "/usr/local/bin/llama-server".into());
-    let model = opts
-        .model
-        .clone()
-        .or(settings.model)
-        .ok_or("Supply --model with an absolute GGUF path")?;
+    let model = opts.model.clone().or(settings.model);
     let layers = opts
         .gpu_layers
         .clone()
@@ -106,7 +102,8 @@ pub(super) fn workers(opts: &Options, book: &Path) -> Result<(Worker, Worker, u6
         opts.verifier_model
             .clone()
             .or(settings.verifier_model)
-            .unwrap_or_else(|| model.clone()),
+            .or_else(|| model.clone())
+            .ok_or("Supply --model with an absolute GGUF path")?,
         opts.verifier_gpu_layers
             .clone()
             .or_else(|| settings.verifier_gpu_layers.map(Layers::value))
@@ -116,5 +113,14 @@ pub(super) fn workers(opts: &Options, book: &Path) -> Result<(Worker, Worker, u6
     if opts.overnight && !(1..=604800).contains(&seconds) {
         return Err("overnight_seconds must be between 1 and 604800".into());
     }
-    Ok((make(model, layers)?, verifier, seconds))
+    // A replay never needs the screening model installed.
+    let screen = if opts.reverify.is_some() {
+        verifier.clone()
+    } else {
+        make(
+            model.ok_or("Supply --model with an absolute GGUF path")?,
+            layers,
+        )?
+    };
+    Ok((screen, verifier, seconds))
 }

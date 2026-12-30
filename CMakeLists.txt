@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(rustaaja VERSION 0.1.0 LANGUAGES CXX)
+project(rustaaja VERSION 1.0.0 LANGUAGES CXX)
 option(BUILD_TESTING "Build the Qt test suite" OFF)
 option(RUSTAAJA_LOCAL_PROOFREADING "Enable local LLM proofreading" ON)
 include(CTest)

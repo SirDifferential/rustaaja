@@ -1,6 +1,7 @@
 #include "app/review.h"
 #include "app/browser.h"
 #include "app/window.h"
+#include <QCheckBox>
 #include <QComboBox>
 #include <QFileDialog>
 #include <QLabel>
@@ -186,7 +187,7 @@ class ReviewTest : public QObject {
         correct->click();
         QTRY_COMPARE(list->topLevelItem(0)->text(3), "Correct finding");
         QCOMPARE(list->topLevelItemCount(), 1);
-        QCOMPARE(status(first), "Resolved");
+        QCOMPARE(status(first), "Reviewed");
         QCOMPARE(read(report), snapshot);
         QCOMPARE(read(book + "/" + first), source);
         d->close();
@@ -195,9 +196,32 @@ class ReviewTest : public QObject {
         QCOMPARE(window.findChildren<ReviewDialog *>().size(), 1);
         QCOMPARE(list->topLevelItemCount(), 1);
         QCOMPARE(list->topLevelItem(0)->text(3), "Correct finding");
-        QVERIFY(runs->currentText().contains("0/1 open"));
+        QVERIFY(runs->currentText().contains("0/1 unreviewed"));
         click(list, 0);
         QVERIFY(!correct->isEnabled());
+        auto filter = d->findChild<QCheckBox *>("correctOnly");
+        auto resolve = d->findChild<QPushButton *>("resolveFinding");
+        filter->click();
+        QCOMPARE(status(first), "1 open");
+        click(list, 0);
+        QVERIFY(resolve->isEnabled());
+        resolve->click();
+        QTRY_COMPARE(list->topLevelItemCount(), 0);
+        QCOMPARE(status(first), "None pending");
+        d->close();
+        open->trigger();
+        QTRY_VERIFY(runs->isEnabled());
+        QVERIFY(filter->isChecked());
+        QCOMPARE(list->topLevelItemCount(), 0);
+        filter->click();
+        QCOMPARE(list->topLevelItemCount(), 1);
+        QCOMPARE(list->topLevelItem(0)->text(3), "Correct · resolved");
+        click(list, 0);
+        QVERIFY(!resolve->isEnabled());
+        reopen->click();
+        QTRY_COMPARE(list->topLevelItem(0)->text(3), "Correct finding");
+        QCOMPARE(read(report), snapshot);
+        QCOMPARE(read(book + "/" + first), source);
         d->findChild<QPushButton *>("false-positive")->click();
         QTRY_COMPARE(list->topLevelItem(0)->text(3), "False positive");
         d->findChild<QPushButton *>("intentional")->click();
@@ -317,6 +341,22 @@ class ReviewTest : public QObject {
         d.findChild<QPushButton *>("false-positive")->click();
         QTRY_COMPARE(list->topLevelItem(730)->text(3), "False positive");
         QCOMPARE(list->currentItem(), list->topLevelItem(732));
+        auto correct = d.findChild<QPushButton *>("correct");
+        correct->click();
+        QTRY_COMPARE(list->topLevelItem(732)->text(3), "Correct finding");
+        correct->click();
+        QTRY_COMPARE(list->topLevelItem(733)->text(3), "Correct finding");
+        auto filter = d.findChild<QCheckBox *>("correctOnly");
+        filter->click();
+        QCOMPARE(list->topLevelItemCount(), 2);
+        click(list, 0);
+        d.findChild<QPushButton *>("resolveFinding")->click();
+        QTRY_COMPARE(list->topLevelItemCount(), 1);
+        QCOMPARE(list->currentItem(), list->topLevelItem(0));
+        filter->click();
+        QCOMPARE(list->topLevelItemCount(), 1500);
+        QCOMPARE(list->topLevelItem(732)->text(3), "Correct · resolved");
+        QCOMPARE(list->topLevelItem(733)->text(3), "Correct finding");
         auto tree = d.findChild<QTreeWidget *>("reviewTree");
         const auto clean = tree->findItems("clean.txt", Qt::MatchRecursive | Qt::MatchExactly);
         QVERIFY(!clean.isEmpty());

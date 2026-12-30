@@ -298,6 +298,38 @@ class EditingTest : public QObject {
         QCOMPARE(formatWordCount(-123), "-123");
         QCOMPARE(formatWordCount(-1234567), "-1 234 567");
     }
+    void cursorStatus() {
+        QTemporaryDir d;
+        project(d);
+        put(d.filePath("markup.toml"), "[tags.verse]\nkind='block'");
+        put(d.filePath(scene),
+            QByteArray("x\n").repeated(13) + "123456789😀" + QByteArray("\nx").repeated(313));
+        put(d.filePath(other), "[verse]\r\nabc\r\n[/verse]\r\ndef");
+        Window w(d.filePath("missing"));
+        QVERIFY(w.openProject(d.path()));
+        auto editor = w.findChild<RawEdit *>();
+        auto label = w.statusBar()->findChild<QLabel *>("cursorPosition");
+        QVERIFY(editor && label);
+        open(w, scene);
+        editor->goTo(14);
+        editor->moveCursor(QTextCursor::EndOfBlock);
+        QCOMPARE(label->text(), "14,11 [327] 4%");
+        editor->moveCursor(QTextCursor::End);
+        QCOMPARE(label->text(), "327,2 [327] 100%");
+        QTest::keyClick(editor, Qt::Key_Return);
+        QCOMPARE(label->text(), "328,1 [328] 100%");
+        open(w, other);
+        QVERIFY(editor->isFormatted());
+        editor->goTo(2);
+        QCOMPARE(label->text(), "2,1 [4] 50%");
+        editor->goTo(4);
+        QCOMPARE(label->text(), "4,1 [4] 100%");
+        QVERIFY(editor->mode(false));
+        editor->goTo(3);
+        QCOMPARE(label->text(), "3,1 [4] 75%");
+        editor->bind(nullptr, {}, true);
+        QVERIFY(label->text().isEmpty());
+    }
     void statusCounts() {
         QTemporaryDir d;
         project(d);
