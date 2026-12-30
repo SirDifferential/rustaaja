@@ -187,7 +187,7 @@ fn gray(v: &str) -> Result<u8> {
         return Err(issue(
             "E0302",
             "",
-            "black-ink PDF requires grayscale style colors",
+            "PDF text and background styles require grayscale colors",
         ));
     }
     Ok(u8::from_str_radix(&v[1..3], 16).unwrap())

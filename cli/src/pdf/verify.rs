@@ -154,14 +154,18 @@ impl Proof {
             .skip(2)
         {
             let fields: Vec<_> = row.split_whitespace().collect();
+            if matches!(fields.get(2), Some(&"mask" | &"smask")) {
+                return Err(invalid(format!(
+                    "image on page {} has a transparency mask. Flatten onto an opaque background and remove the alpha channel before printing",
+                    fields[0]
+                )));
+            }
             if fields.len() < 16
                 || fields[2] != "image"
-                || fields[6] != "1"
+                || !matches!(fields[6], "1" | "3" | "4")
                 || fields[10] == "[inline]"
             {
-                return Err(invalid(
-                    "black-ink PDF requires embedded grayscale images without transparency",
-                ));
+                return Err(invalid("expected embedded grayscale or color images"));
             }
             let ppi = fields[12]
                 .parse::<u32>()

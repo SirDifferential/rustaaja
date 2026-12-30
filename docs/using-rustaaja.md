@@ -37,6 +37,8 @@ rustaaja-cli --project examples/wanderers-journal-2 build all
 
 Selections keep the original chapter numbers and write separate files. The compiler checks every registered path and parses every active scene, even for a selection. The example uses compact artwork and a named Writer font. Its expected warnings prevent strict builds of PDF and ODT. The [small example](../examples/example-novel/README.md) demonstrates custom tags, nested styles and excluded files.
 
+For paperback illustrations, use colour or grayscale PNG or JPEG files. Flatten transparent images onto the intended background and remove the alpha channel, even if the image looks opaque. A [PDF image override](../architecture/cli/STYLE_SYSTEM.md#image-overrides) lets you keep the original for EPUB.
+
 ## Reference
 
 - [Paperback PDF](../architecture/cli/PDF_EXPORT.md) · [EPUB](../architecture/cli/EPUB_EXPORT.md) · [Editable ODT](../architecture/cli/ODT_EXPORT.md)

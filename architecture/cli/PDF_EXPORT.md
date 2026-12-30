@@ -2,7 +2,7 @@
 
 Run `rustaaja-cli build pdf` to write `build/paperback.pdf`. Supply an ISBN-13 and the font files named in `export-profiles/paperback.toml`. Install the [PDF tools](../../README.md#linux) first. The output is a PDF 1.7 interior with embedded font subsets, without a cover, annotations or document metadata.
 
-The starter profile uses black ink on white paper, facing pages, 6.14in × 9.21in trim and 0.125in bleed on top, bottom and outside only. Set trim-relative margins to 0.76in inner, 0.40in outer and 0.75in vertical. Recheck the gutter against final page count. Use author-supplied EB Garamond at 11pt with 1.2em line height, 1em paragraph indent, justification and hyphenation. Require explicit glyph coverage for block characters. The synthetic example retains its licensed fixture fonts.
+The starter profile uses black text on white paper, facing pages, 6.14in × 9.21in trim and 0.125in bleed on top, bottom and outside only. Set trim-relative margins to 0.76in inner, 0.40in outer and 0.75in vertical. Recheck the gutter against final page count. Use author-supplied EB Garamond at 11pt with 1.2em line height, 1em paragraph indent, justification and hyphenation. Require explicit glyph coverage for block characters. The synthetic example retains its licensed fixture fonts.
 
 ## Print export profile
 
@@ -24,6 +24,12 @@ Recto is the right-hand page and verso the left. For non-facing pages, use `next
 
 Headers and page numbers use 9 pt type. Blank pages, part titles, full-page plates and generated title, copyright and dedication pages count without showing headers or numbers. The contents page can show its number. See the [print decisions](../print.md) for gutter and page-count limits.
 
+## Image colour and transparency
+
+The PDF exporter accepts embedded grayscale and colour illustrations without a profile switch. The artifact check accepts one, three or four image components. Text and background styles still require grayscale values. The existing page and gutter checks do not certify a colour print product.
+
+PDF image masks and soft masks fail the artifact check with `E0502`. There is no opacity threshold. Typst can emit a soft mask even for a fully opaque PNG with an alpha channel. Flatten transparent artwork onto the intended background and remove the alpha channel. Use a PDF image override to keep a transparent original for other formats.
+
 ## Image resolution
 
 PDF profiles may set `minimum_ppi` under `[images]` to a positive integer. The default is 300. The setting applies to full-page, in-flow and separator images. The compiler checks the unrounded effective resolution at the planned placement, including bleed and crop, and verifies the rendered resolution again with Poppler. It preserves the chosen file's pixels.
@@ -42,7 +48,7 @@ Full builds include enabled front matter and a contents page with final logical 
 
 ## Artifact checks
 
-Before publication the compiler checks page count, trim and bleed geometry, gutter size, embedded fonts, images, running text, page labels and contents references. The standard black-on-white paperback profile requires 24–828 pages, including intentional blanks. The same minimum applies to selections. Use an ODT or EPUB for shorter excerpts. Inspect the final layout and image crops before ordering a proof.
+Before publication the compiler checks page count, trim and bleed geometry, gutter size, embedded fonts, images, running text, page labels and contents references. The paperback profile requires 24–828 pages, including intentional blanks. The same minimum applies to selections. Use an ODT or EPUB for shorter excerpts. Inspect the final layout and image crops before ordering a proof.
 
 ## Page openings
 

@@ -37,6 +37,7 @@
 !/cli/tests/**/*.rs
 
 !/cli/tests/fixtures/proof.png
+!/cli/tests/fixtures/transparent.png
 # Synthetic protocol captures only. Keep author operation logs private.
 !/cli/tests/fixtures/cli-v1/tree.ndjson
 !/cli/tests/fixtures/cli-v1/stats.ndjson

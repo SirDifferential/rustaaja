@@ -347,6 +347,39 @@ fn flowing_prose_keeps_the_final_sentence_before_a_forced_break() {
 }
 
 #[test]
+fn paperback_preserves_rgb_plates_and_in_flow_images_but_rejects_masks() {
+    let t = fixture();
+    let path = "assets/images/lantern.png";
+    fs::copy(
+        "../examples/example-novel/assets/images/lantern.png",
+        t.0.join(path),
+    )
+    .unwrap();
+    let original = fs::read_to_string(t.0.join(PROFILE)).unwrap();
+    t.write(
+        PROFILE,
+        &format!("{original}\n[images]\nminimum_ppi = 20\n"),
+    );
+    let file = t.build(&[]);
+    let images = tool(&file, "pdfimages", &["-list"]);
+    let rows: Vec<_> = images.lines().skip(2).collect();
+    assert_eq!(rows.len(), 2, "{images}");
+    for row in rows {
+        assert_eq!(row.split_whitespace().nth(6), Some("3"), "{images}");
+    }
+
+    let before = fs::read(&file).unwrap();
+    fs::copy("tests/fixtures/transparent.png", t.0.join(path)).unwrap();
+    assert!(t.run(&[], 3).iter().any(|e| {
+        e["code"] == "E0502"
+            && e["message"]
+                .as_str()
+                .is_some_and(|s| s.contains("transparency mask"))
+    }));
+    assert_eq!(fs::read(file).unwrap(), before);
+}
+
+#[test]
 fn configured_minimum_checks_unrounded_crop_and_in_flow_resolution() {
     let t = fixture();
     let path = "assets/images/lantern.png";
