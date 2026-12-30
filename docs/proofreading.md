@@ -167,10 +167,17 @@ rustaaja-cli proofread review show RUN_ID
 rustaaja-cli proofread review --report /path/to/RUN_ID/report.json show
 ```
 
-Automatic discovery uses the current user's state directory and the book's canonical path. The directory you started the CLI in does not determine where it saves reports. Use `--report` before `show` to open a specific file outside the book, including a report from a container. This leaves the original association intact. In a run folder named after the report's ID, the same option works with `resolve` and `reopen`. A loose copy of `report.json` opens read-only. Deletion and reassociation require local discovery.
+Automatic discovery uses the current user's state directory and the book's canonical path. The directory you started the CLI in does not determine where it saves reports. Use `--report` before `show` to open a specific file outside the book, including a report from a container. This leaves the original association intact. In a run folder named after the report's ID, the same option works with `classify` and `reopen`. A loose copy of `report.json` opens read-only. Deletion and reassociation require local discovery.
 
 These commands print one version 1 JSON object. The list contains summaries without evidence. It includes older, unlinked runs when at least one path and source revision match. Use `--all` for other projects, moved books and unreadable reports. New reports identify the project by a digest of its canonical root path. For a moved book or older run, `proofread review associate RUN_ID TOKEN` replaces its project link. Verify the match count and ID first.
 
-`show` includes the linked run's scenes, coverage, pending work and findings. Each finding has a zero-based `index` and a `resolved` flag. Use `proofread review resolve RUN_ID TOKEN INDEX` or `proofread review reopen RUN_ID TOKEN INDEX`. Use the latest `token` for that run from the list or detail response. Refresh after a change. The CLI rejects stale requests. Active runs are read-only.
+`show` includes all findings, the `open` and `total` counts, coverage and pending work. Each finding has a zero-based `index`, a `resolved` flag and a nullable `decision`. A resolved finding with no decision was reviewed before labels were introduced. An open finding has `resolved: false`.
+
+```sh
+rustaaja-cli proofread review classify RUN_ID TOKEN INDEX DECISION
+rustaaja-cli proofread review reopen RUN_ID TOKEN INDEX
+```
+
+Choose `correct` for a real error, `false-positive` for an incorrect diagnosis or `intentional` for a deliberate irregularity. Classifying again replaces that occurrence's decision. Reopening clears it. Use the latest `token` for that run from the list or detail response. Refresh after a change. The CLI rejects stale requests. Active runs are read-only.
 
 The private `review.json` beside `report.json` stores the link and resolved occurrences, including their evidence. Resuming a scan uses the original checkpoint. The CLI's `--status` continues to show the original findings. **Permanent deletion** with `proofread review delete RUN_ID TOKEN` removes the entire linked run directory, including additional files. The CLI does not prompt.

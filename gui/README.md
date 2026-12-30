@@ -124,8 +124,12 @@ Opening a file preserves its original project link. Keep the report in its run I
 Select a part, chapter or scene to filter the list. Choose **All files** to clear the filter.
 
 - **Yellow** means open findings. Click a finding to select its text in the editor. A question mark flags an uncertain result. After edits, Rustaaja selects a matching quote only if it occurs once. Otherwise it shows the original line and marks the finding stale.
-- **Green** means screening and verification finished and no findings remain open. **Resolve** hides only that occurrence. Use **Show resolved** and **Reopen** to restore it. Review decisions leave the book and scan results unchanged.
+- **Green** means screening and verification finished and no findings remain open.
 - **Gray** means unscanned, incomplete, changed, missing or without text to check. Hover over the status for details.
+
+Click a finding and record your decision. **Correct finding** means the reported error is real. **False positive** means the reported error is absent. **Intentional** means you chose the wording deliberately despite the irregularity. None of these buttons edits the book.
+
+Every row stays visible. The window selects the next open finding in the current branch, wrapping once. The run selector shows open and total counts. Click a reviewed row to change its decision or choose **Reopen** to clear it. Older unlabelled decisions appear as **Previously reviewed** until you classify or reopen them.
 
 Active runs are read-only. **Delete run…** permanently removes the selected run folder, including its report, review decisions and any other files inside. Check the confirmation before deleting.
 

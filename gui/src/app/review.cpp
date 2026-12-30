@@ -55,7 +55,8 @@ QString title(const QJsonObject &r) {
         return r["id"].toString() + "  ·  Unreadable";
     return QString("%1  ·  %2  ·  %3  ·  %4  ·  %5 open  ·  %6 screened%7")
         .arg(date(r["started_at"]), r["overnight"].toBool() ? "Overnight" : "Single sweep",
-             r["status"].toString(), duration(r), QString::number(r["open"].toInteger()),
+             r["status"].toString(), duration(r),
+             QString("%1/%2").arg(r["open"].toInteger()).arg(r["total"].toInteger()),
              r["planned"].isDouble() ? screening(r).section(' ', 0, 0)
                                      : QString("%1 checks").arg(r["screened"].toInteger()),
              r.contains("standalone") ? "  ·  Opened file"
@@ -138,10 +139,11 @@ ReviewDialog::ReviewDialog(Browser &book, QWidget *parent) : QDialog(parent), br
     tree->setMinimumWidth(180);
     results = new QTreeWidget;
     results->setObjectName("reviewFindings");
-    results->setHeaderLabels({"File", "Line:Col", "Check", "Evidence"});
-    results->setColumnWidth(0, 150);
+    results->setHeaderLabels({"File", "Line:Col", "Check", "Decision", "Evidence"});
+    results->setColumnWidth(0, 116);
     results->setColumnWidth(1, 78);
-    results->setColumnWidth(2, 175);
+    results->setColumnWidth(2, 145);
+    results->setColumnWidth(3, 144);
     results->setRootIsDecorated(false);
     results->setUniformRowHeights(true);
     results->setAlternatingRowColors(true);
@@ -156,14 +158,24 @@ ReviewDialog::ReviewDialog(Browser &book, QWidget *parent) : QDialog(parent), br
     detail->setMinimumHeight(60);
     layout->addWidget(detail);
     auto footer = new QHBoxLayout;
-    resolved = new QCheckBox("Show resolved");
-    resolved->setObjectName("showResolved");
-    footer->addWidget(resolved);
     notice = label("reviewNotice");
     footer->addWidget(notice, 1);
-    resolve = new QPushButton("Resolve");
-    resolve->setObjectName("resolveFinding");
-    footer->addWidget(resolve);
+    auto addDecision = [&](QString id, QString label, QString explanation) {
+        auto button = new QPushButton(label);
+        button->setObjectName(id);
+        button->setToolTip(explanation);
+        decisions.insert(id, button);
+        footer->addWidget(button);
+        connect(button, &QPushButton::clicked, this, [this, id] { mark(id); });
+    };
+    addDecision("correct", "Correct finding",
+                "The issue is real. This records your decision without editing the text.");
+    addDecision("false-positive", "False positive", "The reported issue is absent.");
+    addDecision("intentional", "Intentional", "The irregularity is intentional.");
+    reopen = new QPushButton("Reopen");
+    reopen->setObjectName("reopenFinding");
+    footer->addWidget(reopen);
+    connect(reopen, &QPushButton::clicked, this, [this] { mark({}); });
     layout->addLayout(footer);
     for (auto button : findChildren<QPushButton *>())
         button->setAutoDefault(false);
@@ -196,11 +208,9 @@ ReviewDialog::ReviewDialog(Browser &book, QWidget *parent) : QDialog(parent), br
     connect(link, &QPushButton::clicked, this, [this] { confirm(false); });
     connect(remove, &QPushButton::clicked, this, [this] { confirm(true); });
     connect(tree, &QTreeWidget::currentItemChanged, this, &ReviewDialog::populateResults);
-    connect(resolved, &QCheckBox::toggled, this, &ReviewDialog::populateResults);
     connect(results, &QTreeWidget::currentItemChanged, this, &ReviewDialog::describe);
     connect(results, &QTreeWidget::itemClicked, this, &ReviewDialog::navigate);
     connect(results, &QTreeWidget::itemActivated, this, &ReviewDialog::navigate);
-    connect(resolve, &QPushButton::clicked, this, &ReviewDialog::mark);
     recount.setSingleShot(true);
     recount.setInterval(350);
     connect(browser.preview->source, &RawEdit::edited, this, [this] {
@@ -259,8 +269,13 @@ void ReviewDialog::controls() {
     link->setVisible(!external && run.contains("token") && !linked);
     link->setEnabled(ready && idle);
     remove->setEnabled(!external && ready && idle && linked);
-    resolve->setEnabled(!run["standalone"].toBool() && ready && idle && results->currentItem());
-    resolved->setEnabled(ready && (linked || external));
+    auto item = results->currentItem();
+    auto finding = item ? item->data(0, FindingRole).toJsonObject() : QJsonObject{};
+    const bool editable =
+        ready && idle && item && !run["standalone"].toBool() && run.contains("total");
+    for (auto it = decisions.cbegin(); it != decisions.cend(); ++it)
+        it.value()->setEnabled(editable && finding["decision"].toString() != it.key());
+    reopen->setEnabled(editable && finding["resolved"].toBool());
 }
 void ReviewDialog::request(QStringList args, std::function<void(QJsonObject)> done, QString file) {
     if (process)
@@ -282,7 +297,8 @@ void ReviewDialog::request(QStringList args, std::function<void(QJsonObject)> do
         process = nullptr;
         controls();
         const auto data = QJsonDocument::fromJson(job->readAllStandardOutput()).object();
-        if (!ok || data["version"].toInt() != 1) {
+        if (!ok || data["version"].toInt() != 1 ||
+            (data.contains("scenes") && !data.contains("total"))) {
             auto error = QString::fromUtf8(job->readAllStandardError()).trimmed().left(300);
             if (!error.startsWith("proofread review:"))
                 error =
@@ -368,6 +384,7 @@ void ReviewDialog::openRun() {
 }
 void ReviewDialog::display(const QJsonObject &report, bool keepSelection) {
     const int row = keepSelection ? results->indexOfTopLevelItem(results->currentItem()) : -1;
+    const auto scroll = results->verticalScrollBar()->value();
     run = report;
     QSignalBlocker guard(runs);
     runs->setItemText(runs->currentIndex(), title(run));
@@ -404,8 +421,10 @@ void ReviewDialog::display(const QJsonObject &report, bool keepSelection) {
                             .toHtmlEscaped());
     populateTree();
     populateResults();
-    if (row >= 0 && results->topLevelItemCount())
+    if (row >= 0 && results->topLevelItemCount()) {
         results->setCurrentItem(results->topLevelItem(qMin(row, results->topLevelItemCount() - 1)));
+        results->verticalScrollBar()->setValue(scroll);
+    }
     controls();
 }
 void ReviewDialog::populateTree() {
@@ -563,17 +582,17 @@ void ReviewDialog::populateResults() {
         const auto entries = scenes.value(file)["findings"].toArray();
         for (const auto entry : entries) {
             const auto f = entry.toObject();
-            if (f["resolved"].toBool() && !resolved->isChecked())
-                continue;
             auto check = f["check"].toString("Review");
             if (f["uncertain"].toBool())
                 check += " (?)";
-            if (f["resolved"].toBool())
-                check = "Resolved · " + check;
+            auto button = decisions.value(f["decision"].toString());
+            QString decision = button                   ? button->text()
+                               : f["resolved"].toBool() ? "Previously reviewed"
+                                                        : "Open";
             auto row = new QTreeWidgetItem(
                 results, {names.value(file),
                           QString("%1:%2").arg(f["line"].toInt()).arg(f["column"].toInt()), check,
-                          f["quote"].toString()});
+                          decision, f["quote"].toString()});
             row->setData(0, PathRole, file);
             row->setData(0, FindingRole, f);
             row->setToolTip(0, file.toHtmlEscaped());
@@ -584,7 +603,6 @@ void ReviewDialog::populateResults() {
 void ReviewDialog::describe() {
     auto item = results->currentItem();
     auto finding = item ? item->data(0, FindingRole).toJsonObject() : QJsonObject{};
-    resolve->setText(finding["resolved"].toBool() ? "Reopen" : "Resolve");
     if (item) {
         detail->setText(
             item->data(0, PathRole).toString() + "  ·  " + item->text(1) +
@@ -631,17 +649,37 @@ void ReviewDialog::navigate(QTreeWidgetItem *item) {
     editor->goTo(qBound(1, finding["line"].toInt(), qMax(1, editor->lineCount())));
     notice->setText("Stale finding. Original line only, no unique match.");
 }
-void ReviewDialog::mark() {
+void ReviewDialog::mark(const QString &decision) {
     auto item = results->currentItem();
     if (!item || process)
         return;
-    auto f = item->data(0, FindingRole).toJsonObject();
-    auto id = run["id"].toString();
-    request({f["resolved"].toBool() ? "reopen" : "resolve", id, run["token"].toString(),
-             QString::number(f["index"].toInt(-1))},
-            [this, id](QJsonObject) {
-                request({"show", id}, [this](QJsonObject data) { display(data, true); });
-            });
+    const auto finding = item->data(0, FindingRole).toJsonObject();
+    const auto id = run["id"].toString();
+    const auto index = finding["index"].toInt(-1);
+    QStringList args{decision.isEmpty() ? "reopen" : "classify", id, run["token"].toString(),
+                     QString::number(index)};
+    if (!decision.isEmpty())
+        args << decision;
+    request(args, [this, id, index, advance = !decision.isEmpty()](QJsonObject) {
+        request({"show", id}, [this, index, advance](QJsonObject data) {
+            display(data, true);
+            auto current = results->currentItem();
+            if (!advance || !current ||
+                current->data(0, FindingRole).toJsonObject()["index"].toInt() != index)
+                return;
+            const int row = results->indexOfTopLevelItem(current);
+            const int count = results->topLevelItemCount();
+            for (int step = 1; step < count; ++step) {
+                auto next = results->topLevelItem((row + step) % count);
+                if (!next->data(0, FindingRole).toJsonObject()["resolved"].toBool()) {
+                    results->setCurrentItem(next);
+                    results->scrollToItem(next);
+                    navigate(next);
+                    break;
+                }
+            }
+        });
+    });
 }
 void ReviewDialog::confirm(bool deleting) {
     const auto id = run["id"].toString();

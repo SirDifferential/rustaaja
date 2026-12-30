@@ -1,7 +1,6 @@
 #include "app/review.h"
 #include "app/browser.h"
 #include "app/window.h"
-#include <QCheckBox>
 #include <QComboBox>
 #include <QFileDialog>
 #include <QLabel>
@@ -115,7 +114,7 @@ class ReviewTest : public QObject {
         auto open = d.findChild<QPushButton *>("openReport");
         auto local = d.findChild<QPushButton *>("localRuns");
         auto list = d.findChild<QTreeWidget *>("reviewFindings");
-        auto resolve = d.findChild<QPushButton *>("resolveFinding");
+        auto correct = d.findChild<QPushButton *>("correct");
         QTRY_VERIFY(open->isEnabled());
         auto runs = d.findChild<QComboBox *>("reviewRuns");
         QCOMPARE(runs->count(), 0);
@@ -133,8 +132,9 @@ class ReviewTest : public QObject {
         QVERIFY(!d.findChild<QPushButton *>("deleteRun")->isVisible());
         click(list, 0);
         QCOMPARE(preview.source->textCursor().selectedText(), "the the");
-        resolve->click();
-        QTRY_COMPARE(list->topLevelItemCount(), 0);
+        correct->click();
+        QTRY_COMPARE(list->topLevelItem(0)->text(3), "Correct finding");
+        QCOMPARE(list->topLevelItemCount(), 1);
         QVERIFY(QFileInfo::exists(QFileInfo(file).dir().filePath("review.json")));
         local->click();
         QTRY_VERIFY(!local->isVisible());
@@ -161,11 +161,11 @@ class ReviewTest : public QObject {
         auto summary = d->findChild<QLabel *>("reviewSummary");
         auto coverage = d->findChild<QLabel *>("reviewCoverage");
         auto notice = d->findChild<QLabel *>("reviewNotice");
-        auto resolve = d->findChild<QPushButton *>("resolveFinding");
-        auto show = d->findChild<QCheckBox *>("showResolved");
+        auto correct = d->findChild<QPushButton *>("correct");
+        auto reopen = d->findChild<QPushButton *>("reopenFinding");
         auto remove = d->findChild<QPushButton *>("deleteRun");
         auto e = window.findChild<RawEdit *>();
-        QVERIFY(tree && list && runs && summary && coverage && resolve && show && remove && e);
+        QVERIFY(tree && list && runs && summary && coverage && correct && reopen && remove && e);
         QTRY_COMPARE(list->topLevelItemCount(), 1);
         QVERIFY(runs->currentText().contains("1h 1m 40s"));
         QVERIFY(summary->text().contains("1 pending"));
@@ -183,8 +183,9 @@ class ReviewTest : public QObject {
         click(list, 0);
         QVERIFY(d->isVisible() && e->isFormatted());
         QCOMPARE(e->textCursor().selectedText(), "the the");
-        resolve->click();
-        QTRY_COMPARE(list->topLevelItemCount(), 0);
+        correct->click();
+        QTRY_COMPARE(list->topLevelItem(0)->text(3), "Correct finding");
+        QCOMPARE(list->topLevelItemCount(), 1);
         QCOMPARE(status(first), "Resolved");
         QCOMPARE(read(report), snapshot);
         QCOMPARE(read(book + "/" + first), source);
@@ -192,12 +193,17 @@ class ReviewTest : public QObject {
         open->trigger();
         QTRY_VERIFY(runs->isEnabled());
         QCOMPARE(window.findChildren<ReviewDialog *>().size(), 1);
-        QCOMPARE(list->topLevelItemCount(), 0);
-        show->click();
         QCOMPARE(list->topLevelItemCount(), 1);
+        QCOMPARE(list->topLevelItem(0)->text(3), "Correct finding");
+        QVERIFY(runs->currentText().contains("0/1 open"));
         click(list, 0);
-        QCOMPARE(resolve->text(), "Reopen");
-        resolve->click();
+        QVERIFY(!correct->isEnabled());
+        d->findChild<QPushButton *>("false-positive")->click();
+        QTRY_COMPARE(list->topLevelItem(0)->text(3), "False positive");
+        d->findChild<QPushButton *>("intentional")->click();
+        QTRY_COMPARE(list->topLevelItem(0)->text(3), "Intentional");
+        QVERIFY(reopen->isEnabled());
+        reopen->click();
         QTRY_VERIFY(runs->isEnabled());
         QCOMPARE(status(first), "1 open");
         QVERIFY(e->mode(false));
@@ -264,8 +270,8 @@ class ReviewTest : public QObject {
         click(list, 0);
         QCOMPARE(preview.source->filename(), first);
         QCOMPARE(preview.source->textCursor().selectedText(), "the the");
-        d.findChild<QPushButton *>("resolveFinding")->click();
-        QTRY_COMPARE(list->topLevelItemCount(), 0);
+        d.findChild<QPushButton *>("correct")->click();
+        QTRY_COMPARE(list->topLevelItem(0)->text(3), "Correct finding");
         QCOMPARE(count("Partial"), 1);
         QVERIFY(coverage->text().contains("25.0% (1/4)"));
     }
@@ -300,6 +306,17 @@ class ReviewTest : public QObject {
         confirm("Link run");
         link->click();
         QTRY_COMPARE(list->topLevelItemCount(), 1500);
+        click(list, 731);
+        d.findChild<QPushButton *>("intentional")->click();
+        QTRY_COMPARE(list->topLevelItem(731)->text(3), "Intentional");
+        QCOMPARE(list->topLevelItemCount(), 1500);
+        QCOMPARE(list->currentItem(), list->topLevelItem(732));
+        QCOMPARE(list->currentItem()->text(3), "Open");
+        QVERIFY(list->viewport()->rect().intersects(list->visualItemRect(list->currentItem())));
+        click(list, 730);
+        d.findChild<QPushButton *>("false-positive")->click();
+        QTRY_COMPARE(list->topLevelItem(730)->text(3), "False positive");
+        QCOMPARE(list->currentItem(), list->topLevelItem(732));
         auto tree = d.findChild<QTreeWidget *>("reviewTree");
         const auto clean = tree->findItems("clean.txt", Qt::MatchRecursive | Qt::MatchExactly);
         QVERIFY(!clean.isEmpty());

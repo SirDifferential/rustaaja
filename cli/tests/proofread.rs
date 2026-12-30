@@ -349,7 +349,9 @@ exec "$(dirname "$0")/{}" --ignored --exact enabled::worker
         assert_eq!(show["scenes"][0]["current"], true);
         assert_eq!(show["scenes"][0]["complete"], true);
         let token = show["token"].as_str().unwrap();
-        f.review(&["resolve", &id, token, "0"], true);
+        f.review(&["resolve", &id, token, "0"], false);
+        f.review(&["classify", &id, token, "0"], false);
+        f.review(&["classify", &id, token, "0", "correct"], true);
         assert_eq!(raw, fs::read(dir.join("report.json")).unwrap());
         assert_eq!(
             fs::metadata(dir.join("review.json")).unwrap().mode() & 0o777,
@@ -358,6 +360,8 @@ exec "$(dirname "$0")/{}" --ignored --exact enabled::worker
         f.review(&["delete", &id, token], false);
         let resolved = f.review(&["show", &id], true);
         assert_eq!(resolved["open"], 0);
+        assert_eq!(resolved["total"], 1);
+        assert_eq!(resolved["scenes"][0]["findings"][0]["decision"], "correct");
         assert_eq!(resolved["scenes"][0]["findings"][0]["resolved"], true);
         f.review(
             &["reopen", &id, resolved["token"].as_str().unwrap(), "0"],
@@ -401,7 +405,18 @@ exec "$(dirname "$0")/{}" --ignored --exact enabled::worker
         let token = show["token"].as_str().unwrap();
         f.review(&["--report", path, "delete", &id, token], false);
         f.review(&["--report", path, "associate", &id, token], false);
-        f.review(&["--report", path, "resolve", &id, token, "0"], true);
+        f.review(
+            &[
+                "--report",
+                path,
+                "classify",
+                &id,
+                token,
+                "0",
+                "false-positive",
+            ],
+            true,
+        );
         let state: Value =
             serde_json::from_slice(&fs::read(dir.join("review.json")).unwrap()).unwrap();
         assert_eq!(state["project_id"], "original");
@@ -416,10 +431,11 @@ exec "$(dirname "$0")/{}" --ignored --exact enabled::worker
             &[
                 "--report",
                 path,
-                "resolve",
+                "classify",
                 &id,
                 show["token"].as_str().unwrap(),
                 "0",
+                "intentional",
             ],
             false,
         );
@@ -461,13 +477,47 @@ exec "$(dirname "$0")/{}" --ignored --exact enabled::worker
         f.review(&["associate", &id, run["token"].as_str().unwrap()], true);
         let show = f.review(&["show", &id], true);
         f.review(
-            &["resolve", &id, show["token"].as_str().unwrap(), "1"],
+            &[
+                "classify",
+                &id,
+                show["token"].as_str().unwrap(),
+                "1",
+                "intentional",
+            ],
             true,
         );
         let show = f.review(&["show", &id], true);
         assert_eq!(show["open"], 1);
         assert_eq!(show["scenes"][0]["findings"][0]["resolved"], false);
         assert_eq!(show["scenes"][0]["findings"][1]["resolved"], true);
+        assert_eq!(show["scenes"][0]["findings"][1]["decision"], "intentional");
+        let sidecar = dir.join("review.json");
+        let mut state: Value = serde_json::from_slice(&fs::read(&sidecar).unwrap()).unwrap();
+        assert_eq!(state["version"], 2);
+        state["version"] = json!(1);
+        state["resolved"][0]
+            .as_object_mut()
+            .unwrap()
+            .remove("decision");
+        fs::write(&sidecar, state.to_string()).unwrap();
+        let legacy = f.review(&["show", &id], true);
+        let previous = &legacy["scenes"][0]["findings"][1];
+        assert_eq!(previous["resolved"], true);
+        assert!(previous["decision"].is_null());
+        f.review(
+            &[
+                "classify",
+                &id,
+                legacy["token"].as_str().unwrap(),
+                "1",
+                "correct",
+            ],
+            true,
+        );
+        let changed = f.review(&["show", &id], true);
+        assert_eq!(changed["open"], 1);
+        assert_eq!(changed["total"], 2);
+        assert_eq!(changed["scenes"][0]["findings"][1]["decision"], "correct");
         value["scenes"][0]["path"] = json!("manuscript/../book.toml");
         fs::write(&file, value.to_string()).unwrap();
         f.review(&["show", &id], false);

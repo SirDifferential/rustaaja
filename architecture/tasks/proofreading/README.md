@@ -11,8 +11,11 @@
 | [ ] | [PR-05](05_LOCAL_INFERENCE.md) | Optional build boundary and local llama.cpp feasibility | PR-04 |
 | [ ] | [PR-06](06_PROOFREAD_CLI.md) | Explicit CLI checks, overnight supervision and reports | PR-05 |
 | [ ] | [PR-07](07_REPORT_REVIEW.md) | Non-modal review of saved proofreading runs, awaiting acceptance | PR-06 reports |
+| [ ] | [PR-09](09_FINDING_CLASSIFICATION.md) | Manual classification, CLI replay and a conservative verifier experiment | PR-07 |
 
 ## Current priority
+
+[PR-09a](09_FINDING_CLASSIFICATION.md#pr-09a--manual-classification) implements manual decisions and awaits acceptance. Then replay existing findings and measure how many genuine errors the experimental verifier would dismiss. Keep all findings visible.
 
 - [ ] [PR-08 — Deterministic proofreading in the Rust CLI](08_DETERMINISTIC_CHECKS.md) was implemented ahead of the remaining PR-06 work at the author’s request. Awaiting acceptance. Use the results to decide which checks still need model context.
 

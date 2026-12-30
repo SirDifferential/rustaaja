@@ -21,7 +21,7 @@ use std::{
 pub(super) enum Command {
     /// Manage local saved reports. Returns review JSON v1. Never starts inference.
     Review {
-        /// Open a specific report.json for show, resolve or reopen.
+        /// Open a specific report.json for show, classify or reopen.
         #[arg(long)]
         report: Option<PathBuf>,
         #[command(subcommand)]
@@ -41,11 +41,12 @@ pub(super) enum Action {
     Show { id: Option<String> },
     /// Explicitly link an older or moved run to the open book.
     Associate { id: String, token: String },
-    /// Mark one zero-based finding from this snapshot resolved.
-    Resolve {
+    /// Classify one finding from this snapshot without changing the manuscript.
+    Classify {
         id: String,
         token: String,
         index: usize,
+        decision: Decision,
     },
     /// Restore one resolved finding from this snapshot.
     Reopen {
@@ -85,11 +86,28 @@ struct Occurrence {
     duplicate: usize,
 }
 
+#[derive(Clone, Copy, clap::ValueEnum, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub(super) enum Decision {
+    Correct,
+    FalsePositive,
+    Intentional,
+}
+
+#[derive(Serialize, Deserialize)]
+struct Reviewed {
+    #[serde(flatten)]
+    occurrence: Occurrence,
+    // Older reviews only recorded that the author had dealt with this occurrence.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    decision: Option<Decision>,
+}
+
 #[derive(Serialize, Deserialize)]
 struct State {
     version: u8,
     project_id: String,
-    resolved: BTreeSet<Occurrence>,
+    resolved: Vec<Reviewed>,
 }
 
 fn io(e: std::io::Error) -> String {
@@ -254,10 +272,10 @@ impl Book {
             None => State {
                 version: 1,
                 project_id: snapshot.project_id.clone().unwrap_or_default(),
-                resolved: BTreeSet::new(),
+                resolved: Vec::new(),
             },
         };
-        if state.version != 1 {
+        if !matches!(state.version, 1 | 2) {
             return Err("Unsupported review state".into());
         }
         let linked = state.project_id == self.id;
@@ -290,7 +308,7 @@ impl Book {
             Action::List { .. } | Action::Show { .. } => None,
             Action::Associate { token, .. }
             | Action::Delete { token, .. }
-            | Action::Resolve { token, .. }
+            | Action::Classify { token, .. }
             | Action::Reopen { token, .. } => Some(token),
         };
         if expected.is_some_and(|t| t != &token) {
@@ -310,21 +328,31 @@ impl Book {
             save(&dir, &lock, &state)?;
             return Ok(Some(json!({"version":1,"associated":id})));
         }
-        if let Action::Resolve { index, .. } | Action::Reopen { index, .. } = action {
+        if let Action::Classify { index, .. } | Action::Reopen { index, .. } = action {
             let key = snapshot
                 .scenes
                 .iter()
                 .flat_map(occurrences)
                 .nth(*index)
                 .ok_or("Unknown finding")?;
-            if matches!(action, Action::Resolve { .. }) {
-                state.resolved.insert(key);
-            } else {
-                state.resolved.remove(&key);
+            state.resolved.retain(|entry| entry.occurrence != key);
+            if let Action::Classify { decision, .. } = action {
+                // Older clients must not silently discard labels on their next write.
+                state.version = 2;
+                state.resolved.push(Reviewed {
+                    occurrence: key,
+                    decision: Some(*decision),
+                });
             }
             save(&dir, &lock, &state)?;
             return Ok(Some(json!({"version":1,"updated":id})));
         }
+        let decisions: BTreeMap<_, _> = state
+            .resolved
+            .iter()
+            .map(|entry| (&entry.occurrence, entry.decision))
+            .collect();
+        let mut total = 0;
         let mut matches = 0;
         let mut scenes = vec![];
         let mut index = 0usize;
@@ -367,11 +395,14 @@ impl Book {
             pending += remaining;
             let mut findings = vec![];
             for (f, key) in scene.findings.iter().zip(occurrences(scene)) {
-                let resolved = state.resolved.contains(&key);
+                let decision = decisions.get(&key);
+                let resolved = decision.is_some();
+                total += 1;
                 open += usize::from(!resolved);
                 if !listing {
                     let mut item = json!(f);
                     item["resolved"] = json!(resolved);
+                    item["decision"] = json!(decision);
                     item["index"] = json!(index);
                     findings.push(item);
                     index += 1;
@@ -399,7 +430,7 @@ impl Book {
             "token":token,"active":!idle,"status":status,"extra_files":extras.len(),
             "started_at":snapshot.started_at.or_else(||report::start_time(id)),
             "checkpoint_at":snapshot.checkpoint_at,"elapsed_seconds":snapshot.elapsed_seconds,
-            "overnight":snapshot.overnight.is_some(),"files":snapshot.scenes.len(),"open":open,
+            "overnight":snapshot.overnight.is_some(),"files":snapshot.scenes.len(),"open":open,"total":total,
             "screened":screened,"planned":known.then_some(planned),"pending":pending});
         if !listing {
             if explicit {
@@ -431,8 +462,8 @@ pub(super) fn run(
     if let Some(file) = selected {
         let id = match action {
             Action::Show { id } => id.as_deref().unwrap_or_default(),
-            Action::Resolve { id, .. } | Action::Reopen { id, .. } => id,
-            _ => return Err("Selected reports support only show, resolve and reopen".into()),
+            Action::Classify { id, .. } | Action::Reopen { id, .. } => id,
+            _ => return Err("Selected reports support only show, classify and reopen".into()),
         };
         if file.file_name().is_none_or(|name| name != "report.json") {
             return Err("Select a report.json file".into());
@@ -483,7 +514,7 @@ pub(super) fn run(
     let id = match action {
         Action::Show { id: None } => return Err("Supply a run ID or --report PATH".into()),
         Action::Show { id: Some(id) }
-        | Action::Resolve { id, .. }
+        | Action::Classify { id, .. }
         | Action::Reopen { id, .. }
         | Action::Associate { id, .. }
         | Action::Delete { id, .. } => id,

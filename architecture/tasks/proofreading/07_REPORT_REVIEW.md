@@ -6,16 +6,16 @@
 
 1. In a proofreading-enabled build, **Project → Proofreading…** opens one non-modal window per project window. Reopening raises it. Allow moving it to a second monitor and editing the book while it stays open. Close it with the project.
 2. Show the project's runs newest first, with local start time, mode, run status, duration, coverage and open finding count. Include **Refresh** and **Delete run…**. Opening a run keeps the run selector available. Show useful empty and unreadable-report states.
-3. Keep the run summary above a split view. On the left, show the full manuscript tree in reading order with visual names and counts. On the right, show every open finding in file and text order. Initially show all files. Selecting a branch filters the list to its descendants. Provide **All files** and **Show resolved**.
+3. Keep the run summary above a split view. On the left, show the full manuscript tree in reading order with visual names and counts. On the right, show every finding in file and text order. Initially show all files. Selecting a branch filters the list to its descendants. Choose **All files** to clear the branch filter.
 4. Each finding shows the scene, line and column, check when available, evidence quote and uncertainty. Show longer evidence and the stored reason in a detail pane. A check description is not an explanation of what is wrong. Keep missing check names and unverified work distinct from actual findings.
-5. A single click opens the source in the main editor, selects the reported span and scrolls it into view. The review window remains open. **Resolve** removes just that occurrence from the open list and updates counts and tree colours. It neither edits text nor dismisses matching words elsewhere. Allow **Reopen** from the resolved list.
+5. A single click opens the source in the main editor, selects the reported span and scrolls it into view. The review window remains open. [PR-09a](09_FINDING_CLASSIFICATION.md) replaces generic resolution with an explicit decision per occurrence. Reviewed rows stay visible. **Reopen** clears a decision.
 
 ## Coverage and colours
 
 Report two different percentages so a completed chapter-only scan cannot be mistaken for a completed novel.
 
 - **Manuscript scanned** measures fully screened, unchanged prose files against all current eligible `.txt` files under `manuscript/`, including disabled and unregistered files. Show the numerator and denominator. Mark files outside the selection in gray. Report known files without checkable text separately. Show a dash for an empty denominator. Show any selected dedication and back matter separately from the manuscript total.
-- **Run screening** measures required checks completed against checks planned for the selected files. Reuse CLI accounting for each mode and exclude optional rereads. Show pending verification, failed work and the CLI status separately. If a checkpoint lacks a reliable denominator, report known counts only. Resolve never increases coverage.
+- **Run screening** measures required checks completed against checks planned for the selected files. Reuse CLI accounting for each mode and exclude optional rereads. Show pending verification, failed work and the CLI status separately. If a checkpoint lacks a reliable denominator, report known counts only. Classification never increases coverage.
 
 Use text labels and counts alongside colour, with legible foregrounds in all themes.
 

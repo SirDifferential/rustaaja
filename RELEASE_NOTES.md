@@ -34,3 +34,7 @@ For ODT, set `ODF_SCHEMA_DIR` to the directory containing `document.rng` and `ma
 - Git and backups are managed externally. This release has no Scrivener or RTF importer, spellchecker or conditional prose.
 
 Rustaaja is distributed under the MIT license. The extracted package contains LICENSE and THIRD_PARTY_NOTICES.txt under `share/licenses/rustaaja/`.
+
+## Unreleased changes to proofreading review
+
+The CLI command `proofread review classify RUN_ID TOKEN INDEX DECISION` replaces `proofread review resolve RUN_ID TOKEN INDEX`. Choose `correct`, `false-positive` or `intentional`. Rebuild the desktop and CLI together. Older decisions remain readable. After the first classification, older clients cannot open that run's version 2 review state. The original scan report, book schema and compiler protocol are unchanged.
