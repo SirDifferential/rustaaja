@@ -347,7 +347,7 @@ fn flowing_prose_keeps_the_final_sentence_before_a_forced_break() {
 }
 
 #[test]
-fn paperback_preserves_rgb_plates_and_in_flow_images_but_rejects_masks() {
+fn paperback_preserves_rgb_and_flattens_transparency_on_white() {
     let t = fixture();
     let path = "assets/images/lantern.png";
     fs::copy(
@@ -368,15 +368,38 @@ fn paperback_preserves_rgb_plates_and_in_flow_images_but_rejects_masks() {
         assert_eq!(row.split_whitespace().nth(6), Some("3"), "{images}");
     }
 
-    let before = fs::read(&file).unwrap();
-    fs::copy("tests/fixtures/transparent.png", t.0.join(path)).unwrap();
-    assert!(t.run(&[], 3).iter().any(|e| {
-        e["code"] == "E0502"
-            && e["message"]
-                .as_str()
-                .is_some_and(|s| s.contains("transparency mask"))
-    }));
-    assert_eq!(fs::read(file).unwrap(), before);
+    let source = include_bytes!("fixtures/transparent.png");
+    fs::write(t.0.join(path), source).unwrap();
+    let file = t.build(&[]);
+    let images = tool(&file, "pdfimages", &["-list"]);
+    let rows: Vec<_> = images.lines().skip(2).collect();
+    assert_eq!(rows.len(), 2, "{images}");
+    for row in rows {
+        let fields: Vec<_> = row.split_whitespace().collect();
+        assert_eq!(&fields[2..5], &["image", "260", "390"], "{images}");
+    }
+    // Read the embedded pixels. Half-opaque red should be pink on white.
+    let pixels = |pdf: &Path| {
+        assert!(
+            Command::new("pdfimages")
+                .arg(pdf)
+                .arg(t.0.join("pixels"))
+                .status()
+                .unwrap()
+                .success()
+        );
+        fs::read(t.0.join("pixels-000.ppm")).unwrap()
+    };
+    assert!(pixels(&file).ends_with(&[255, 128, 128]));
+    assert_eq!(fs::read(t.0.join(path)).unwrap(), source);
+    assert_eq!(fs::read(&file).unwrap(), fs::read(t.build(&[])).unwrap());
+
+    // A black line on transparent indexed pixels uses a tRNS palette.
+    fs::copy("tests/fixtures/indexed-transparency.png", t.0.join(path)).unwrap();
+    let ppm = pixels(&t.build(&[]));
+    let rgb = &ppm[ppm.len() - 260 * 390 * 3..];
+    assert!(rgb.starts_with(&[0, 0, 0]));
+    assert!(rgb.ends_with(&[255, 255, 255]));
 }
 
 #[test]

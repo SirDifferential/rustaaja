@@ -1,9 +1,13 @@
-# Rustaaja 1.1.0
+# Rustaaja 1.2.0
 
-## Changes since 1.0.0
+## Changes since 1.1.0
+
+- Paperback export automatically flattens transparent PNGs onto white using ImageMagick. Original files, EPUB and ODT retain transparency.
+
+## 1.1.0 highlights
 
 - Paperback PDF exports now accept colour illustrations alongside grayscale artwork. Existing projects and export profiles need no changes.
-- PDF validation now identifies the page when an image has a transparency mask. Flatten the artwork onto the intended background and remove the alpha channel, even if the image looks opaque.
+- PDF validation identifies the page if an image still has a transparency mask.
 - The minimum image resolution still defaults to 300 ppi. PDF text and background styles still require grayscale colours. Project schema 1 and NDJSON protocol 1 are unchanged.
 
 ## 1.0.0 highlights

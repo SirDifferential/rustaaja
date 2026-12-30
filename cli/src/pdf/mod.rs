@@ -1,4 +1,5 @@
 //! Typst paperback adapter. The engine executes a fixed program only.
+mod images;
 mod plan;
 pub(crate) use plan::check_override;
 mod verify;

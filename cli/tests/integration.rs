@@ -319,6 +319,43 @@ fn packaged_images(file: &Path) -> Vec<Vec<u8>> {
 }
 
 #[test]
+fn only_pdf_flattens_transparency_and_failed_conversion_preserves_outputs() {
+    let t = print_fixture();
+    let path = "assets/images/lantern.png";
+    let source = include_bytes!("fixtures/transparent.png");
+    fs::write(t.0.join(path), source).unwrap();
+    let profile = "export-profiles/paperback.toml";
+    let base = fs::read_to_string(t.0.join(profile)).unwrap();
+    t.write(profile, &format!("{base}\n[images]\nminimum_ppi=20\n"));
+    let before = snapshot(&t.0);
+    run(&t, &["build", "all"], 0);
+    assert_eq!(snapshot(&t.0), before);
+    let build = t.0.join("build");
+    for name in ["epub.epub", "odt.odt"] {
+        let images = packaged_images(&build.join(name));
+        assert!(!images.is_empty());
+        assert!(images.iter().all(|bytes| bytes == source));
+    }
+    let good = snapshot(&build);
+    tool(&t, "magick", "exit 1");
+    let events = run(&t, &["build", "pdf"], 3);
+    assert!(
+        events
+            .iter()
+            .any(|e| e["code"] == "E0501" && e["file"] == path)
+    );
+    assert_eq!(snapshot(&build), good);
+    tool(&t, "magick", "cat source-*.png");
+    let events = run(&t, &["build", "pdf"], 3);
+    assert!(
+        events
+            .iter()
+            .any(|e| e["code"] == "E0502" && e["file"] == path)
+    );
+    assert_eq!(snapshot(&build), good);
+}
+
+#[test]
 fn same_source_uses_only_the_chosen_physical_image_in_each_format() {
     let t = print_fixture();
     let pdf = t.0.join("build/paperback.pdf");

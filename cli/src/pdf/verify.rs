@@ -156,7 +156,7 @@ impl Proof {
             let fields: Vec<_> = row.split_whitespace().collect();
             if matches!(fields.get(2), Some(&"mask" | &"smask")) {
                 return Err(invalid(format!(
-                    "image on page {} has a transparency mask. Flatten onto an opaque background and remove the alpha channel before printing",
+                    "image on page {} still has a transparency mask after PDF preparation",
                     fields[0]
                 )));
             }

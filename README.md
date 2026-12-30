@@ -111,7 +111,7 @@ On a Debian machine running the packaged GUI, install `libhunspell-1.7-0` and `h
 Export requirements:
 
 ```
-sudo apt install ca-certificates curl tar xz-utils qpdf poppler-utils \
+sudo apt install ca-certificates curl tar xz-utils qpdf poppler-utils imagemagick \
   zip unzip openjdk-21-jre-headless libxml2-utils libreoffice
 ```
 

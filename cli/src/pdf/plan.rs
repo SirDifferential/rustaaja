@@ -609,8 +609,7 @@ pub(super) fn build(
             );
             let size = imagesize::blob_size(&data)
                 .map_err(|_| issue("E0303", path, "unreadable image"))?;
-            members.push(name.clone());
-            write(&dir.join(&name), &data)?;
+            images::stage(dir, members, &name, path, &data, &size)?;
             images.insert(
                 path.clone(),
                 Image {

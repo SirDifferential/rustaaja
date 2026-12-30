@@ -28,7 +28,9 @@ Headers and page numbers use 9 pt type. Blank pages, part titles, full-page plat
 
 The PDF exporter accepts embedded grayscale and colour illustrations without a profile switch. The artifact check accepts one, three or four image components. Text and background styles still require grayscale values. The existing page and gutter checks do not certify a colour print product.
 
-PDF image masks and soft masks fail the artifact check with `E0502`. There is no opacity threshold. Typst can emit a soft mask even for a fully opaque PNG with an alpha channel. Flatten transparent artwork onto the intended background and remove the alpha channel. Use a PDF image override to keep a transparent original for other formats.
+The PDF stage detects PNG alpha channels and `tRNS` transparency before the first image data chunk. For each such asset, including print overrides and separators, ImageMagick (`magick` or `convert`) composites a private copy onto white and removes alpha. This uses the system PNG decoder and compositor without adding a linked dependency to the compiler. JPEGs and opaque PNGs without alpha or a transparency key bypass this step. Only generated staging names reach the tool, with the input format fixed to PNG.
+
+Require an opaque output of the original pixel dimensions. Keep the final PDF mask and soft mask check (`E0502`) and all placement and resolution checks. A missing converter (`E0602`), failed conversion (`E0501`) or invalid output (`E0502`) stops publication. EPUB and ODT continue to embed the original or the replacement selected by their own profile.
 
 ## Image resolution
 
@@ -55,3 +57,7 @@ Before publication the compiler checks page count, trim and bleed geometry, gutt
 Use the [measured opening layout](../print.md#page-openings) for full and selected chapters. Measure from trim, excluding bleed. Center generated display text within the facing text area. Half-title and title use uppercase display, with a reserved subtitle line before the author gap. Center the copyright block and the dedication heading and default text. Keep contents labels and page numbers in aligned columns under a centered heading.
 
 Use regular 24 pt headings. Numbered chapters have a larger gap before prose than named, unnumbered chapters. Allow the first paragraph’s top spacing to overlap that gap. Later paragraphs retain their configured spacing. Apply no extra gap to prose following a full-page illustration.
+
+## Transparency verification
+
+Tested on Linux with Rust 1.85.0, ImageMagick 6.9.12-98 Q16, Typst 0.15.1, qpdf 11.9.0 and Poppler 24.02.0. The offline locked Clippy check for all targets with local proofreading and warnings denied, `cargo fmt --all -- --check`, `cargo test --locked --offline --test pdf paperback_preserves_rgb` and `CARGO_NET_OFFLINE=true ./test.sh -DRUSTAAJA_LOCAL_PROOFREADING=ON` passed. Extracted pixels confirmed white backgrounds, solid black lines and blended red edges. The cross-format fixture verified original PNG bytes in EPUB and ODT and preserved prior outputs on conversion failure. A restricted PATH reproduced the missing-tool diagnostic. Only ImageMagick 6 was installed for live testing. No physical print proof was made.
