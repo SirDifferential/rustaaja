@@ -1,8 +1,12 @@
-# Rustaaja 1.0.0
+# Rustaaja 1.1.0
 
-Rustaaja’s first stable Linux release adds live spelling, optional local proofreading and offline crash diagnostics. Existing 0.1.0 books open without migration. Project schema 1 and NDJSON protocol 1 are unchanged.
+## Changes since 1.0.0
 
-## Changes since 0.1.0
+- Paperback PDF exports now accept colour illustrations alongside grayscale artwork. Existing projects and export profiles need no changes.
+- PDF validation now identifies the page when an image has a transparency mask. Flatten the artwork onto the intended background and remove the alpha channel, even if the image looks opaque.
+- The minimum image resolution still defaults to 300 ppi. PDF text and background styles still require grayscale colours. Project schema 1 and NDJSON protocol 1 are unchanged.
+
+## 1.0.0 highlights
 
 ### Writing and navigation
 
