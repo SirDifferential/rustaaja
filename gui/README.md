@@ -115,6 +115,10 @@ With local proofreading enabled, choose **Project → Proofreading…**. This wi
 
 Choose a run from the list, newest first. **Refresh** reads the latest checkpoint. The list shows local start time and accumulated running time, excluding pauses. Older runs can appear as **Unlinked**. Check how many files match, then choose **Link to project…** once for that run. Use **All projects** to find a moved book or a run with no exact matches. Linking replaces any previous association.
 
+If the scan ran in a container or another account, choose **Open…** and select the run's `report.json`. Use the path visible to the desktop. For example, if the container mounts your repository at `/work` and uses it as home, look under `.local/state/rustaaja/proofreading/` in that repository. On KDE, **Ctrl+H** shows hidden folders. The window shows how many files match the current book. **Refresh** rereads the selected report. **Local runs** returns to automatic discovery.
+
+Opening a file preserves its original project link. Keep the report in its run ID folder to save decisions alongside it in `review.json`. A standalone copy outside that folder opens read-only. To delete a run, use the local run list in the account that owns it.
+
 **Screening** counts required checks in the selected files. **Manuscript scanned** counts fully screened, unchanged files across the current manuscript, including disabled and unregistered text files. A chapter scan can finish at 100% screening while covering only a fraction of the book. Known files without prose, the dedication and back matter are separate. Pending verification can remain after screening finishes.
 
 Select a part, chapter or scene to filter the list. Choose **All files** to clear the filter.

@@ -164,7 +164,10 @@ Use [Project → Proofreading…](../gui/README.md#review-saved-proofreading-run
 rustaaja-cli proofread review list
 rustaaja-cli proofread review list --all
 rustaaja-cli proofread review show RUN_ID
+rustaaja-cli proofread review --report /path/to/RUN_ID/report.json show
 ```
+
+Automatic discovery uses the current user's state directory and the book's canonical path. The directory you started the CLI in does not determine where it saves reports. Use `--report` before `show` to open a specific file outside the book, including a report from a container. This leaves the original association intact. In a run folder named after the report's ID, the same option works with `resolve` and `reopen`. A loose copy of `report.json` opens read-only. Deletion and reassociation require local discovery.
 
 These commands print one version 1 JSON object. The list contains summaries without evidence. It includes older, unlinked runs when at least one path and source revision match. Use `--all` for other projects, moved books and unreadable reports. New reports identify the project by a digest of its canonical root path. For a moved book or older run, `proofread review associate RUN_ID TOKEN` replaces its project link. Verify the match count and ID first.
 

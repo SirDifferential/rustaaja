@@ -19,11 +19,11 @@ class Browser;
 class ReviewDialog final : public QDialog {
     Q_OBJECT
     Browser &browser;
-    QString cli;
+    QString cli, selectedReport;
     QProcess *process = nullptr;
     QComboBox *runs;
     QCheckBox *allRuns, *resolved;
-    QPushButton *refresh, *link, *remove, *resolve;
+    QPushButton *open, *local, *refresh, *link, *remove, *resolve;
     QLabel *summary, *coverage, *notice, *detail;
     QTreeWidget *tree, *results;
     QJsonObject run;
@@ -31,8 +31,9 @@ class ReviewDialog final : public QDialog {
     QStringList order;
     QMap<QString, QString> names;
     QTimer recount;
-    void request(QStringList args, std::function<void(QJsonObject)> done);
+    void request(QStringList args, std::function<void(QJsonObject)> done, QString file = {});
     void controls();
+    void refreshRuns();
     void listRuns();
     void openRun();
     void display(const QJsonObject &report, bool keepSelection);

@@ -3,7 +3,9 @@
 #include "app/window.h"
 #include <QCheckBox>
 #include <QComboBox>
+#include <QFileDialog>
 #include <QLabel>
+#include <QLineEdit>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QTreeWidget>
@@ -100,6 +102,44 @@ class ReviewTest : public QObject {
                 {"groups", QJsonArray{QJsonArray{"repeated-article"}}},
                 {"project_id", digest(book)},
                 {"scenes", QJsonArray{s, scene(chapter + "clean.txt", "test"), pending}}};
+    }
+    void selectedFile() {
+        auto other = data;
+        other["project_id"] = "container";
+        auto file = root.filePath(".local/state/rustaaja/proofreading/" + id + "/report.json");
+        put(file, QJsonDocument(other).toJson());
+        Preview preview;
+        Browser browser(book, &preview);
+        ReviewDialog d(browser, nullptr);
+        d.present(REAL_CLI);
+        auto open = d.findChild<QPushButton *>("openReport");
+        auto local = d.findChild<QPushButton *>("localRuns");
+        auto list = d.findChild<QTreeWidget *>("reviewFindings");
+        auto resolve = d.findChild<QPushButton *>("resolveFinding");
+        QTRY_VERIFY(open->isEnabled());
+        auto runs = d.findChild<QComboBox *>("reviewRuns");
+        QCOMPARE(runs->count(), 0);
+        QTimer::singleShot(0, qApp, [file] {
+            auto picker = qobject_cast<QFileDialog *>(QApplication::activeModalWidget());
+            QVERIFY(picker);
+            auto field = picker->findChild<QLineEdit *>("fileNameEdit");
+            QVERIFY(field);
+            field->setText(file);
+            QMetaObject::invokeMethod(picker, "accept");
+        });
+        open->click();
+        QTRY_VERIFY(local->isVisible());
+        QCOMPARE(list->topLevelItemCount(), 1);
+        QVERIFY(!d.findChild<QPushButton *>("deleteRun")->isVisible());
+        click(list, 0);
+        QCOMPARE(preview.source->textCursor().selectedText(), "the the");
+        resolve->click();
+        QTRY_COMPARE(list->topLevelItemCount(), 0);
+        QVERIFY(QFileInfo::exists(QFileInfo(file).dir().filePath("review.json")));
+        local->click();
+        QTRY_VERIFY(!local->isVisible());
+        QCOMPARE(runs->count(), 0);
+        QTRY_VERIFY(open->isEnabled());
     }
     void workflow() {
         const auto snapshot = QJsonDocument(data).toJson();
@@ -284,6 +324,7 @@ int main(int argc, char **argv) {
     if (!config.isValid())
         return 2;
     qputenv("XDG_CONFIG_HOME", config.path().toUtf8());
+    QApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
     QApplication app(argc, argv);
     app.setOrganizationName("rustaaja");
     app.setApplicationName("rustaaja");

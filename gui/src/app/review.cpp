@@ -5,6 +5,7 @@
 #include <QComboBox>
 #include <QCryptographicHash>
 #include <QDateTime>
+#include <QFileDialog>
 #include <QHeaderView>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -57,7 +58,9 @@ QString title(const QJsonObject &r) {
              r["status"].toString(), duration(r), QString::number(r["open"].toInteger()),
              r["planned"].isDouble() ? screening(r).section(' ', 0, 0)
                                      : QString("%1 checks").arg(r["screened"].toInteger()),
-             r["linked"].toBool() ? "" : "  ·  Unlinked");
+             r.contains("standalone") ? "  ·  Opened file"
+             : r["linked"].toBool()   ? ""
+                                      : "  ·  Unlinked");
 }
 QString revision(const QByteArray &bytes) {
     // The CLI's scene revision hashes the JSON string, including its quotes.
@@ -102,6 +105,13 @@ ReviewDialog::ReviewDialog(Browser &book, QWidget *parent) : QDialog(parent), br
     runs->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
     runs->setMinimumContentsLength(18);
     row->addWidget(runs, 1);
+    open = new QPushButton("Open…");
+    open->setObjectName("openReport");
+    open->setToolTip("Open a saved report.json from another location.");
+    row->addWidget(open);
+    local = new QPushButton("Local runs");
+    local->setObjectName("localRuns");
+    row->addWidget(local);
     allRuns = new QCheckBox("All projects");
     allRuns->setToolTip("Show unlinked and moved reports without revealing their evidence.");
     row->addWidget(allRuns);
@@ -157,7 +167,30 @@ ReviewDialog::ReviewDialog(Browser &book, QWidget *parent) : QDialog(parent), br
     layout->addLayout(footer);
     for (auto button : findChildren<QPushButton *>())
         button->setAutoDefault(false);
-    connect(refresh, &QPushButton::clicked, this, &ReviewDialog::listRuns);
+    connect(open, &QPushButton::clicked, this, [this] {
+        QFileDialog picker(this, "Open proofreading report",
+                           selectedReport.isEmpty() ? browser.projectFiles().path()
+                                                    : QFileInfo(selectedReport).absolutePath(),
+                           "Proofreading report (report.json)");
+        picker.setFileMode(QFileDialog::ExistingFile);
+        picker.setFilter(picker.filter() | QDir::Hidden);
+        if (!picker.exec() || picker.selectedFiles().isEmpty())
+            return;
+        const QString file = picker.selectedFiles().first();
+        request(
+            {"show"},
+            [this, file](QJsonObject data) {
+                selectedReport = file;
+                QSignalBlocker guard(runs);
+                runs->clear();
+                runs->addItem(title(data));
+                tree->clear();
+                display(data, false);
+            },
+            file);
+    });
+    connect(local, &QPushButton::clicked, this, &ReviewDialog::listRuns);
+    connect(refresh, &QPushButton::clicked, this, &ReviewDialog::refreshRuns);
     connect(allRuns, &QCheckBox::toggled, this, &ReviewDialog::listRuns);
     connect(runs, &QComboBox::currentIndexChanged, this, &ReviewDialog::openRun);
     connect(link, &QPushButton::clicked, this, [this] { confirm(false); });
@@ -203,20 +236,33 @@ void ReviewDialog::present(const QString &configured) {
     show();
     raise();
     activateWindow();
-    listRuns();
+    refreshRuns();
+}
+void ReviewDialog::refreshRuns() {
+    if (selectedReport.isEmpty())
+        listRuns();
+    else
+        request({"show", run["id"].toString()}, [this](QJsonObject data) { display(data, true); });
 }
 void ReviewDialog::controls() {
     const bool ready = !process, linked = run["linked"].toBool(), idle = !run["active"].toBool();
+    const bool external = !selectedReport.isEmpty();
+    open->setEnabled(ready);
+    local->setVisible(external);
+    local->setEnabled(ready);
+    allRuns->setVisible(!external);
+    remove->setVisible(!external);
+    runs->setToolTip(selectedReport.toHtmlEscaped());
     runs->setEnabled(ready && runs->count());
     refresh->setEnabled(ready);
     allRuns->setEnabled(ready);
-    link->setVisible(run.contains("token") && !linked);
+    link->setVisible(!external && run.contains("token") && !linked);
     link->setEnabled(ready && idle);
-    remove->setEnabled(ready && idle && linked);
-    resolve->setEnabled(ready && idle && results->currentItem());
-    resolved->setEnabled(ready && linked);
+    remove->setEnabled(!external && ready && idle && linked);
+    resolve->setEnabled(!run["standalone"].toBool() && ready && idle && results->currentItem());
+    resolved->setEnabled(ready && (linked || external));
 }
-void ReviewDialog::request(QStringList args, std::function<void(QJsonObject)> done) {
+void ReviewDialog::request(QStringList args, std::function<void(QJsonObject)> done, QString file) {
     if (process)
         return;
     if (cli.isEmpty()) {
@@ -260,6 +306,12 @@ void ReviewDialog::request(QStringList args, std::function<void(QJsonObject)> do
             if (job->state() != QProcess::NotRunning)
                 job->kill();
         });
+    if (args.first() != "list") {
+        if (file.isEmpty())
+            file = selectedReport;
+        if (!file.isEmpty())
+            args = QStringList{"--report", file} + args;
+    }
     job->start(cli, QStringList{"--project", browser.projectFiles().path(), "proofread", "review"} +
                         args);
 }
@@ -271,6 +323,7 @@ void ReviewDialog::listRuns() {
     if (allRuns->isChecked())
         args << "--all";
     request(args, [this, previous](QJsonObject reply) {
+        selectedReport.clear();
         QSignalBlocker guard(runs);
         runs->clear();
         for (const auto item : reply["runs"].toArray()) {
@@ -294,7 +347,7 @@ void ReviewDialog::openRun() {
     notice->clear();
     controls();
     if (run.isEmpty()) {
-        summary->setText("No saved runs found for this project. Run proofreading in the CLI or "
+        summary->setText("No saved runs found for this project. Open a report.json file or "
                          "check All projects.");
         return;
     }
@@ -336,6 +389,13 @@ void ReviewDialog::display(const QJsonObject &report, bool keepSelection) {
             .arg(scenes.size())
             .arg(run["pending"].toInt())
             .arg(checks.size() == 1 ? checks.first() : QString("%1 checks").arg(checks.size()));
+    if (!selectedReport.isEmpty()) {
+        text += QString("\n%1 of %2 files match this book exactly.")
+                    .arg(run["matching"].toInt())
+                    .arg(scenes.size());
+        if (run["standalone"].toBool())
+            text += " Standalone copy · read-only";
+    }
     if (!run["error"].toString().isEmpty())
         text += "\n" + run["error"].toString();
     summary->setText(text);

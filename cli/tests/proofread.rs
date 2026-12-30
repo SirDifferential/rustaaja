@@ -384,6 +384,52 @@ exec "$(dirname "$0")/{}" --ignored --exact enabled::worker
     }
 
     #[test]
+    fn review_selected_report() {
+        let f = Fixture::new("ok");
+        let mut report = f.run(&[], 0);
+        let id = f.id();
+        report["project_id"] = json!("original");
+        let dir = f.0.join("other home").join(&id);
+        fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("report.json");
+        fs::write(&file, report.to_string()).unwrap();
+        let path = file.to_str().unwrap();
+        let show = f.review(&["--report", path, "show"], true);
+        assert_eq!(show["linked"], false);
+        assert_eq!(show["matching"], 1);
+        assert_eq!(show["standalone"], false);
+        let token = show["token"].as_str().unwrap();
+        f.review(&["--report", path, "delete", &id, token], false);
+        f.review(&["--report", path, "associate", &id, token], false);
+        f.review(&["--report", path, "resolve", &id, token, "0"], true);
+        let state: Value =
+            serde_json::from_slice(&fs::read(dir.join("review.json")).unwrap()).unwrap();
+        assert_eq!(state["project_id"], "original");
+        assert_eq!(f.review(&["--report", path, "show"], true)["open"], 0);
+        assert_eq!(f.review(&["show", &id], true)["open"], 1);
+        let loose = f.0.join("report.json");
+        fs::copy(&file, &loose).unwrap();
+        let path = loose.to_str().unwrap();
+        let show = f.review(&["--report", path, "show"], true);
+        assert_eq!(show["standalone"], true);
+        f.review(
+            &[
+                "--report",
+                path,
+                "resolve",
+                &id,
+                show["token"].as_str().unwrap(),
+                "0",
+            ],
+            false,
+        );
+        assert!(!f.0.join("review.json").exists());
+        let inside = f.0.join("book/report.json");
+        fs::copy(file, &inside).unwrap();
+        f.review(&["--report", inside.to_str().unwrap(), "show"], false);
+    }
+
+    #[test]
     fn review_legacy_and_foreign_runs() {
         let f = Fixture::new("ok");
         let mut value = f.run(&[], 0);

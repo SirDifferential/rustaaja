@@ -21,6 +21,9 @@ use std::{
 pub(super) enum Command {
     /// Manage local saved reports. Returns review JSON v1. Never starts inference.
     Review {
+        /// Open a specific report.json for show, resolve or reopen.
+        #[arg(long)]
+        report: Option<PathBuf>,
         #[command(subcommand)]
         action: Action,
     },
@@ -35,7 +38,7 @@ pub(super) enum Action {
         all: bool,
     },
     /// Read the latest checkpoint and review state.
-    Show { id: String },
+    Show { id: Option<String> },
     /// Explicitly link an older or moved run to the open book.
     Associate { id: String, token: String },
     /// Mark one zero-based finding from this snapshot resolved.
@@ -196,6 +199,7 @@ fn occurrences(scene: &Scene) -> impl Iterator<Item = Occurrence> + '_ {
 struct Book {
     root: Dir,
     id: String,
+    selected: Option<PathBuf>,
     revisions: BTreeMap<String, Option<String>>,
 }
 
@@ -216,13 +220,35 @@ impl Book {
 
     fn inspect(&mut self, id: &str, action: &Action) -> Result<Option<Value>> {
         let listing = matches!(action, Action::List { .. });
-        let path = report::directory(id)?;
+        let path = match &self.selected {
+            Some(dir) => dir.clone(),
+            None => report::directory(id)?,
+        };
         let (lock, idle) = report::lock(&path, !listing && !matches!(action, Action::Show { .. }))?;
         let dir = PathBuf::from(format!("/proc/self/fd/{}", lock.as_raw_fd()));
         let raw = read(&dir.join("report.json"))?.ok_or("Missing report.json")?;
         let snapshot: Snapshot = serde_json::from_slice(&raw).map_err(|_| "Invalid report.json")?;
+        let explicit = self.selected.is_some();
+        let id = if explicit && id.is_empty() {
+            &snapshot.run_id
+        } else {
+            id
+        };
+        if report::start_time(id).is_none() {
+            return Err("Invalid run ID".into());
+        }
         snapshot.validate(id)?;
-        let sidecar = read(&dir.join("review.json"))?;
+        // A standalone copy may share a folder with unrelated files. Only a
+        // run directory named after its checkpoint can own a review sidecar.
+        let standalone = explicit && path.file_name().and_then(|n| n.to_str()) != Some(id);
+        if standalone && !matches!(action, Action::Show { .. }) {
+            return Err("Standalone reports are read-only".into());
+        }
+        let sidecar = if standalone {
+            None
+        } else {
+            read(&dir.join("review.json"))?
+        };
         let mut state: State = match &sidecar {
             Some(data) => serde_json::from_slice(data).map_err(|_| "Invalid review.json")?,
             None => State {
@@ -236,21 +262,24 @@ impl Book {
         }
         let linked = state.project_id == self.id;
         let legacy = state.project_id.is_empty();
-        if !linked && !listing && !matches!(action, Action::Associate { .. }) {
+        if !explicit && !linked && !listing && !matches!(action, Action::Associate { .. }) {
             return Err("Link this report to the project before opening it".into());
         }
         if !legacy && !linked && matches!(action, Action::List { all: false }) {
             return Ok(None);
         }
         let mut extras = BTreeSet::new();
-        for entry in fs::read_dir(&dir).map_err(io)? {
-            let name = entry.map_err(io)?.file_name();
-            if name != "report.json" && name != "review.json" {
-                extras.insert(name.as_encoded_bytes().to_vec());
+        if !explicit {
+            for entry in fs::read_dir(&dir).map_err(io)? {
+                let name = entry.map_err(io)?.file_name();
+                if name != "report.json" && name != "review.json" {
+                    extras.insert(name.as_encoded_bytes().to_vec());
+                }
             }
         }
         let token = crate::stage::digest(&(
             id,
+            &self.selected,
             &self.id,
             std::str::from_utf8(&raw).map_err(|_| "Invalid report encoding")?,
             &state,
@@ -373,6 +402,9 @@ impl Book {
             "overnight":snapshot.overnight.is_some(),"files":snapshot.scenes.len(),"open":open,
             "screened":screened,"planned":known.then_some(planned),"pending":pending});
         if !listing {
+            if explicit {
+                summary["standalone"] = json!(standalone);
+            }
             summary["scenes"] = Value::Array(scenes);
             summary["error"] = json!(snapshot.error);
             summary["groups"] = json!(snapshot.groups);
@@ -381,16 +413,42 @@ impl Book {
     }
 }
 
-pub(super) fn run(path: &Path, Command::Review { action }: &Command) -> Result<Value> {
+pub(super) fn run(
+    path: &Path,
+    Command::Review {
+        action,
+        report: selected,
+    }: &Command,
+) -> Result<Value> {
     let root = Dir::discover(path).map_err(|e| e.message)?;
-    let base = report::root()?;
     let book_path = root.anchor().canonicalize().map_err(io)?;
-    config::external(&base, &book_path)?;
     let mut book = Book {
         id: project_id(&root)?,
         root,
+        selected: None,
         revisions: BTreeMap::new(),
     };
+    if let Some(file) = selected {
+        let id = match action {
+            Action::Show { id } => id.as_deref().unwrap_or_default(),
+            Action::Resolve { id, .. } | Action::Reopen { id, .. } => id,
+            _ => return Err("Selected reports support only show, resolve and reopen".into()),
+        };
+        if file.file_name().is_none_or(|name| name != "report.json") {
+            return Err("Select a report.json file".into());
+        }
+        let path = std::path::absolute(file).map_err(io)?;
+        let dir = path.parent().ok_or("Missing report directory")?;
+        if !fs::symlink_metadata(dir).map_err(io)?.is_dir() {
+            return Err("Invalid report directory".into());
+        }
+        let dir = dir.canonicalize().map_err(io)?;
+        config::external(&dir, &book_path)?;
+        book.selected = Some(dir);
+        return book.inspect(id, action)?.ok_or("Unknown report".into());
+    }
+    let base = report::root()?;
+    config::external(&base, &book_path)?;
     let exists = base.try_exists().map_err(io)?;
     if exists
         && (!fs::symlink_metadata(&base).map_err(io)?.is_dir()
@@ -423,7 +481,8 @@ pub(super) fn run(path: &Path, Command::Review { action }: &Command) -> Result<V
         return Ok(json!({"version":1,"runs":runs}));
     }
     let id = match action {
-        Action::Show { id }
+        Action::Show { id: None } => return Err("Supply a run ID or --report PATH".into()),
+        Action::Show { id: Some(id) }
         | Action::Resolve { id, .. }
         | Action::Reopen { id, .. }
         | Action::Associate { id, .. }
