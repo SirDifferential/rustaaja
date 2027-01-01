@@ -300,16 +300,15 @@ I run my own agents in a [sandboxed Docker container](https://github.com/sirDiff
 
 The Docker container also comes with couple of [Rustaaja skills](https://github.com/SirDifferential/codex-sandbox/tree/main/skills), including a non-tool based [Scrivener import](https://github.com/SirDifferential/codex-sandbox/blob/main/skills/scrivener-to-rustaaja/SKILL.md). Do note that the Scrivener skill allows the agent to interpret your data to a degree, so if you don't want agents *ever* touching your manuscript for even an import to rid RTF tags, don't use the Scrivener import.
 
-## Local LLM proofreading
+## Proofreading with LLMs
 
+There are two ways to do proofreading: Local models (offline, no data sent to the cloud) and online (data is sent to cloud).
+
+## Local LLM
+
+* Make sure you have [GPU-enabled llama.cpp](https://github.com/ggml-org/llama.cpp) available
 * Run [`./download-models.sh`](download-models.sh) to fetch some 100 GB of model data into `models/` directory.
-* Build rustaaja with local LLM profreading support:
-
-```
-  ./build.sh -DRUSTAAJA_LOCAL_PROOFREADING=ON
-```
-
-* Run a proof read on a specific chapter:
+* Run a proofread on a specific chapter:
 
 ```
   ./target/build/package/rustaaja/bin/rustaaja-cli \
@@ -318,10 +317,24 @@ The Docker container also comes with couple of [Rustaaja skills](https://github.
     --model "$PWD/models/gemma-4-31B-it-Q4_K_M.gguf"
 ```
 
-* To do an "overnight" proofread pass with local models:
+* To do an "overnight" proofread pass with local models: 
 
 ```sh
 ./target/build/package/rustaaja/bin/rustaaja-cli \
   --project examples/wanderers-journal-2 proofread --overnight \
   --model "$PWD/models/gemma-4-31B-it-Q4_K_M.gguf"
 ```
+
+The overnight scan takes about 7-8 hours for a 120k novel on my 32GB RAM + NVIDIA GeForce RTX 3070 (8GB VRAM) rig. It produces about 50% false positives, which I consider a low amount.
+
+## Online LLM
+
+* Note that this sends your data to OpenAI and costs tokens
+* Have Codex CLI available + sign in it
+* Run a proofread:
+
+```
+rustaaja-cli --project examples/wanderers-journal-2 proofread --codex --active-only --overnight --max-requests 300
+```
+
+* As of January 2027, the cheapest subscription tier runs out of tokens around halfway through proofreading a 120k novel.

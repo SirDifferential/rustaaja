@@ -1,6 +1,6 @@
-# Local proofreading on Linux
+# Proofreading on Linux
 
-Both modes inspect **saved text**. They make no edits and have no effect on validation or exports. The GUI spelling checker works independently.
+All modes inspect **saved text**. They make no edits and have no effect on validation or exports. The GUI spelling checker works independently.
 
 ## Deterministic checks
 
@@ -32,6 +32,28 @@ A complete scan exits 0 even with findings. Invalid usage or setup exits 2. Unre
 
 Model results can include false alarms and miss errors. Review the original text at each reported location.
 
+The existing `local-proofreading` Cargo feature or `RUSTAAJA_LOCAL_PROOFREADING=ON` CMake option enables both model choices and the saved report reader. No model or Codex account is needed to build. The default model path stays offline.
+
+### Online Codex
+
+Install the [Codex CLI](https://developers.openai.com/codex/cli/) separately on PATH and sign in with `codex login`. Use a trusted installation outside the book. Rustaaja starts [noninteractive sessions](https://developers.openai.com/codex/noninteractive/) with the OpenAI provider and existing Codex authentication. It ignores user configuration and uses the CLI's default online model unless you pass `--codex-model NAME`. No local model or GPU is needed.
+
+**Every invocation with `--codex` except a dry run authorizes online processing.** Excerpts leave your machine and consume account usage. Without selectors this includes disabled scenes and unregistered drafts. Preview the scope first. These examples assume you are in a book directory.
+
+```sh
+rustaaja-cli proofread --codex --active-only --dry-run
+rustaaja-cli proofread --codex --scene manuscript/part-one/chapter-one/scene-one.txt --max-requests 5
+rustaaja-cli proofread --codex --active-only --overnight --max-requests 300
+rustaaja-cli proofread --codex --active-only --overnight --resume RUN_ID --max-requests 100
+```
+
+- A dry run counts windows locally without invoking Codex or creating a report. A normal run defaults to **one** Codex invocation. Raise the limit to cover more windows. Online overnight runs require an explicit limit and default to 12 hours. Override with `--budget-seconds`. Each resume grants a fresh limit. The limit counts CLI launches, not tokens, internal requests or cost.
+- Each fresh session checks one window of roughly 500 words for all 18 checks together, or a single `--pass`. Windows stay within one file and are further bounded to 128 sentences and 8192 UTF-8 bytes of visible text. Online overnight mode makes one direct pass. The two-reader procedure below applies to llama.cpp.
+- Rustaaja sends visible sentences, per-window IDs, check instructions and matching spelling hints. It omits project paths, markup, assets, previous findings and unrelated dictionary entries. Codex may include its own instructions and machine context. Rustaaja requests an ephemeral read-only session in an empty directory, disables common tools, and rejects unexpected activity in the result. These controls do not guarantee isolation or remote deletion. Use only material you are authorized to send.
+- A failed call, unexpected event, invalid quote or five-minute timeout stops the run. Checkpointed progress remains available in **Project → Proofreading**. Use the same selection, mode, check and model options to resume. A resumed run starts at the first unfinished window. The report records cumulative attempted launches in `codex.attempts`. There is no automatic switch between providers.
+
+### Offline llama.cpp
+
 From the repository root, build the CLI with the optional feature. Provide a trusted local llama.cpp `llama-server` executable, a GGUF model and `/usr/bin/curl` with Unix socket support. Rustaaja uses the server's embedded chat template, tokenizer and grammar support. The tested llama.cpp revision is `7b923e6`. No running server or Ollama installation is needed.
 
 ```sh
@@ -52,9 +74,9 @@ For a combined GUI and CLI package, use `./build.sh -DRUSTAAJA_LOCAL_PROOFREADIN
 - Without a selector, scan all regular `.txt` files under `manuscript/`, including disabled scenes and unregistered drafts. Registered scenes come first in book order. Symlinks are never followed.
 - Use `--active-only` for enabled registered scenes. Add `--backmatter` or `--dedication` to include those sources.
 - Repeat `--scene manuscript/part-one/chapter-08/scene-01.txt` to select individual files or repeat `--chapter manuscript/part-one/chapter-08` for chapters. Paths are relative to the book root. Use one selector kind per invocation. Back matter and dedication still require their inclusion flags.
-- The default model sweep covers [18 checks](../architecture/PROOFREADING.md#check-catalogue) in six groups. Use `--pass missing-be` to focus on one check. List IDs with `proofread --capabilities`. The possessive style prompt assumes an apostrophe alone after names ending in *s*. Treat this convention as a review preference.
+- The default llama.cpp sweep covers [18 checks](../architecture/PROOFREADING.md#check-catalogue) in six groups. Use `--pass missing-be` to focus on one check. List IDs with `proofread --capabilities`. The possessive style prompt assumes an apostrophe alone after names ending in *s*. Treat this convention as a review preference.
 
-Screening uses balanced windows of roughly 500 words. The CLI rereads each scene for every group, hides formatting tags and skips image directives. A fresh request reviews each flagged paragraph with nearby context. It can return **one** short quote per paragraph or clear the flag. A quote must match exactly once within the flagged sentences of the target paragraph. Quotes from unflagged sentences or across sentence boundaries are rejected. If the quote fails this check, the verifier gets one more attempt without neighboring text. Oversized screening windows are split. A flagged paragraph that cannot fit verification or still lacks unique evidence remains unresolved.
+Local screening uses balanced windows of roughly 500 words. The CLI rereads each scene for every group, hides formatting tags and skips image directives. A fresh request reviews each flagged paragraph with nearby context. It can return **one** short quote per paragraph or clear the flag. A quote must match exactly once within the flagged sentences of the target paragraph. Quotes from unflagged sentences or across sentence boundaries are rejected. If the quote fails this check, the verifier gets one more attempt without neighboring text. Oversized screening windows are split. A flagged paragraph that cannot fit verification or still lacks unique evidence remains unresolved.
 
 ### Dialogue and project vocabulary
 
@@ -64,7 +86,7 @@ Use [**Learn word** or **Learn name**](../gui/README.md#spelling) in the editor 
 
 The list is optional. If it is unavailable the CLI can still check the text. If hints would displace context, the CLI retries the fit check without them. The dictionary itself is never written to the report. An evidence quote can still contain a learned word.
 
-## Save model settings on this machine
+## Save local model settings on this machine
 
 Use `$XDG_CONFIG_HOME/rustaaja/proofreading.toml` (normally `~/.config/rustaaja/proofreading.toml`). Use absolute paths outside the book. Command-line options override the corresponding settings. With only one model configured, the same loaded model handles screening and verification with fresh contexts.
 
@@ -84,6 +106,8 @@ verifier_gpu_layers = 16
 ```
 
 ## Overnight mode
+
+This section describes offline llama.cpp runs. For online limits see [Online Codex](#online-codex).
 
 Use the model-enabled CLI with the settings above. The command starts immediately. The default budget is 12 hours. Save your changes first. From the book directory, run
 

@@ -8,13 +8,13 @@ See the [implementation tasks](tasks/proofreading/README.md). The [CLI guide](..
 
 **Deterministic proofreading** runs explicitly with `rustaaja-cli proofread --deterministic` in both builds. Its [rule and evidence contract](tasks/proofreading/08_DETERMINISTIC_CHECKS.md) covers adjacent repetitions, apostrophe-only possessive style, repeated punctuation and quotation balance. It shares saved-text selection, parsing and byte positions with model checks, and reads no model configuration.
 
-**Advanced proofreading** is a separate, explicitly started, read-only local CLI operation. It never runs during open, save, validate or build. It reports suspected errors with source locations. No edits, replacement prose, style advice or publication gate. Treat all book contents as untrusted data. Give the model no tools, file access through prompts or remote services.
+**Advanced proofreading** is a separate, explicitly started, read-only CLI operation. It never runs during open, save, validate or build. It reports suspected errors with source locations. No edits, replacement prose, style advice or publication gate. Treat all book contents as untrusted data. Local llama.cpp checks stay offline. Only an explicit `--codex` invocation may send excerpts to the online OpenAI provider. See [PR-10](tasks/proofreading/10_CODEX.md) for the online trust boundary and limits.
 
 ## Optional advanced proofreading
 
 The root CMake option `RUSTAAJA_LOCAL_PROOFREADING` controls both the advanced CLI and the desktop report reader. It currently defaults to ON. Set it to OFF for a build without either feature. Direct Cargo builds opt in with `local-proofreading`. Both configurations support live spelling, deterministic checks, testing and packaging without an inference runtime, models, GPU toolchain or downloads.
 
-Even an enabled binary must start, edit, validate and export without a runtime or model installed. Only an explicit proofreading request may start inference. Use a user-supplied local llama.cpp executable and local GGUF model. Missing or incompatible components produce an actionable error for that request alone. The GUI must handle a CLI built without the feature. Ordinary users never need to set up a model.
+Even an enabled binary must start, edit, validate and export without a runtime or model installed. Only an explicit proofreading request may start inference. Local runs use a user-supplied llama.cpp executable and GGUF model. Online runs use the authenticated Codex CLI. Missing or incompatible components produce an actionable error for that request alone. The GUI must handle a CLI built without the feature. Ordinary users never need to set up a model.
 
 ## Saved run review
 

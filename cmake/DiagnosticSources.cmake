@@ -35,6 +35,7 @@ set(diagnostic_sources
     cli/src/project/mod.rs
     cli/src/project/profile.rs
     cli/src/proofread/catalogue.rs
+    cli/src/proofread/codex.rs
     cli/src/proofread/config.rs
     cli/src/proofread/inference.rs
     cli/src/proofread/mod.rs

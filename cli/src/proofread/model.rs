@@ -1,5 +1,5 @@
 use super::{
-    Options, Project, Result, Status, catalogue,
+    Options, Project, Result, Status, catalogue, codex,
     config::{external, workers},
     inference, overnight,
     report::{self, Report, Scene},
@@ -44,7 +44,12 @@ impl Session {
     }
 }
 
-fn sweep(project: &Project, report: &mut Report, screen: &Worker, verify: &Worker) -> Result<()> {
+fn sweep(
+    project: &Project,
+    report: &mut Report,
+    local: Option<&(Worker, Worker, u64)>,
+    mut online: Option<&mut codex::Client>,
+) -> Result<()> {
     let pass = match report.groups.as_slice() {
         [group] if group.len() == 1 => Some(group[0]),
         _ => None,
@@ -64,7 +69,11 @@ fn sweep(project: &Project, report: &mut Report, screen: &Worker, verify: &Worke
                     break;
                 }
             };
-            let windows = doc.windows();
+            let windows = if online.is_some() {
+                codex::windows(&doc)
+            } else {
+                doc.windows()
+            };
             scene.windows = windows.len();
             for (window, units) in windows.iter().enumerate() {
                 let scene = &mut report.scenes[index];
@@ -79,7 +88,14 @@ fn sweep(project: &Project, report: &mut Report, screen: &Worker, verify: &Worke
                     window + 1,
                     windows.len()
                 );
-                let flags = worker.request(screen, report, |w| w.screen(&checks, units))?;
+                if let Some(client) = online.as_mut() {
+                    client.check(project, report, index, &doc, units, &checks)?;
+                    report.scenes[index].screened += 1;
+                    report.save()?;
+                    continue;
+                }
+                let flags =
+                    worker.request(&local.unwrap().0, report, |w| w.screen(&checks, units))?;
                 let scene = &mut report.scenes[index];
                 for (id, sentence) in flags {
                     scene.targets.entry(id).or_default().insert(sentence);
@@ -92,6 +108,9 @@ fn sweep(project: &Project, report: &mut Report, screen: &Worker, verify: &Worke
         }
         report.save()?;
     }
+    let Some((screen, verify, _)) = local else {
+        return Ok(());
+    };
     if screen.model != verify.model || screen.gpu_layers != verify.gpu_layers {
         worker.server = None;
     }
@@ -154,13 +173,20 @@ fn execute(path: &Path, opts: &Options) -> Result<Status> {
         .anchor()
         .canonicalize()
         .map_err(|e| e.to_string())?;
-    let (screen, verify, seconds) = workers(opts, &book)?;
+    let local = (!opts.codex).then(|| workers(opts, &book)).transpose()?;
+    let local_night = opts.overnight && !opts.codex;
+    let settings = opts.codex.then(|| codex::Settings::new(opts)).transpose()?;
+    let groups = if opts.codex {
+        vec![groups.into_iter().flatten().collect()]
+    } else {
+        groups
+    };
     external(&report::root()?, &book)?;
     let files = source::select(&project, opts)?;
     let mut scenes = vec![];
     for file in files {
         let mut scene = Scene::new(file, &project);
-        if opts.overnight {
+        if local_night {
             overnight::plan(&mut scene, &project);
         }
         eprintln!(
@@ -174,21 +200,44 @@ fn execute(path: &Path, opts: &Options) -> Result<Status> {
         );
         scenes.push(scene);
     }
+    if opts.codex {
+        let count = codex::plan(&mut scenes, &project)?;
+        if opts.dry_run {
+            let limit = opts.max_requests.unwrap_or(1);
+            if opts.json {
+                println!(
+                    "{}",
+                    serde_json::json!({"provider":"codex","windows":count,"max_requests":limit,"scenes":scenes.len()})
+                );
+            } else {
+                println!(
+                    "Codex online preview: {} files, {count} windows, limit {limit} calls. Visible sentences and matching spelling hints only. Nothing sent.",
+                    scenes.len()
+                );
+            }
+            return Ok(Status::Success);
+        }
+    }
+    let mut online = settings
+        .as_ref()
+        .map(|settings| codex::Client::new(opts, settings, &book))
+        .transpose()?;
     let mut report = Report::new(
         scenes,
         groups,
-        &screen,
-        &verify,
+        local.as_ref().map(|(s, v, _)| (s, v)),
+        settings,
         &project,
         opts.resume.as_deref(),
-        opts.overnight.then(|| overnight::Night::new(opts, seconds)),
+        local_night.then(|| overnight::Night::new(opts, local.as_ref().unwrap().2)),
     )?;
     report.save()?;
     eprintln!("Run {}  {}", report.run_id, report.file.display());
-    let result = if opts.overnight {
-        overnight::run(&project, &mut report, &screen, &verify, started)
+    let result = if local_night {
+        let (screen, verify, _) = local.as_ref().unwrap();
+        overnight::run(&project, &mut report, screen, verify, started)
     } else {
-        sweep(&project, &mut report, &screen, &verify)
+        sweep(&project, &mut report, local.as_ref(), online.as_mut())
     };
     for scene in &mut report.scenes {
         if scene.error.is_none() {
@@ -198,10 +247,10 @@ fn execute(path: &Path, opts: &Options) -> Result<Status> {
         }
     }
     report.error = result.err();
-    if opts.overnight {
+    if local_night {
         overnight::summarize(&mut report);
     }
-    let interrupted = opts.overnight && overnight::cancelled();
+    let interrupted = (opts.overnight || opts.codex) && overnight::cancelled();
     let complete = report.error.is_none()
         && report.scenes.iter().all(|s| {
             s.error.is_none()
@@ -237,7 +286,7 @@ pub fn run(path: &Path, opts: &Options) -> Status {
     if opts.capabilities {
         println!(
             "{}",
-            serde_json::json!({"version":1,"groups":catalogue::GROUPS,"report_version":1,"resume":true,"overnight":true})
+            serde_json::json!({"version":1,"groups":catalogue::GROUPS,"report_version":1,"resume":true,"overnight":true,"codex":true})
         );
         return Status::Success;
     }

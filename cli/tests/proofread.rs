@@ -519,6 +519,144 @@ exec "$(dirname "$0")/{}" --ignored --exact enabled::worker
         assert_eq!(score["dismissed"], 0);
     }
 
+    // Keep PATH limited to the fixture. Even a broken test cannot invoke a real account.
+    struct FakeCodex(PathBuf);
+    impl Drop for FakeCodex {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+    impl FakeCodex {
+        fn new(f: &Fixture) -> Self {
+            let dir = Fixture::launcher(&f.0).with_extension("fake");
+            fs::create_dir(&dir).unwrap();
+            let exe = dir.join("codex");
+            std::os::unix::fs::symlink("/usr/bin/sha256sum", dir.join("sha256sum")).unwrap();
+            fs::write(&exe,r#"#!/bin/sh
+set -eu
+[ "$1" = exec ]
+[ ! -e book.toml ]
+case "$*" in *--ephemeral*--ignore-user-config*--sandbox*read-only*--json*--output-schema*openai*) ;; *) exit 9;; esac
+case "$*" in *"the the"*) exit 7;; esac
+input=$(/bin/cat)
+case "$input" in *emphasis*|*manuscript/*|*scene-one.txt*) exit 8;; esac
+echo called >> "$XDG_STATE_HOME/calls"
+echo '{"type":"thread.started"}'
+echo '{"type":"turn.started"}'
+case "$FAKE" in
+fail) echo sensitive >&2; exit 1;;
+tool) echo '{"type":"item.completed","item":{"type":"command_execution"}}';;
+bad) echo '{"type":"item.completed","item":{"type":"agent_message","text":"malformed"}}';;
+clean) echo '{"type":"item.completed","item":{"type":"agent_message","text":"{\"findings\":[]}"}}';;
+*) case "$input" in *"é the the."*) ;; *) exit 10;; esac
+echo '{"type":"item.completed","item":{"type":"agent_message","text":"{\"findings\":[{\"id\":1,\"check\":\"repeated-article\",\"quote\":\"the the\",\"uncertain\":false}]}"}}';;
+esac
+echo '{"type":"turn.completed"}'
+"#).unwrap();
+            fs::set_permissions(exe, fs::Permissions::from_mode(0o700)).unwrap();
+            Self(dir)
+        }
+        fn run(&self, f: &Fixture, args: &[&str], mode: &str, code: i32) -> Value {
+            let out = f
+                .command(args)
+                .env("PATH", &self.0)
+                .env("FAKE", mode)
+                .output()
+                .unwrap();
+            assert_eq!(out.status.code(), Some(code), "{out:?}");
+            assert!(!String::from_utf8_lossy(&out.stderr).contains("sensitive"));
+            if out.stdout.is_empty() {
+                Value::Null
+            } else {
+                serde_json::from_slice(&out.stdout).unwrap()
+            }
+        }
+    }
+
+    #[test]
+    fn online_is_explicit_and_reviewable() {
+        let f = Fixture::new("ok");
+        let fake = FakeCodex::new(&f);
+        fs::remove_file(f.0.join("screen")).unwrap();
+        let preview = fake.run(&f, &["--codex", "--dry-run"], "", 0);
+        assert_eq!(preview["windows"], 1);
+        for args in [
+            vec!["--codex", "--overnight"],
+            vec!["--codex", "--deterministic"],
+            vec!["--codex", "--gpu-layers", "0"],
+            vec!["--codex-model", "test"],
+        ] {
+            fake.run(&f, &args, "", 2);
+        }
+        assert!(!f.0.join("calls").exists());
+        let report = fake.run(
+            &f,
+            &[
+                "--codex",
+                "--scene",
+                SCENE,
+                "--codex-model",
+                "test",
+                "--pass",
+                "repeated-article",
+            ],
+            "",
+            0,
+        );
+        assert_eq!(report["codex"]["model"], "test");
+        assert!(report.get("screen").is_none());
+        let hit = &report["scenes"][0]["findings"][0];
+        assert_eq!(hit["check"], "repeated-article");
+        assert_eq!(hit["start_byte"], SAMPLE.find("the").unwrap());
+        assert_eq!(hit["quote"], "the the");
+        let show = f.review(&["show", &f.id()], true);
+        assert_eq!(show["open"], 1);
+        assert_eq!(show["scenes"][0]["complete"], true);
+        assert_eq!(
+            fs::read_to_string(f.0.join("book").join(SCENE)).unwrap(),
+            SAMPLE
+        );
+    }
+
+    #[test]
+    fn online_resume_and_failures() {
+        let f = Fixture::new("ok");
+        let fake = FakeCodex::new(&f);
+        for mode in ["fail", "bad", "tool"] {
+            let report = fake.run(&f, &["--codex"], mode, 1);
+            assert_eq!(report["scenes"][0]["screened"], 0);
+            assert_eq!(report["status"], "failed");
+        }
+        fs::write(f.0.join("book").join(SCENE), "é".repeat(4200)).unwrap();
+        let args = ["--codex", "--overnight", "--max-requests", "1"];
+        let report = fake.run(&f, &args, "clean", 3);
+        assert_eq!(report["scenes"][0]["screened"], 1);
+        let id = report["run_id"].as_str().unwrap();
+        fake.run(&f, &["--resume", id], "", 2);
+        fake.run(&f, &["--codex", "--resume", id], "", 2);
+        let done = fake.run(
+            &f,
+            &[
+                "--codex",
+                "--overnight",
+                "--max-requests",
+                "1",
+                "--resume",
+                id,
+            ],
+            "clean",
+            0,
+        );
+        assert_eq!(done["scenes"][0]["screened"], 2);
+        assert_eq!(done["codex"]["attempts"], 2);
+        assert_eq!(
+            fs::read_to_string(f.0.join("calls"))
+                .unwrap()
+                .lines()
+                .count(),
+            5
+        );
+    }
     #[test]
     fn review_saved_run() {
         use std::os::fd::AsRawFd;

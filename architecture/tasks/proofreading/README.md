@@ -12,6 +12,7 @@
 | [ ] | [PR-06](06_PROOFREAD_CLI.md) | Explicit CLI checks, overnight supervision and reports | PR-05 |
 | [ ] | [PR-07](07_REPORT_REVIEW.md) | Non-modal review of saved proofreading runs, awaiting acceptance | PR-06 reports |
 | [x] | [PR-09](09_FINDING_CLASSIFICATION.md) | Manual classification, CLI replay and a conservative verifier experiment | PR-07 |
+| [ ] | [PR-10](10_CODEX.md) | Online Codex window checks and saved reports. Live evaluation pending | PR-06, PR-07 |
 
 ## Review decisions
 
@@ -25,7 +26,7 @@
 
 ## Delivery rules
 
-- Keep manuscript data read-only during checks. Never apply corrections, generate replacement prose, transmit text or let findings affect compiler validation or exports.
-- The GUI and CLI must support builds with local proofreading disabled. Advanced work uses only llama.cpp and local GGUF files. Normal builds, packages, tests and user workflows remain independent of inference. Keep PR-01–04 available in both configurations.
+- Keep manuscript data read-only during checks. Never apply corrections, generate replacement prose or let findings affect compiler validation or exports.
+- The GUI and CLI must support builds with local proofreading disabled. Local inference uses llama.cpp and GGUF files. Remote processing requires explicit --codex selection. Normal builds, packages, tests and user workflows remain independent of inference. Keep PR-01–04 available in both configurations.
 - Document changes to dependencies and licenses. Confirm new public interfaces before implementation. Follow repository versioning rules.
 - For each task, record the implementation, tests, versions, results and any skipped checks with reasons. Use short original fixtures. Keep private evaluation material, reports and model files outside the repository. Mark a task complete after acceptance.

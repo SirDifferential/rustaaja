@@ -114,8 +114,12 @@ pub struct Report<'a> {
     pub vocabulary: Vocabulary,
     pub groups: Vec<Vec<&'a str>>,
     pub error: Option<String>,
-    screen: &'a Worker,
-    verify: &'a Worker,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    screen: Option<&'a Worker>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    verify: Option<&'a Worker>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub codex: Option<super::codex::Settings>,
     elapsed_seconds: u64,
     #[serde(skip)]
     pub file: PathBuf,
@@ -127,14 +131,34 @@ impl<'a> Report<'a> {
     pub fn new(
         scenes: Vec<Scene>,
         groups: Vec<Vec<&'a str>>,
-        screen: &'a Worker,
-        verify: &'a Worker,
+        workers: Option<(&'a Worker, &'a Worker)>,
+        codex: Option<super::codex::Settings>,
         project: &Project,
         resume: Option<&str>,
         night: Option<Night>,
     ) -> Result<Self> {
         let vocabulary = Vocabulary::load(project);
-        let fingerprint = fingerprint(project, &scenes, &groups, screen, verify, &vocabulary)?;
+        let fingerprint = if let Some(settings) = &codex {
+            let book = project
+                .root
+                .anchor()
+                .canonicalize()
+                .map_err(|e| e.to_string())?;
+            let markup = project.root.text("markup.toml").map_err(|e| e.message)?;
+            crate::stage::digest(&(
+                "codex-direct-v1",
+                settings,
+                book,
+                markup,
+                &vocabulary,
+                &scenes,
+                &groups,
+            ))
+            .map_err(|e| e.message)?
+        } else {
+            let (screen, verify) = workers.ok_or("Missing local workers")?;
+            fingerprint(project, &scenes, &groups, screen, verify, &vocabulary)?
+        };
         let dir = if let Some(id) = resume {
             directory(id)?
         } else {
@@ -174,8 +198,9 @@ impl<'a> Report<'a> {
             scenes,
             groups,
             error: None,
-            screen,
-            verify,
+            screen: workers.map(|w| w.0),
+            verify: workers.map(|w| w.1),
+            codex,
             elapsed_seconds: 0,
             file: dir.join("report.json"),
             start: Instant::now(),
@@ -189,6 +214,11 @@ impl<'a> Report<'a> {
                 || report.scenes.len() != previous.scenes.len()
             {
                 return Err("Run settings, selection or source revisions changed".into());
+            }
+            match (&mut report.codex, previous.codex) {
+                (Some(current), Some(old)) => current.attempts = old.attempts,
+                (None, None) => {}
+                _ => return Err("Cannot change provider on resume".into()),
             }
             if let Some(night) = &mut report.overnight {
                 let old = previous.overnight.ok_or("Not an overnight checkpoint")?;
@@ -213,7 +243,11 @@ impl<'a> Report<'a> {
                     return Err("Cannot reuse a stale or invalid scene checkpoint".into());
                 }
                 let doc = scene.read(project)?;
-                let windows = doc.windows().len();
+                let windows = if report.codex.is_some() {
+                    super::codex::windows(&doc).len()
+                } else {
+                    doc.windows().len()
+                };
                 if prior.targets.keys().ne(prior.candidates.keys())
                     || prior.targets.iter().any(|(&i, ids)| {
                         i >= doc.paragraphs.len()
@@ -294,7 +328,14 @@ impl<'a> Report<'a> {
                 );
             }
             for f in &s.findings {
-                println!("{}:{}:{}: review {:?}", s.path, f.line, f.column, f.quote);
+                println!(
+                    "{}:{}:{}: {} {:?}",
+                    s.path,
+                    f.line,
+                    f.column,
+                    f.check.as_deref().unwrap_or("review"),
+                    f.quote
+                );
             }
             println!(
                 "{}  {}/{} groups, {}/{} flagged paragraphs verified, {} for review",
@@ -317,6 +358,7 @@ impl<'a> Report<'a> {
 
 #[derive(Deserialize)]
 struct Checkpoint {
+    codex: Option<super::codex::Settings>,
     version: u8,
     fingerprint: String,
     scenes: Vec<Scene>,

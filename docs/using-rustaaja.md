@@ -1,6 +1,6 @@
 # Using rustaaja
 
-[GUI hotkeys](hotkeys.md) · [Desktop guide](../gui/README.md) · [Local proofreading](proofreading.md)
+[GUI hotkeys](hotkeys.md) · [Desktop guide](../gui/README.md) · [Proofreading](proofreading.md)
 
 Write one UTF-8 text file per scene. Arrange scenes in `structure.toml`, define markup tags in `markup.toml` and choose how each format renders them in `export-profiles/`. You can use any text editor.
 

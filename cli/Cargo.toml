@@ -30,3 +30,10 @@ language-tags = "0.3.2"
 libc = "0.2"
 ttf-parser = "0.25"
 imagesize = "0.15"
+
+# PR-10a offline boundary experiment. Never included in the release archive.
+[[example]]
+name = "codex-probe"
+path = "src/probe/codex/main.rs"
+required-features = ["local-proofreading"]
+test = true

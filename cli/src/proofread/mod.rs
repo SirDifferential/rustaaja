@@ -2,6 +2,8 @@
 #[cfg(feature = "local-proofreading")]
 pub mod catalogue;
 #[cfg(feature = "local-proofreading")]
+mod codex;
+#[cfg(feature = "local-proofreading")]
 mod config;
 #[cfg(feature = "local-proofreading")]
 mod inference;
@@ -40,13 +42,29 @@ pub struct Options {
     #[cfg(feature = "local-proofreading")]
     #[command(subcommand)]
     review: Option<review::Command>,
+    #[cfg(feature = "local-proofreading")]
+    /// Send selected text online through authenticated Codex. Uses one request unless capped higher.
+    #[arg(long, conflicts_with_all=["deterministic","server","model","verifier_model","gpu_layers","verifier_gpu_layers","cpu_fallback","capabilities","status","reverify"])]
+    codex: bool,
+    #[cfg(feature = "local-proofreading")]
+    /// Online Codex model name. Defaults to the Codex CLI's OpenAI model.
+    #[arg(long, requires = "codex")]
+    codex_model: Option<String>,
+    #[cfg(feature = "local-proofreading")]
+    /// Maximum Codex invocations for this start or resume. Required for overnight Codex.
+    #[arg(long,requires="codex",value_parser=clap::value_parser!(u32).range(1..))]
+    max_requests: Option<u32>,
+    #[cfg(feature = "local-proofreading")]
+    /// Count online windows without launching Codex or saving a report.
+    #[arg(long, requires = "codex", conflicts_with = "resume")]
+    dry_run: bool,
     /// Run deterministic checks only. Requires no model or inference software.
     #[arg(long)]
     #[cfg_attr(not(feature = "local-proofreading"), arg(required = true))]
     #[cfg_attr(feature="local-proofreading",arg(conflicts_with_all=["capabilities","resume","status","server","model","verifier_model","gpu_layers","verifier_gpu_layers","pass"]))]
     deterministic: bool,
     #[cfg(feature = "local-proofreading")]
-    /// Run a time-limited first sweep, verification and independent second reading.
+    /// Time-limited local sweep and reread, or one direct pass with --codex.
     #[arg(long, conflicts_with_all=["status","deterministic","capabilities"])]
     overnight: bool,
     #[cfg(feature = "local-proofreading")]
