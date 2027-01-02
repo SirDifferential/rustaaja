@@ -337,4 +337,10 @@ The overnight scan takes about 7-8 hours for a 120k novel on my 32GB RAM + NVIDI
 rustaaja-cli --project examples/wanderers-journal-2 proofread --codex --active-only --overnight --max-requests 300
 ```
 
-* As of January 2027, the cheapest subscription tier runs out of tokens around halfway through proofreading a 120k novel.
+* As of January 2027, the cheapest subscription tier runs out of tokens around halfway through proofreading a 120k novel. If run is interrupted due to running out of tokens, you can resume it like so:
+
+```
+rustaaja-cli --project examples/wanderers-journal-2 proofread --codex --active-only --overnight --resume 1798798769326509558-18 --max-requests 150
+```
+
+where the resume id is the proofreading run in `.local/state/rustaaja/proofreading`

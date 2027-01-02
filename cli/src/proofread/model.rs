@@ -271,6 +271,10 @@ fn execute(path: &Path, opts: &Options) -> Result<Status> {
     };
     report.save()?;
     report.print(opts.json);
+    // Codex does not reliably distinguish quota exhaustion from other failed turns.
+    if opts.codex && !complete && report.scenes.iter().all(|scene| scene.error.is_none()) {
+        codex::print_resume(opts, &book, &report.run_id);
+    }
     Ok(if interrupted {
         Status::Interrupted
     } else if complete {

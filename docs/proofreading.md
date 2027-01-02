@@ -50,7 +50,7 @@ rustaaja-cli proofread --codex --active-only --overnight --resume RUN_ID --max-r
 - A dry run counts windows locally without invoking Codex or creating a report. A normal run defaults to **one** Codex invocation. Raise the limit to cover more windows. Online overnight runs require an explicit limit and default to 12 hours. Override with `--budget-seconds`. Each resume grants a fresh limit. The limit counts CLI launches, not tokens, internal requests or cost.
 - Each fresh session checks one window of roughly 500 words for all 18 checks together, or a single `--pass`. Windows stay within one file and are further bounded to 128 sentences and 8192 UTF-8 bytes of visible text. Online overnight mode makes one direct pass. The two-reader procedure below applies to llama.cpp.
 - Rustaaja sends visible sentences, per-window IDs, check instructions and matching spelling hints. It omits project paths, markup, assets, previous findings and unrelated dictionary entries. Codex may include its own instructions and machine context. Rustaaja requests an ephemeral read-only session in an empty directory, disables common tools, and rejects unexpected activity in the result. These controls do not guarantee isolation or remote deletion. Use only material you are authorized to send.
-- A failed call, unexpected event, invalid quote or five-minute timeout stops the run. Checkpointed progress remains available in **Project → Proofreading**. Use the same selection, mode, check and model options to resume. A resumed run starts at the first unfinished window. The report records cumulative attempted launches in `codex.attempts`. There is no automatic switch between providers.
+- A failed call, unexpected event, invalid quote or five-minute timeout stops the run. Checkpointed progress remains available in **Project → Proofreading**. On a resumable interruption the CLI prints a copyable command at the end of stderr, including when Codex exits because usage is exhausted. Run it in the same environment after the problem clears. It repeats the selection, mode, check, model and limits with a fresh allowance. A resumed run starts at the first unfinished window. The report records cumulative attempted launches in `codex.attempts`. There is no automatic switch between providers.
 
 ### Offline llama.cpp
 
@@ -80,7 +80,9 @@ Local screening uses balanced windows of roughly 500 words. The CLI rereads each
 
 ### Dialogue and project vocabulary
 
-Run `rustaaja-cli proofread --deterministic` for quotation balance. It follows dialogue across sentences and paragraphs within a scene. The model is instructed to leave quotation balance to this separate check. Its punctuation pass still looks for missing commas, sentence stops and clause separators.
+Run `rustaaja-cli proofread --deterministic` for quotation balance. It follows dialogue across sentences and paragraphs within a scene. Both model prompts leave quotation balance to this separate check. The local llama.cpp punctuation pass checks commas, sentence stops and clause separators.
+
+Codex checks only clear mechanical errors such as broken hyphen spacing, accidental repeated marks, missing sentence stops and dialogue punctuation or capitalization. It skips comma preferences, including after introductory phrases and around relative clauses. This changes what Codex is asked to report. All returned findings still appear in review.
 
 Use [**Learn word** or **Learn name**](../gui/README.md#spelling) in the editor to teach Rustaaja a project spelling. Both model modes read the saved one-word-per-line list from `.rustaaja-gui/dictionary.txt` at startup. Temporary ignores and system dictionaries are excluded. The initial scan sees the original passage. When reviewing a flagged sentence or paragraph, the verifier receives up to eight matching spellings from that passage as hints, subject to a 128-byte word budget and the model context limit. It can still flag repeated words, incorrect possessives and other issues involving a learned name. A spelling alone cannot establish whether a place name takes an article.
 
@@ -205,7 +207,7 @@ rustaaja-cli proofread review reopen RUN_ID TOKEN INDEX
 
 Choose `correct` for a real error, `false-positive` for an incorrect diagnosis or `intentional` for a deliberate irregularity. Classifying again replaces that occurrence's decision. The `open` count tracks unreviewed findings. The existing `resolved` flag records whether a decision has been made.
 
-Use `resolve` after handling a confirmed issue. It requires `decision: "correct"` and sets `addressed: true` without changing the decision. The correction list includes only `correct` findings with `addressed: false`. Use `reopen` to restore an addressed issue to that list. Reopening an issue that is already pending clears its decision. Reclassifying also resets `addressed`.
+Use `resolve` after handling a confirmed issue. It requires `decision: "correct"` and sets `addressed: true` without changing the decision. These additional actions are CLI-only. The GUI counts all classified findings as resolved and its **Correct findings only** filter includes every `correct` finding. Use `reopen` to clear the addressed flag. Reopening an issue that is already pending clears its decision. Reclassifying also resets `addressed`.
 
 Use the latest `token` for that run from the list or detail response. Refresh after a change. The CLI rejects stale requests. Active runs are read-only.
 

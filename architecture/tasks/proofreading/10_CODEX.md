@@ -9,6 +9,18 @@ The author approved online Codex as an explicit alternative to offline llama.cpp
 - The version 1 online report replaces the local screen and verify worker descriptions with a codex object containing the requested model, overnight flag and cumulative attempts. The fingerprint includes provider and prompt version, selection, revisions, checks, model option, vocabulary and markup. A default model can change across Codex versions. Each explicit resume has a new invocation cap. The supervisor saves attempted calls before launching and successful coverage after validating the whole window. No automatic retries. Timeouts and cancellation terminate the process group.
 - The user accepted standard Codex CLI controls instead of a mandatory OS-level endpoint allowlist. The historical probe below remains an independent experiment. Its restricted environment and zero-tool criterion do not apply to the production command. Codex must be trusted with the selected excerpts. Event rejection detects unexpected activity after the fact and cannot prevent all access by the CLI.
 
+## Mechanical punctuation revision
+
+The first completed online run produced 335 punctuation findings out of 592. Many concerned optional pauses. The author chose to narrow only the online prompt and keep all reported findings visible. The offline catalogue, deterministic rules, review interface and report schema stay unchanged. Online runs with punctuation use the `codex-direct-v2` fingerprint so a resume cannot mix prompt revisions. Older reports remain readable. Online passes that exclude punctuation keep their existing fingerprint.
+
+Verification with Rust 1.85.0 passed formatting, offline locked Clippy with warnings denied, and `cargo test --offline --locked --features local-proofreading --lib --test proofread` (41 passed, private worker skipped). The fake Codex CLI checked both full and punctuation-only prompts, preservation of uncertain findings and the unchanged local instruction. The rebuilt package passed the bundle and review CTest checks. No live scan was run, so the reduction in false positives remains unmeasured.
+
+## Resume command and desktop classification
+
+The CLI prints a shell-quoted resume command on stderr after saving an unfinished Codex run with valid scenes. Codex exits can represent quota, login or connection failures. The command therefore covers all resumable interruptions. It uses the running executable, canonical book path and current options. The desktop tree counts every classification as resolved regardless of the list filter and preserves coverage warnings.
+
+Rust 1.85.0 formatting, Clippy, C++ formatting and `cargo test --offline --locked --features local-proofreading --lib --test proofread` passed (42 tests, one private worker skipped). The fake worker test executed the printed command from another directory with a quoted path. The offscreen bundle, window and review CTest checks passed after updating the partial coverage expectation to include the resolved status. No live quota was consumed.
+
 ## Online adapter verification
 
 Rust 1.85.0 and Codex CLI 0.179.0 on Linux. No dependency or license changes.

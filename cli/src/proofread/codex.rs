@@ -15,6 +15,32 @@ use std::{
     time::{Duration, Instant},
 };
 
+// Keep the broader punctuation rule for llama.cpp in the shared catalogue.
+const PUNCTUATION: &str = "Report only unambiguous mechanical punctuation errors: accidental \
+    repeated marks, broken spacing inside hyphenated compounds, clearly misplaced or missing \
+    sentence stops, and incorrect punctuation or capitalization at dialogue boundaries. \
+    Distinguish a continuing speech tag from a separate action beat. Allow deliberate \
+    fragments, ellipses, interruptions and expressive punctuation. Never infer a missing \
+    stop from a sentence ID or window boundary. Skip comma advice, including introductory \
+    phrases, conjunctions, relative clauses, direct address and comma splices. Only flag a \
+    comma when it is part of an unmistakable dialogue-tag error. Never check quotation mark \
+    balance. Omit style preferences even if uncertain and never relabel them as another check.";
+
+pub(super) fn prompt_version(groups: &[Vec<&str>]) -> &'static str {
+    if groups.iter().any(|group| group.contains(&"punctuation")) {
+        "codex-direct-v2"
+    } else {
+        "codex-direct-v1"
+    }
+}
+
+fn instruction(id: &str) -> &'static str {
+    match id {
+        "punctuation" => PUNCTUATION,
+        _ => catalogue::instruction(id).expect("known check"),
+    }
+}
+
 #[derive(Serialize, Deserialize)]
 pub struct Settings {
     pub attempts: u64,
@@ -143,6 +169,65 @@ fn parse(events: &str) -> Result<Answer> {
         .ok_or("Incomplete Codex turn".into())
 }
 
+// Reconstruct from the current invocation, never from untrusted report fields.
+// Shell quoting keeps a pasted command literal even for apostrophes in book paths.
+fn shell_arg(value: &str) -> String {
+    if !value.is_empty()
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"/._-".contains(&b))
+    {
+        value.to_owned()
+    } else {
+        format!("'{}'", value.replace('\'', "'\\''"))
+    }
+}
+
+pub(super) fn print_resume(opts: &Options, book: &Path, run_id: &str) {
+    let exe = env::current_exe().unwrap_or_else(|_| "rustaaja-cli".into());
+    let mut args = vec![
+        shell_arg(&exe.to_string_lossy()),
+        "--project".into(),
+        shell_arg(&book.to_string_lossy()),
+        "proofread".into(),
+        "--codex".into(),
+    ];
+    for (enabled, flag) in [
+        (opts.overnight, "--overnight"),
+        (opts.active_only, "--active-only"),
+        (opts.dedication, "--dedication"),
+        (opts.backmatter, "--backmatter"),
+        (opts.json, "--json"),
+    ] {
+        if enabled {
+            args.push(flag.into());
+        }
+    }
+    for (flag, values) in [("--scene", &opts.scene), ("--chapter", &opts.chapter)] {
+        for value in values {
+            args.extend([flag.into(), shell_arg(value)]);
+        }
+    }
+    for (flag, value) in [("--pass", &opts.pass), ("--codex-model", &opts.codex_model)] {
+        if let Some(value) = value {
+            args.extend([flag.into(), shell_arg(value)]);
+        }
+    }
+    if let Some(seconds) = opts.budget_seconds {
+        args.extend(["--budget-seconds".into(), seconds.to_string()]);
+    }
+    args.extend([
+        "--resume".into(),
+        shell_arg(run_id),
+        "--max-requests".into(),
+        opts.max_requests.unwrap_or(1).to_string(),
+    ]);
+    eprintln!(
+        "Resume with a fresh request allowance when ready\n{}",
+        args.join(" ")
+    );
+}
+
 pub struct Client {
     binary: PathBuf,
     limit: u32,
@@ -216,7 +301,7 @@ impl Client {
             .hints(&units.iter().map(|(_, s)| *s).collect::<Vec<_>>().join(" "));
         let rules: Vec<_> = checks
             .iter()
-            .map(|id| json!({"check":id,"rule":catalogue::instruction(id).expect("known check")}))
+            .map(|id| json!({"check":id,"rule":instruction(id)}))
             .collect();
         let data = json!({"checks":rules,"spelling_hints":hints,"sentences":sentences});
         let settings = report.codex.as_mut().unwrap();
@@ -255,7 +340,15 @@ impl Client {
             }
             scene.record(doc, p, range);
             let f = scene.findings.last_mut().unwrap();
-            f.reason = Some(catalogue::instruction(&hit.check)?.into());
+            f.reason = Some(
+                match hit.check.as_str() {
+                    "punctuation" => {
+                        "Mechanical punctuation, spacing or dialogue capitalization error."
+                    }
+                    id => catalogue::instruction(id)?,
+                }
+                .into(),
+            );
             f.check = Some(hit.check);
             f.uncertain = Some(hit.uncertain);
         }

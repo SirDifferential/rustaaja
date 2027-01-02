@@ -544,6 +544,10 @@ echo called >> "$XDG_STATE_HOME/calls"
 echo '{"type":"thread.started"}'
 echo '{"type":"turn.started"}'
 case "$FAKE" in
+punctuation)
+  case "$input" in *"Missing or misplaced commas"*) exit 11;; esac
+  case "$input" in *"mechanical punctuation errors"*"speech tag"*"Skip comma advice"*"direct address"*) ;; *) exit 12;; esac
+  echo '{"type":"item.completed","item":{"type":"agent_message","text":"{\"findings\":[{\"id\":1,\"check\":\"punctuation\",\"quote\":\"the the.\",\"uncertain\":true}]}"}}';;
 fail) echo sensitive >&2; exit 1;;
 tool) echo '{"type":"item.completed","item":{"type":"command_execution"}}';;
 bad) echo '{"type":"item.completed","item":{"type":"agent_message","text":"malformed"}}';;
@@ -616,6 +620,80 @@ echo '{"type":"turn.completed"}'
             fs::read_to_string(f.0.join("book").join(SCENE)).unwrap(),
             SAMPLE
         );
+    }
+
+    #[test]
+    fn mechanical_punctuation_is_codex_only() {
+        assert!(
+            novel::proofread::catalogue::instruction("punctuation")
+                .unwrap()
+                .starts_with("Missing or misplaced commas")
+        );
+        let f = Fixture::new("ok");
+        let fake = FakeCodex::new(&f);
+        for args in [&["--codex"][..], &["--codex", "--pass", "punctuation"]] {
+            let report = fake.run(&f, args, "punctuation", 0);
+            let hit = &report["scenes"][0]["findings"][0];
+            assert_eq!(hit["uncertain"], true);
+            assert_eq!(hit["check"], "punctuation");
+            assert!(
+                hit["reason"]
+                    .as_str()
+                    .unwrap()
+                    .starts_with("Mechanical punctuation")
+            );
+        }
+    }
+
+    #[test]
+    fn online_failure_prints_runnable_resume_command() {
+        let f = Fixture::new("ok");
+        let fake = FakeCodex::new(&f);
+        let path = "manuscript/part-one/chapter-one/reader's notes $HOME.txt";
+        fs::write(f.0.join("book").join(path), SAMPLE).unwrap();
+        let out = f
+            .command(&[
+                "--codex",
+                "--scene",
+                SCENE,
+                "--scene",
+                path,
+                "--overnight",
+                "--budget-seconds",
+                "60",
+                "--max-requests",
+                "5",
+                "--codex-model",
+                "test",
+                "--pass",
+                "repeated-article",
+            ])
+            .env("PATH", &fake.0)
+            .env("FAKE", "fail")
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(1));
+        let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+        let stderr = String::from_utf8(out.stderr).unwrap();
+        let line = stderr.lines().last().unwrap();
+        assert!(line.ends_with("--max-requests 5"));
+        assert!(line.contains("--budget-seconds 60"));
+        assert!(line.contains("--resume "));
+        // Run only the synthetic, shell-quoted test command with the fake CLI on PATH.
+        let resumed = Command::new("/bin/sh")
+            .args(["-c", line])
+            .env("PATH", &fake.0)
+            .env("XDG_STATE_HOME", &f.0)
+            .env("FAKE", "clean")
+            .current_dir(&f.0)
+            .output()
+            .unwrap();
+        assert!(resumed.status.success(), "{resumed:?}");
+        let done: Value = serde_json::from_slice(&resumed.stdout).unwrap();
+        assert_eq!(done["run_id"], report["run_id"]);
+        assert_eq!(done["status"], "complete");
+        assert_eq!(done["codex"]["attempts"], 3);
+        assert!(!String::from_utf8_lossy(&resumed.stderr).contains("--resume "));
     }
 
     #[test]

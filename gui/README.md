@@ -133,9 +133,9 @@ Click a finding and record your decision. **Correct finding** means the reported
 
 By default every row stays visible. The window selects the next unreviewed finding in the current branch, wrapping once. The run selector shows unreviewed and total counts. Older unlabelled decisions appear as **Previously reviewed**.
 
-When you’re ready to make corrections, choose **All files** and check **Correct findings only**. The list and tree counts immediately show only confirmed issues that still need attention. You can narrow the list to a chapter or scene. **Refresh** rereads the report and keeps the filter on.
+Any of the three classifications resolves the finding. When all findings in a file have a classification, the tree shows **Resolved**. Incomplete scans and changed files keep their coverage warnings. You can change a classification directly.
 
-After editing an issue yourself, click **Resolve**. It leaves the **Correct finding** label intact, removes the row from the filtered list and selects another pending issue. It never edits the manuscript. Clear the filter to see every finding again. **Reopen** on a resolved issue returns it to the correction list. On any other reviewed issue, **Reopen** clears its classification. You can also change the classification directly.
+Choose **All files** and check **Correct findings only** to see confirmed issues across the book. This filters the list without changing file status or open counts. **Refresh** rereads the report and keeps the filter on.
 
 Active runs are read-only. **Delete run…** permanently removes the selected run folder, including its report, review decisions and any other files inside. Check the confirmation before deleting.
 

@@ -146,7 +146,7 @@ impl<'a> Report<'a> {
                 .map_err(|e| e.to_string())?;
             let markup = project.root.text("markup.toml").map_err(|e| e.message)?;
             crate::stage::digest(&(
-                "codex-direct-v1",
+                super::codex::prompt_version(&groups),
                 settings,
                 book,
                 markup,
